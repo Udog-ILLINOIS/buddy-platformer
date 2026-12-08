@@ -163,7 +163,7 @@ def train(arch, epochs=12, seed=0, data_path=None, out=None):
     d = dict(np.load(data_path or ROOT / "data" / "skill_bot.npz"))
     t0 = time.time()
     seqs = build_sequences(d)
-    towers = sorted({s["seed"] for s in seqs})
+    towers = sorted({s["seed"] for s in seqs if s["seed"] < 10000})  # DAgger rooms (ids >= 10000) only train
     test_t = set(towers[-3:])  # same held-out towers as the memoryless scorer
     tr = [s for s in seqs if s["seed"] not in test_t]
     te = [s for s in seqs if s["seed"] in test_t]

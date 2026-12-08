@@ -516,6 +516,126 @@ class SkillBuddy:
         return self.exec.step(w, p, self.planner)
 
 
+# -- DAgger: the learner plays, the bot labels the learner's own states ----------------------
+def load_chooser(path):
+    blob = pickle.load(open(path, "rb"))
+    if blob.get("type") == "seq":
+        from .seqmodel import SeqScorer
+
+        return lambda: SeqScorer(blob)
+    return lambda: blob["model"]
+
+
+def dagger_room(model_path, seed, k, beta=0.3, T=3600, every=4, negatives=24, tag_seed=None):
+    """One room: learner drives (with prob beta per ~2 s the bot's choices drive instead, so
+    the episode keeps moving); every `every` frames both characters' states are labeled with
+    what the bot would do now. Returns (X, y, group, stage, segment, n, success)."""
+    from .bench import puzzle_start
+    from .bot import feet_row
+
+    rng = np.random.default_rng(seed * 100 + k)
+    w, ck = puzzle_start(seed, k)
+    make = load_chooser(model_path)
+    learner = [SkillBuddy(w, make()), SkillBuddy(w, make())]
+    oracle = OracleBuddy(w, ck)
+    space = oracle.space
+    ch = w.level.chunks[ck]
+    X, y, g, seg = [], [], [], []
+    grp, still, up = 0, 0, 0
+    segs, prev = [0, 0], [None, None]
+    expert_on = [False, False]
+    for f in range(T):
+        state = w.snapshot()
+        if f % 120 == 0:
+            expert_on = [bool(rng.random() < beta) for _ in (0, 1)]
+        oa = [oracle.act(state, i) for i in (0, 1)]
+        la = [learner[i].act(state, i) for i in (0, 1)]
+        still = still_update(w, still)
+        if f % every == 0:
+            for me in (0, 1):
+                choice = bot_choice(oracle.bot, w, me)
+                key = None if choice is None else (choice[0], choice[1], choice[2] if choice[0] != K["go"] else None)
+                if key != prev[me]:
+                    segs[me] += 1
+                    prev[me] = key
+                cands, dyn = affordances(space, w, state, me)
+                t = match_choice(cands, choice)
+                if t is None:
+                    continue
+                many = GO_KINDS + (K["fly"],)
+                idx = [i for i in range(len(cands)) if i != t and cands[i][0] not in many]
+                gos = [i for i in range(len(cands)) if i != t and cands[i][0] in many]
+                if len(gos) > negatives:
+                    gos = list(rng.choice(gos, negatives, replace=False))
+                pick = [t] + idx + gos
+                X.append(skill_features(space, w, state, me, [cands[i] for i in pick], dyn, still=still))
+                y.append(np.r_[1, np.zeros(len(pick) - 1)])
+                g.append(np.full(len(pick), grp))
+                seg.append(np.full(len(pick), me * 10**6 + segs[me]))
+                grp += 1
+        w.step([(oa[i] if expert_on[i] else la[i]) or Action() for i in (0, 1)])
+        if any(w.chunk_at(p) < ck for p in w.players):
+            w.reset_chunk(ck)
+        above = all(feet_row(p) <= ch["top"] and p.on_ground for p in w.players)
+        up = up + 1 if above else 0
+        if up >= 30:
+            break
+    if not X:
+        return None
+    n = np.concatenate(y)
+    return (np.concatenate(X).astype(np.float32), n.astype(np.int8), np.concatenate(g),
+            np.full(len(n), ck), np.concatenate(seg), grp, up >= 30)
+
+
+def _dagger_job(args):
+    from threadpoolctl import threadpool_limits
+
+    threadpool_limits(1)
+    model_path, seed, k, beta = args
+    return seed, k, dagger_room(model_path, seed, k, beta)
+
+
+def dagger_round(model_path, seeds, rnd, out: Path, beta=0.3, workers=8, puzzles=range(10), skip=("lanes",)):
+    from concurrent.futures import ProcessPoolExecutor
+
+    from .levels import load_level
+
+    jobs = []
+    for seed in seeds:
+        lv = load_level(seed=seed)
+        for k in puzzles:
+            if lv.chunks[2 * k + 2]["name"] not in skip:
+                jobs.append((str(model_path), seed, k, beta))
+    parts, off, wins = [], 0, 0
+    with ProcessPoolExecutor(workers) as ex:
+        for seed, k, r in ex.map(_dagger_job, jobs):
+            if r is None:
+                continue
+            X, y, g, st, sg, n, ok = r
+            wins += ok
+            # unique "tower" id per (round, seed, room) so sequences never mix
+            uid = 10000 + rnd * 1000 + (seed % 100) * 10 + k
+            parts.append((X, y, g + off, st, np.full(len(y), uid), sg + uid * 10**7))
+            off += n
+    d = {key: np.concatenate([p[i] for p in parts]) for i, key in enumerate(["X", "y", "group", "stage", "seed", "segment"])}
+    np.savez_compressed(out, **d)
+    print(f"  dagger round {rnd}: {len(jobs)} rooms, learner(+{beta:.0%} bot) cleared {wins}, "
+          f"{off} labeled states", flush=True)
+    return d
+
+
+def merge_data(paths):
+    ds = [dict(np.load(p)) for p in paths]
+    off = 0
+    out = []
+    for d in ds:
+        d = dict(d)
+        d["group"] = d["group"] + off
+        off = int(d["group"].max()) + 1
+        out.append(d)
+    return {k: np.concatenate([d[k] for d in out]) for k in out[0]}
+
+
 # -- CLI ------------------------------------------------------------------------------
 def _seeds(s):
     lo, hi = (int(v) for v in s.split("-")) if "-" in s else (int(s),) * 2
@@ -535,8 +655,37 @@ def main():
     p = sub.add_parser("train")
     p.add_argument("--kind", default="boost")
     p.add_argument("--name", default="skill_prior")
+    p = sub.add_parser("dagger")
+    p.add_argument("--model", default="skill_prior")
+    p.add_argument("--rounds", type=int, default=3)
+    p.add_argument("--seeds", default="100-111")
+    p.add_argument("--beta", type=float, default=0.3)
+    p.add_argument("--kind", default="boost")
     a = ap.parse_args()
     data = Path(__file__).resolve().parents[2] / "data" / "skill_bot.npz"
+    if a.cmd == "dagger":
+        from buddy_platformer.skills import SkillModel as SM
+
+        root = data.parent
+        paths = [data]
+        name = a.model
+        for rnd in range(1, a.rounds + 1):
+            out = root / f"skill_dagger_{a.model}_r{rnd}.npz"
+            dagger_round(MODELS / f"{name}.pkl", _seeds(a.seeds), rnd, out, a.beta)
+            paths.append(out)
+            d = merge_data(paths)
+            name = f"{a.model}_dag{rnd}"
+            if a.model.startswith("skill_") and a.model.split("_")[1] in ("gru", "transformer", "none"):
+                from .seqmodel import train as seq_train
+
+                np.savez_compressed(root / "skill_merged.npz", **d)
+                b = seq_train(a.model.split("_")[1], 40, data_path=root / "skill_merged.npz", out=MODELS / f"{name}.pkl")
+                print(f"  round {rnd}: {name} held-out top-1 {b['test_top1']:.3f}", flush=True)
+            else:
+                m = SM(a.kind).fit(d)
+                pickle.dump({"type": "skill", "model": m}, open(MODELS / f"{name}.pkl", "wb"))
+                print(f"  round {rnd}: saved {name}", flush=True)
+        return
     if a.cmd == "build":
         t = time.time()
         d = build_dataset(_seeds(a.seeds), data, a.workers)
