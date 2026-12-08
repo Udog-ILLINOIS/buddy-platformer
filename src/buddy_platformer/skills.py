@@ -57,6 +57,10 @@ def affordances(space: SpotSpace, w, state, me):
         for c in range(1, space.cols - 1):
             if space.free(dyn, r, c) and space.standable(dyn, me, r + 1, c):
                 cands.append((0, c, r, None))
+    have = {ref for kind, c, r, ref in cands if kind == 1}
+    for pl in w.platforms:  # every moving platform of this room, however far away it is now
+        if pl.id not in have and pl.chunk == ck:
+            cands.append((1, (pl.x + pl.w / 2) / T - 0.5, int(pl.y // T) - 1, pl.id))
     out = []
     gos = []
     for kind, c, r, ref in cands:
@@ -65,7 +69,7 @@ def affordances(space: SpotSpace, w, state, me):
     # nearest MAX_GO, plus anything above the section top (the exit) so leaving is always an option
     top = w.level.chunks[ck]["top"]
     bottom = w.level.chunks[ck]["bottom"]
-    keep = [g for _, g in gos if top - 2 <= g[2] <= bottom] or [g for _, g in gos[:MAX_GO]]
+    keep = [g for _, g in gos if top - 2 <= g[2] <= bottom or g[0] == 1] or [g for _, g in gos[:MAX_GO]]
     out += keep
     out.append((K["stay"], px, pr, None, ("hold",)))
     keys = [it for it in w.items if it.active and it.chunk == ck]
@@ -86,23 +90,20 @@ def affordances(space: SpotSpace, w, state, me):
     boxes = [b for b in w.boxes if b.chunk == ck]
     for s in w.switches:
         if s.kind == "button" and s.wire.startswith(f"{ck}:") and not s.on:
-            for b in boxes:
-                if abs(_feet_row(b.y, b.h) - s.ty) <= 0:
-                    out.append((K["push"], s.tx, s.ty, None, ("push", (s.tx, s.ty), 1)))
-                    break
+            if boxes:  # (the box may have to go off a ledge to get there)
+                out.append((K["push"], s.tx, s.ty, None, ("push", (s.tx, s.ty), 1)))
     if o.on_ground and p.on_ground and orow == pr and abs(ox - px) < 4:
         for d in (1, -1):
             out.append((K["launch"], ox + 3 * d, pr, None, ("launch", d)))
         for d in (1, -1):  # be launched: steer to a landing over there
-            far = [g for g in keep if g[0] == 0 and (g[1] - px) * d >= 4 and abs(g[2] - pr) <= 5]
-            far.sort(key=lambda g: -abs(g[1] - px))
-            for g in far[:4]:
+            far = [g for g in keep if g[0] == 0 and (g[1] - px) * d >= 3 and -8 <= g[2] - pr <= 3]
+            for g in far:
                 out.append((K["fly"], g[1], g[2], None, ("fly", (g[1], g[2]))))
     return out, dyn
 
 
 # -- routing: chain single hops to a far destination ---------------------------------------
-RISE, REACH_UP, REACH_DOWN = 2, 3, 6  # one jump: up to 2 rows up within 3 tiles sideways
+RISE, REACH_UP, REACH_DOWN = 2, 4, 7  # one jump: up to 2 rows up, 3 empty tiles across (gap counted edge to edge)
 
 
 def route(space, dyn, me, spots, start, goal):
@@ -318,8 +319,9 @@ def collect_bot(seed: int, stages: int = 30, every: int = 4, negatives: int = 24
                     miss += 1
                     continue
                 # keep the label, every non-go candidate, and a sample of go candidates
-                idx = [i for i in range(len(cands)) if i != t and cands[i][0] not in GO_KINDS]
-                gos = [i for i in range(len(cands)) if i != t and cands[i][0] in GO_KINDS]
+                many = GO_KINDS + (K["fly"],)  # numerous kinds: sample their negatives
+                idx = [i for i in range(len(cands)) if i != t and cands[i][0] not in many]
+                gos = [i for i in range(len(cands)) if i != t and cands[i][0] in many]
                 if len(gos) > negatives:
                     gos = list(rng.choice(gos, negatives, replace=False))
                 pick = [t] + idx + gos
@@ -572,10 +574,27 @@ class OracleBuddy:
         self.sk = [SkillBuddy(world, None), SkillBuddy(world, None)]
         self.frame = -1
 
+    def _sync_navs(self):
+        """We route our own way: reaching a route's destination completes it for the bot too
+        (its Nav otherwise waits for every hand-written waypoint in order)."""
+        from .bot import at_target
+
+        w, bot = self.w, self.bot
+        navs = dict(bot.navs or {})
+        for pid, ra in (bot.actions or {}).items():
+            if ra.nav is not None:
+                navs[("ra", pid)] = ra.nav
+        for key, nav in navs.items():
+            pid = key[1] if isinstance(key, tuple) else key
+            if nav.targets and nav.idx < len(nav.targets) - 1 and \
+                    at_target(w, w.players[pid], nav.targets[-1], exact=nav.exact_last):
+                nav.idx = len(nav.targets) - 1  # let its own step confirm the last one
+
     def act(self, state, me):
         w = self.w
         if self.frame != w.frame:
             self.frame = w.frame
+            self._sync_navs()
             self.bot.act()  # advance the bot's bookkeeping; its own key presses are ignored
             st = w.snapshot()
             for i in (0, 1):
