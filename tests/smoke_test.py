@@ -244,6 +244,41 @@ def test_render_and_snapshot():
     assert len(snap["switches"]) < 40, "snapshot should only hold nearby things"
 
 
+def test_styles_are_render_only():
+    """Every art style draws, and drawing (juice included) never changes the simulation."""
+    import pygame
+
+    from buddy_platformer.bot import ScriptedBot
+    from buddy_platformer.render import STYLES, draw_names, hud_info, make_renderer
+
+    pygame.init()
+
+    def run(styles):
+        w = World(build_tower(0))
+        bot = ScriptedBot(w)
+        rs = [make_renderer(w, s) for s in styles]
+        win = pygame.Surface((C.VIEW_W * C.SCALE, C.VIEW_H * C.SCALE))
+        for r in rs:
+            r.intent = (1, bot)
+        for f in range(560):  # far enough for a key pickup, a throw, an unlock and a teleport
+            w.step([a or Action() for a in bot.act()])
+            for r in rs:
+                r.follow(w, 0)
+                if f % 4 == 0:
+                    pygame.transform.scale(r.draw(w, 0), win.get_size(), win)
+                    draw_names(r, win, w, {0: "YOU", 1: "BUDDY"}, 0, (1, "hello"))
+                    r.ui_hud(win, hud_info(w, 0, "scripted", "hud"))
+                    r.ui_hint(win, "A hint.")
+                    r.ui_flash(win, "Door unlocked!")
+        return w.snapshot(), [pygame.image.tobytes(r.surf, "RGB") for r in rs]
+
+    bare, _ = run([])
+    drawn, pics = run(STYLES)
+    assert bare == drawn, "rendering changed the simulation"
+    assert pics == run(STYLES)[1], "rendering is not deterministic"
+    assert len(set(pics)) == len(STYLES), "styles should look different"
+
+
 if __name__ == "__main__":
     tests = [(k, v) for k, v in list(globals().items()) if k.startswith("test_")]
     only = sys.argv[1:]
