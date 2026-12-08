@@ -329,9 +329,25 @@ is rarely cleared. When learned models clear a room they take about as long as t
 
 ### 6.5 DAgger
 
-Spot level: four takeover rounds, learner's mean section stayed near 6, ~80 takeovers per round, flat. No
-learner-visited state was ever labelled, so this is a negative result about an implementation that was not DAgger.
-Skill level: **[TODO]**.
+**Spot level (not DAgger):** four rounds where the bot took over a stuck learner left performance flat (mean
+section ~6, ~80 takeovers per round): no learner-visited state was ever labelled.
+
+**Skill level (real DAgger):** in each round the GRU plays 108 practice rooms (12 towers x 9 room types; the bot
+drives in random 2-second stretches with probability 0.3), the bot labels every state the learner visits, the
+data is aggregated with the demonstrations, and the GRU is retrained (~70k new labels per round).
+
+| GRU | Self-play | Blue + bot | Orange + bot |
+|---|---:|---:|---:|
+| demonstrations only | 22% | 22% | 28% |
+| + DAgger round 1 | 38% | 38% | 67% |
+| + DAgger round 2 | 47% | 43% | 60% |
+| + DAgger round 3 | **63%** | **53%** | **63%** |
+
+Round 3 vs no DAgger over 180 paired trials: 60% vs 24%, 78 trials won only by DAgger against 13, McNemar Holm
+p < 0.001; cell level 32 vs 5 cells, p < 0.001. Every seat is significant on its own (p < 0.001). `key_door`, the
+first room of every tower, goes from 0% to 100% in self-play. This is the largest effect in the project: the
+learner's mistakes take it to states the demonstrations never cover, and labelling exactly those states fixes it.
+The ceiling (oracle) is 90%, so a third of the gap remains.
 
 ### 6.6 Personalisation (Q6): not yet answered
 
@@ -339,7 +355,7 @@ Skill level: **[TODO]**.
 
 ## 7. Discussion
 
-**Supported:** (1) posing the decision above key presses is necessary with this much data; (2) at the skill level
+**Supported:** (0) real DAgger at the skill level nearly triples success (24% -> 60%); (1) posing the decision above key presses is necessary with this much data; (2) at the skill level
 a listwise neural chooser is far better than a memoryless boosted one, and memory adds a large effect exactly when
 no scripted partner reveals the puzzle's phase (self-play 22% vs 3%); (3) with perfect choices the scripted machinery clears 90% of rooms.
 

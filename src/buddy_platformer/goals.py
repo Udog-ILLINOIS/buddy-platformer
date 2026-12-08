@@ -620,13 +620,18 @@ def cached_goal_dataset(paths, sources=("human",)):
         done = (path / "training_log.json").exists()  # written when the session closed
         cache = path / f"goal_data_{'_'.join(sources)}.npz"
         if done and cache.exists():
-            z = np.load(cache)
-            if str(z["version"]) == ver:
-                parts.append({k: z[k] for k in z.files if k != "version"})
-                continue
+            try:
+                z = np.load(cache)
+                if str(z["version"]) == ver:
+                    parts.append({k: z[k] for k in z.files if k != "version"})
+                    continue
+            except Exception:  # a cache half-written by an interrupted run: rebuild it
+                cache.unlink(missing_ok=True)
         d = goal_dataset([path], sources=sources)
         if done and len(d["y"]):
-            np.savez_compressed(cache, version=ver, **d)
+            tmp = cache.with_name(cache.stem + ".tmp.npz")
+            np.savez_compressed(tmp, version=ver, **d)
+            tmp.replace(cache)  # atomic: never leave a half-written cache behind
         parts.append(d)
     parts = [d for d in parts if len(d["y"])]
     if not parts:

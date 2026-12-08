@@ -28,7 +28,8 @@ from .features import flat_features
 from .world import Action
 
 T = C.TILE
-KINDS = ["go", "plat", "head", "stay", "grab", "throw", "catch", "lever", "push", "launch", "fly", "door"]
+KINDS = ["go", "plat", "head", "stay", "grab", "throw", "catch", "lever", "push", "launch", "fly"]
+# (an explicit "door" kind was tried and dropped: no gain, and DAgger learned doors anyway)
 K = {k: i for i, k in enumerate(KINDS)}
 GO_KINDS = (K["go"], K["plat"], K["head"])
 MAX_GO = 40  # go candidates kept per decision (nearest first)
@@ -87,11 +88,6 @@ def affordances(space: SpotSpace, w, state, me):
                 c = s.tx - f
                 if space.free(dyn, s.ty, c) and space.standable(dyn, me, s.ty + 1, c):
                     out.append((K["lever"], c, s.ty, None, ("lever", (c, s.ty), f)))
-    for tp in w.teleporters:  # step into a door (it has to be the exact tile)
-        if tp.chunk == ck and not tp.locked:
-            for c, r in (tp.a, tp.b):
-                if top0 - 2 <= r <= bot0:
-                    out.append((K["door"], c, r, tp.id, ("enter", (c, r))))
     boxes = [b for b in w.boxes if b.chunk == ck]
     for s in w.switches:
         if s.kind == "button" and s.wire.startswith(f"{ck}:") and not s.on:
@@ -243,12 +239,7 @@ def bot_choice(bot, w, pid, final=True):
     k = ra.kind
     if k == "hold":
         return (K["stay"], None, None)
-    if k == "enter":
-        if ra.nav.done(w, w.players[pid]):
-            return (K["stay"], None, None)
-        t = ra.nav.targets[-1]
-        return (K["door"], t.col, t.row)
-    if k in ("go", "base"):
+    if k in ("go", "enter", "base"):
         if ra.nav.done(w, w.players[pid]):
             return (K["stay"], None, None)
         return tgt(ra.nav)

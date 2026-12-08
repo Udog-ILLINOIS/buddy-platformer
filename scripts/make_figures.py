@@ -49,6 +49,9 @@ MODELS = {
     "prior_v0_noturn": ("Spot buddy, bot prior, no turn-to-throw", "learned"),
     "skill_prior": ("Skill buddy, no memory (boost)", "learned"),
     "skill_none": ("Skill buddy, no-memory net", "learned"),
+    "skill_gru_dag1": ("Skill buddy, GRU + DAgger r1", "learned"),
+    "skill_gru_dag2": ("Skill buddy, GRU + DAgger r2", "learned"),
+    "skill_gru_dag3": ("Skill buddy, GRU + DAgger r3", "learned"),
     "skill_transformer": ("Skill buddy, transformer", "learned"),
     "skill_gru": ("Skill buddy, GRU", "learned"),
     "oracle": ("Oracle chooser + skill executors", "ref"),
@@ -63,6 +66,7 @@ MODE_SHORT = {"self": "self", "p0": "blue+bot", "p1": "orange+bot"}
 
 # planned comparisons (the Holm family). "idle" is only run in self mode, so those pair on self.
 PAIRS = [
+    ("skill_gru_dag3", "skill_gru", "DAgger: 3 rounds vs none (GRU)"),
     ("skill_gru", "skill_none", "memory: GRU vs same net without memory"),
     ("skill_none", "skill_prior", "scorer: no-memory net vs boosted trees"),
     ("skill_gru", "skill_prior", "memory: GRU vs memoryless boost"),
