@@ -254,11 +254,13 @@ def main():
     p = sub.add_parser("train")
     p.add_argument("--arch", default="gru", choices=["gru", "transformer", "none"])
     p.add_argument("--epochs", type=int, default=12)
+    p.add_argument("--seed", type=int, default=0)
+    p.add_argument("--name", default=None)
     a = ap.parse_args()
     from .evaluate import MODELS
 
-    out = MODELS / f"skill_{a.arch}.pkl"
-    b = train(a.arch, a.epochs, out=out)
+    out = MODELS / f"{a.name or 'skill_' + a.arch}.pkl"
+    b = train(a.arch, a.epochs, seed=a.seed, out=out)
     print(f"saved {out.name}: held-out top-1 {b['test_top1']:.3f}")
 
 

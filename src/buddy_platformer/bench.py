@@ -32,6 +32,10 @@ def n_puzzles(rooms: str = "v1") -> int:
 
 
 def results_file(rooms: str = "v1") -> Path:
+    import os
+
+    if os.environ.get("BENCH_OUT"):  # e.g. a validation run kept apart from the test results
+        return RESULTS / os.environ["BENCH_OUT"]
     return RESULTS / ("bench.jsonl" if rooms == "v1" else f"bench_{rooms}.jsonl")
 
 
