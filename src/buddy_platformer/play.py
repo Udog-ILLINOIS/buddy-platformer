@@ -29,7 +29,7 @@ from .goals import GoalBuddy, GoalModel, GoalTrainer
 from .learn import LearnedBuddy, LiveLearner
 from .levels import load_level
 from .logger import SessionLogger
-from .render import PLAYER, Renderer
+from .render import STYLES, draw_names, hud_info, make_renderer
 from .world import Action, World
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -60,6 +60,8 @@ def main() -> None:
     ap.add_argument("--watch", action="store_true", help="the bot plays both characters")
     ap.add_argument("--watch-model", metavar="NAME",
                     help="a trained model plays both characters (e.g. goal_boost; see evaluate.py train)")
+    ap.add_argument("--style", choices=STYLES, default="classic", help="art direction (default: classic)")
+    ap.add_argument("--no-juice", action="store_true", help="no dust, shake, hit-stop or intent flag")
     ap.add_argument("--no-log", action="store_true")
     ap.add_argument("--frames", type=int, default=0, help=argparse.SUPPRESS)  # smoke tests
     ap.add_argument("--sim-human", action="store_true", help=argparse.SUPPRESS)  # bot plays "you" (tests)
@@ -69,8 +71,6 @@ def main() -> None:
     window = pygame.display.set_mode((C.VIEW_W * C.SCALE, C.VIEW_H * C.SCALE), pygame.SCALED | pygame.RESIZABLE)
     pygame.display.set_caption("Buddy")
     clock = pygame.time.Clock()
-    font = pygame.font.Font(None, 30)
-    small = pygame.font.Font(None, 24)
 
     level = load_level(seed=args.seed)
     world = World(level, seed=args.seed)
@@ -121,7 +121,6 @@ def main() -> None:
     def puzzles_cleared():
         return sum(1 for c in range(world.max_chunk) if level.chunks[c]["kind"] == "puzzle")
 
-    PAL_GREEN = (90, 200, 105)
     pal_phase = args.pal > 0 and not args.watch
     if pal_phase:
         buddy = ScriptedBuddy(world, 1 - human)
@@ -131,7 +130,7 @@ def main() -> None:
         trainer.start(train_paths())  # learn from your earlier sessions
     last_train_frame, last_cleared = 0, 0
     model_version = 0
-    renderer = Renderer(world)
+    renderer = make_renderer(world, args.style, juice=not args.no_juice)
     renderer.follow(world, human, snap=True)
     debug = False
     flash, flash_t = "", 0
@@ -165,6 +164,9 @@ def main() -> None:
             elif e.type == pygame.KEYDOWN and e.key == pygame.K_F1:
                 debug = not debug
 
+        if renderer.take_hitstop():  # a punch landed: hold the picture a few frames (the sim just waits)
+            clock.tick(C.FPS)
+            continue
         state = world.snapshot()
         if args.watch_model:
             actions = [model_players[i].act(state, i) or Action() for i in (0, 1)]
@@ -212,7 +214,14 @@ def main() -> None:
                 flash, flash_t = f"Buddy learned (v{trainer.version}, {trainer.choices} of your choices)", 120
             if log:
                 log.event(world.frame, "goal_model", version=trainer.version, choices=trainer.choices)
-        renderer.tint = {1 - human: PAL_GREEN} if buddy.name == "pal" else {}
+        renderer.tint = {1 - human: renderer.PAL} if buddy.name == "pal" else {}
+        # flag the spot the partner is heading for (rendering only; reads the buddy, never steers it)
+        if args.watch_model:
+            renderer.intent = (1, model_players[1])
+        elif args.watch:
+            renderer.intent = (1, watcher)
+        else:
+            renderer.intent = (1 - human, buddy)
         if learner:
             learner.observe(state, actions, sources)
             if buddy.name == "learned":
@@ -244,37 +253,26 @@ def main() -> None:
             pygame.image.save(surf, log.png_path(world.frame))
         pygame.transform.scale(surf, window.get_size(), window)
 
-        for p in world.players:  # labels above characters
-            sx, sy = renderer.to_screen(p.x + p.w / 2, p.y)
-            if args.watch:
-                label = "MODEL" if args.watch_model else "BOT"
-            else:
-                label = "YOU" if p.id == human else ("PAL" if buddy.name == "pal" else "BUDDY")
-            img = small.render(label, True, PLAYER[p.id] if p.id == human else (200, 200, 210))
-            lift = 46 if p.holding else 26
-            window.blit(img, (sx * C.SCALE - img.get_width() / 2, sy * C.SCALE - lift))
-            if buddy.name == "pal" and p.id != human and not args.watch:
-                msg = buddy.bot.say()
-                if msg:  # speech bubble: what the pal needs from you
-                    txt = small.render(msg, True, (20, 24, 30))
-                    bx = min(max(8, sx * C.SCALE - txt.get_width() / 2 - 8), window.get_width() - txt.get_width() - 24)
-                    by = max(40, sy * C.SCALE - lift - 34)
-                    pygame.draw.rect(window, (235, 250, 235), (bx, by, txt.get_width() + 16, 28), border_radius=8)
-                    window.blit(txt, (bx + 8, by + 6))
+        if args.watch:
+            names = {0: "MODEL" if args.watch_model else "BOT"}
+            names[1] = names[0]
+        else:
+            names = {human: "YOU", 1 - human: "PAL" if buddy.name == "pal" else "BUDDY"}
+        pal_says = (1 - human, buddy.bot.say()) if buddy.name == "pal" and not args.watch else None
+        draw_names(renderer, window, world, names, human, pal_says)
 
+        who = (f"{buddy.name}{f' v{model_version}' if buddy.name == 'learned' else ''}"
+               f"{f' v{trainer.version}' if buddy.name == 'goal' else ''}"
+               f"{f' ({args.pal - cleared} puzzles left)' if buddy.name == 'pal' else ''}")
         hud = (f"Height {world.height_of(world.players[human]):.0f}  (best {world.best_height:.0f})   "
                f"Section {world.max_chunk}   You: {'blue' if human == 0 else 'orange'} (Tab swaps)   "
-               f"Buddy: {buddy.name}{f' v{model_version}' if buddy.name == 'learned' else ''}"
-               f"{f' v{trainer.version}' if buddy.name == 'goal' else ''}"
-               f"{f' ({args.pal - cleared} puzzles left)' if buddy.name == 'pal' else ''} (B changes)   R: restart")
-        window.blit(font.render(hud, True, (230, 232, 240)), (14, 10))
+               f"Buddy: {who} (B changes)   R: restart")
+        renderer.ui_hud(window, hud_info(world, human, who, hud))
         if hint_t:
-            img = font.render(hint, True, (150, 230, 255))
-            window.blit(img, (window.get_width() / 2 - img.get_width() / 2, window.get_height() - 40))
+            renderer.ui_hint(window, hint)
             hint_t -= 1
         if flash_t:
-            img = font.render(flash, True, (255, 230, 120))
-            window.blit(img, (window.get_width() / 2 - img.get_width() / 2, 44))
+            renderer.ui_flash(window, flash)
             flash_t -= 1
 
         pygame.display.flip()
