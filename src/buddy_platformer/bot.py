@@ -557,6 +557,7 @@ class ScriptedBot:
         self.stage_frames = 0
         self.retries = 0
         self.resets = 0
+        self.spike_resets = getattr(world, "spike_resets", 0)
         self.log: list = []
 
     # roles -------------------------------------------------------------
@@ -642,6 +643,12 @@ class ScriptedBot:
         if self.stage_frames == 0 and self.phase == 0 and not self.navs and self.actions is None:
             self.begin_stage()
         self.stage_frames += 1
+        if getattr(w, "spike_resets", 0) != self.spike_resets:  # the room restarted under us: start it over
+            self.spike_resets = w.spike_resets
+            if w.level.chunks[self.stage]["kind"] == "puzzle":
+                self.actions = None
+                self.navs = {}
+                self.begin_stage()
         if self.stage_done():
             self.stage += 1
             self.retries = 0

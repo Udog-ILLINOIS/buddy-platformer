@@ -13,6 +13,8 @@ your partner's head, punching your partner across gaps).
     uv run buddy-play --buddy scripted   # hand-written partner that knows every puzzle
     uv run buddy-play --watch            # the bot plays both characters
     uv run buddy-play --seed 3           # a different tower
+    uv run buddy-play --rooms v2         # the shorter v2 rooms (clips in docs/rooms_v2/); harness.py and
+                                         # bench.py take --rooms v2 too
 
 A/D or arrows: move. W/Up/Space: jump. J or X: punch (throws what you hold).
 Tab: swap characters (the buddy drives the other one; your takeover frames are the

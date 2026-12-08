@@ -5,7 +5,8 @@ Map legend (one char per 16x16 tile):
   B  blue-only thin     O  orange-only thin   (player 1 = blue, player 2 = orange)
   S  spring (thin)      c  crumbling thin platform (breaks, grows back)
   H  grate: blocks players and boxes, a thrown key flies through
-  ^  spikes (landing launches you somewhere random, never back onto spikes)
+  ^  spikes (in a climb: landing launches you somewhere random, never back onto spikes;
+     in a puzzle room: the room restarts, like pressing R)
   red wire:   r button   R gate   :  bridge   L lever
   green wire: g button   G gate   ;  bridge   l lever
      (wires are local to their chunk; buttons work while held, levers toggle)
@@ -47,9 +48,9 @@ class Level:
         assert len(widths) == 1, f"{self.name}: ragged rows {widths}"
 
 
-def load_level(name: str = "tower", seed: int = 0) -> Level:
+def load_level(name: str = "tower", seed: int = 0, rooms: str = "v1") -> Level:
     from .chunks import build_tower
 
-    lv = build_tower(seed)
+    lv = build_tower(seed, rooms=rooms)
     lv.validate()
     return lv

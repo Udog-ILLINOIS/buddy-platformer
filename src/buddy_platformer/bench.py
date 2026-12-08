@@ -6,6 +6,7 @@ scores the same as one standing still. Here every puzzle gets its own paired tri
 
     uv run python -m buddy_platformer.bench run --models scripted,goal_boost,prior --seeds 200-229
     uv run python -m buddy_platformer.bench report
+    uv run python -m buddy_platformer.bench run --rooms v2 --models scripted   (the v2 rooms)
 
 Modes: self = the model drives both characters; p0 / p1 = the model drives that character and
 the scripted bot (a stand-in for a competent partner) drives the other.
@@ -24,15 +25,25 @@ RESULTS = ROOT / "data" / "results"
 N_PUZZLES = 10  # the teaching order: one of each kind
 
 
+def n_puzzles(rooms: str = "v1") -> int:
+    from .chunks import ROOM_SETS
+
+    return N_PUZZLES if rooms == "v1" else len(ROOM_SETS[rooms])
+
+
+def results_file(rooms: str = "v1") -> Path:
+    return RESULTS / ("bench.jsonl" if rooms == "v1" else f"bench_{rooms}.jsonl")
+
+
 def puzzle_chunk(k: int) -> int:
     return 2 * k + 2  # start, climb, puzzle 0, climb, puzzle 1, ...
 
 
-def puzzle_start(seed: int, k: int):
+def puzzle_start(seed: int, k: int, rooms: str = "v1"):
     from .levels import load_level
     from .world import World
 
-    w = World(load_level(seed=seed), seed=seed)
+    w = World(load_level(seed=seed, rooms=rooms), seed=seed)
     ck = puzzle_chunk(k)
     w.reset_chunk(ck)
     w.max_chunk = max(w.max_chunk, ck)
@@ -86,7 +97,7 @@ def _players(name, w, ck, mode):
     return pl
 
 
-def run_puzzle(name: str, seed: int, k: int, mode: str = "self", T: int = 5400) -> dict:
+def run_puzzle(name: str, seed: int, k: int, mode: str = "self", T: int = 5400, rooms: str = "v1") -> dict:
     from .bot import feet_row
     from .world import Action
 
@@ -94,7 +105,7 @@ def run_puzzle(name: str, seed: int, k: int, mode: str = "self", T: int = 5400) 
 
     threadpool_limits(1)  # per-decision predictions are tiny: threads only add overhead
     t0 = time.time()
-    w, ck = puzzle_start(seed, k)
+    w, ck = puzzle_start(seed, k, rooms)
     ch = w.level.chunks[ck]
     players = _players(name, w, ck, mode)
     need_state = name not in ("idle", "scripted") or mode != "self"
@@ -108,6 +119,8 @@ def run_puzzle(name: str, seed: int, k: int, mode: str = "self", T: int = 5400) 
             if e and e[0] == "throw":
                 throws += 1
                 aimed += bool(e[-1])
+            elif e and e[0] == "spike_reset":
+                resets += 1
         if any(w.chunk_at(p) < ck for p in w.players):  # fell out the bottom: what R does
             w.reset_chunk(ck)
             resets += 1
@@ -137,15 +150,15 @@ def cmd_run(a):
     from concurrent.futures import ProcessPoolExecutor, as_completed
 
     RESULTS.mkdir(parents=True, exist_ok=True)
-    out = RESULTS / "bench.jsonl"
+    out = results_file(a.rooms)
     jobs = []
     with ProcessPoolExecutor(a.workers) as ex:
         for name in a.models.split(","):
             h = model_hash(name)
             for mode in (["self"] if name in ("scripted", "idle") else a.modes.split(",")):
                 for seed in _seeds(a.seeds):
-                    for k in range(N_PUZZLES):
-                        jobs.append((h, ex.submit(run_puzzle, name, seed, k, mode, a.T)))
+                    for k in range(n_puzzles(a.rooms)):
+                        jobs.append((h, ex.submit(run_puzzle, name, seed, k, mode, a.T, a.rooms)))
         n = 0
         futs = {f: h for h, f in jobs}
         with open(out, "a") as fh:
@@ -159,8 +172,8 @@ def cmd_run(a):
     cmd_report(a)
 
 
-def load(latest_only=True):
-    rows = [json.loads(l) for l in open(RESULTS / "bench.jsonl")]
+def load(latest_only=True, rooms: str = "v1"):
+    rows = [json.loads(l) for l in open(results_file(rooms))]
     if latest_only:  # the newest model file wins; older rows of a retrained model are dropped
         last = {}
         for r in rows:
@@ -175,7 +188,7 @@ def load(latest_only=True):
 def cmd_report(a):
     import collections
 
-    rows = load()
+    rows = load(rooms=getattr(a, "rooms", "v1"))
     by = collections.defaultdict(list)
     for r in rows:
         by[(r["model"], r["mode"])].append(r)
@@ -199,7 +212,10 @@ def main():
     p.add_argument("--seeds", default="200-229")
     p.add_argument("--T", type=int, default=5400)
     p.add_argument("--workers", type=int, default=8)
-    sub.add_parser("report")
+    p.add_argument("--rooms", choices=["v1", "v2"], default="v1",
+                   help="tower variant; v2 results go to data/results/bench_v2.jsonl")
+    p = sub.add_parser("report")
+    p.add_argument("--rooms", choices=["v1", "v2"], default="v1")
     a = ap.parse_args()
     {"run": cmd_run, "report": cmd_report}[a.cmd](a)
 

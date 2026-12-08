@@ -283,6 +283,149 @@ def launch_catch() -> CB:
     return b
 
 
+# ---------------------------------------------------------------------------
+# Rooms v2 (docs/brainstorm/I_rooms.md): 9 to 11 rows, the exit where the beat ends,
+# roles fixed by geometry. Every gate is a rise, not a gap: rise 1 stops the key
+# carrier, rise 3 a lone jumper, rise 5 a boost. Opt-in: build_tower(rooms="v2").
+
+def mail_slot() -> CB:
+    """Key on a shelf only blue's steps reach; lock over a perch on the shared steps.
+    Blue throws through the grate, orange catches under the lock."""
+    b = CB("mail_slot", 9, 0.0).slab((11, 13), fill="Z").landing()
+    b.hline(5, 1, 3).put(2, 4, "K")
+    b.hline(5, 4, 10, "B").hline(7, 5, 6, "B")
+    b.vline(7, 1, 3, "H")
+    b.hline(6, 19, 22).hline(4, 14, 18).hline(2, 10, 14)
+    b.spawn = [(7, 7), (19, 7)]
+    b.recipe = [
+        {"blue": ("go", [(5, 6), (4, 4)]), "orange": ("go", [(20, 5), (16, 3), (12, 1)])},
+        {"blue": ("grab",), "orange": ("hold",)},
+        {"blue": ("throw",), "orange": ("catch",)},
+        {"blue": ("go", [(9, 4), (15, 3), (13, 1), (14, -1)]), "orange": ("go", [(10, -1)])},
+    ]
+    return b
+
+
+def stool() -> CB:
+    """An orange ledge 4 up: orange jumps off blue's head, then stands on the button
+    that grows blue's step. The door is on the far ledge."""
+    b = CB("stool", 10, 0.1).slab().landing()
+    b.hline(5, 2, 7, "O").put(2, 4, "r")
+    b.hline(7, 8, 10, ":")
+    b.hline(5, 11, 16).put(15, 4, "T").put(15, -1, "t")
+    b.spawn = [(4, 8), (7, 8)]
+    b.recipe = [
+        {"blue": ("base", (4, 8)), "orange": ("go", [(6, 8)])},
+        {"blue": ("base", (4, 8)), "orange": ("boost", (4, 4))},
+        {"blue": ("hold",), "orange": ("go", [(2, 4)])},
+        {"blue": ("go", [(9, 6), (13, 4)]), "orange": ("hold",)},
+        {"blue": ("enter", (15, 4)), "orange": ("go", [(12, 4)])},
+        {"blue": ("hold",), "orange": ("enter", (15, 4))},
+    ]
+    return b
+
+
+def trust_bridge() -> CB:
+    """A 9-tile bridge over spikes exists only while someone stands on a button.
+    Blue's button is on blue tiles; the far button returns the favour. Falling on the
+    spikes restarts the room."""
+    b = CB("trust_bridge", 11, 0.2).slab().landing()
+    b.hline(8, 1, 3).hline(6, 4, 6)
+    b.hline(5, 1, 3, "B").put(1, 4, "r")
+    b.hline(5, 7, 8).hline(5, 9, 17, ":").hline(5, 18, 24)
+    b.hline(7, 9, 17, "^")
+    b.put(23, 4, "r").put(20, 4, "T").put(20, -1, "t")
+    b.spawn = [(2, 9), (5, 9)]
+    b.recipe = [
+        {"blue": ("go", [(2, 7), (5, 5), (1, 4)]), "orange": ("go", [(2, 7), (5, 5), (7, 4)])},
+        {"blue": ("hold",), "orange": ("go", [(12, 4), (23, 4)])},
+        {"blue": ("go", [(7, 4), (13, 4), (18, 4)]), "orange": ("hold",)},
+        {"blue": ("enter", (20, 4)), "orange": ("hold",)},
+        {"blue": ("hold",), "orange": ("enter", (20, 4))},
+    ]
+    return b
+
+
+def window() -> CB:
+    """A solid floor splits the room; the only opening is a green gate. One holds the
+    floor button so the other can climb through, and the upper button is the catching
+    spot: standing on it opens the window for the key and then for the thrower."""
+    b = CB("window", 11, 0.3).slab().landing()
+    b.hline(6, 1, 24, "#").put(11, 6, "G").put(12, 6, "G")
+    b.hline(8, 11, 12)
+    b.hline(9, 1, 2).put(1, 8, "K").put(4, 9, "g").put(13, 5, "g")
+    b.put(21, 5, "D").put(21, -1, "t")
+    b.spawn = [(6, 9), (12, 9)]
+    b.recipe = [
+        {"A": ("go", [(4, 9)]), "B": ("go", [(11, 7), (13, 5)])},
+        {"A": ("grab",), "B": ("hold",)},
+        {"A": ("go", [(11, 9)]), "B": ("hold",)},
+        {"A": ("throw",), "B": ("catch",)},
+        {"A": ("go", [(12, 7), (10, 5)]), "B": ("hold",)},
+        {"A": ("hold",), "B": ("enter", (21, 5))},
+        {"A": ("enter", (21, 5)), "B": ("hold",)},
+    ]
+    return b
+
+
+def relay() -> CB:
+    """Only blue's ladder reaches the key and the lock, and the key is too heavy to
+    climb with. Blue throws it to orange on the orange ledge, climbs, and gets it back."""
+    b = CB("relay", 11, 0.4).slab((2, 4), fill="Z").landing()
+    b.hline(0, 20, 22, ".")
+    b.hline(2, 1, 4, "#").hline(2, 5, 6)
+    b.hline(7, 1, 3).put(2, 6, "K")
+    b.hline(8, 6, 8, "B").hline(6, 9, 11, "B").hline(4, 7, 9, "B")
+    b.hline(8, 20, 22, "O").hline(6, 16, 21, "O").hline(4, 22, 24, "O").hline(2, 19, 22, "O")
+    b.spawn = [(7, 9), (19, 9)]
+    b.recipe = [
+        {"blue": ("go", [(7, 7), (3, 6)]), "orange": ("go", [(21, 7), (17, 5)])},
+        {"blue": ("grab",), "orange": ("hold",)},
+        {"blue": ("throw",), "orange": ("catch",)},
+        {"blue": ("go", [(7, 7), (10, 5), (8, 3), (5, 1), (3, 1)]), "orange": ("hold",)},
+        {"blue": ("catch",), "orange": ("throw",)},
+        {"blue": ("go", [(5, -1)]), "orange": ("go", [(23, 3), (21, 1), (23, -1)])},
+    ]
+    return b
+
+
+def island_toss() -> CB:
+    """The key is on an orange island nobody can jump to. Blue punches orange across
+    from the pad, orange throws the key back down, blue carries it into the door."""
+    b = CB("island_toss", 10, 0.5).slab().landing()
+    b.hline(7, 2, 8).put(2, 6, "D").put(2, -1, "t")
+    b.hline(3, 15, 20, "O").put(17, 3, "-").put(17, 2, "K")
+    b.spawn = [(10, 8), (13, 8)]
+    b.recipe = [
+        # blue is up first and out of the way: if it jumped up through the pad under orange,
+        # orange would ride off on its head
+        {"orange": ("hold",), "blue": ("go", [(3, 6)])},
+        {"orange": ("go", [(6, 6), (8, 6)]), "blue": ("hold",)},
+        {"orange": ("hold",), "blue": ("go", [(7, 6)])},
+        {"orange": ("fly", (17, 2)), "blue": ("launch", 1)},
+        {"orange": ("grab",), "blue": ("go", [(6, 6)])},
+        {"orange": ("throw",), "blue": ("catch",)},
+        {"orange": ("go", [(12, 8), (6, 6)]), "blue": ("enter", (2, 6))},
+        {"orange": ("enter", (2, 6)), "blue": ("hold",)},
+    ]
+    return b
+
+
+def box_button_v2() -> CB:
+    """box_button in 9 rows: same puzzle, 3 hops out instead of 7."""
+    b = CB("box_button", 9, 0.25).slab((11, 13), fill="R").landing()
+    b.put(8, 7, "X").put(17, 7, "G").put(3, 7, "g").put(24, 7, "r")
+    b.hline(6, 3, 6).hline(4, 7, 10).hline(2, 9, 15)
+    b.spawn = [(4, 7), (6, 7)]
+    b.recipe = [
+        {"A": ("go", [(3, 7)]), "B": ("go", [(6, 7)])},
+        {"A": ("hold",), "B": ("push", (24, 7), 1)},
+        {"A": ("hold",), "B": ("go", [(14, 7)])},
+        {"A": ("go", [(5, 5), (8, 3), (10, 1), (10, -1)]), "B": ("go", [(4, 5), (9, 3), (14, 1), (14, -1)])},
+    ]
+    return b
+
+
 HINTS = {
     "key_door": "The key is heavy: you can't climb with it. Punch to throw it up to your buddy.",
     "box_button": "One holds the green button while the other pushes the box onto red and comes back.",
@@ -294,11 +437,24 @@ HINTS = {
     "box_weight": "Boost up to the shelf and push the box off onto the button.",
     "lanes": "Blue stands on blue, orange on orange. Your lever builds their bridge.",
     "launch_catch": "Punch your buddy to the island, wait under the lock, catch the key.",
+    # rooms v2
+    "mail_slot": "Blue steps lead to the key, the other steps to the lock. Throw it across.",
+    "stool": "Orange ledge, orange jumper. Blue is the stool; orange holds the button for blue.",
+    "trust_bridge": "The bridge is only there while your buddy stands on the button. Then hold it for them.",
+    "window": "Hold the green button so your buddy can climb through. Their button opens the window: "
+              "throw the key up, then follow it.",
+    "relay": "Blue can reach the key and the lock, but not while carrying. Pass it to orange, climb, "
+             "and call for it back.",
+    "island_toss": "The island is orange. Blue: punch orange across from the pad edge, then catch the key "
+                   "and take it to the door.",
 }
 
 TEACH_ORDER = [key_door_intro, box_button, boost_ledge, hold_door, key_relay,
                elevator, launch, box_weight, lanes, launch_catch]
 ALL_PUZZLES = TEACH_ORDER
+# the opt-in v2 tower: new rooms + the shrunk box_button (lanes/elevator/launch/box_weight cut)
+TEACH_ORDER_V2 = [mail_slot, stool, trust_bridge, box_button_v2, window, relay, island_toss]
+ROOM_SETS = {"v1": TEACH_ORDER, "v2": TEACH_ORDER_V2}
 
 
 # ---------------------------------------------------------------------------
@@ -395,16 +551,19 @@ def start_chunk() -> CB:
 
 # ---------------------------------------------------------------------------
 
-def build_tower(seed: int = 0, n_puzzles: int = 40) -> Level:
+def build_tower(seed: int = 0, n_puzzles: int = 40, rooms: str = "v1") -> Level:
+    """rooms: "v1" = the default tower, "v2" = the shorter rooms of TEACH_ORDER_V2."""
+    teach = TEACH_ORDER if rooms == "v1" else ROOM_SETS[rooms]
+    pool = ALL_PUZZLES if rooms == "v1" else teach
     rng = random.Random(seed)
     sequence: list[CB] = [start_chunk()]
     last_name = None
     for k in range(n_puzzles):
         d = min(1.0, k / 14)
-        if k < len(TEACH_ORDER):
-            p = TEACH_ORDER[k]()
+        if k < len(teach):
+            p = teach[k]()
         else:
-            options = [f for f in ALL_PUZZLES if f().name != last_name and f().tier <= d + 0.1]
+            options = [f for f in pool if f().name != last_name and f().tier <= d + 0.1]
             weights = [1.0 + 2.0 * f().tier for f in options]
             p = rng.choices(options, weights)[0]()
         if rng.random() < 0.5:
@@ -488,5 +647,5 @@ def build_tower(seed: int = 0, n_puzzles: int = 40) -> Level:
         for c, ch in enumerate(above):
             if ch != ".":
                 grid[r][c] = ch
-    return Level(name=f"tower_s{seed}", seed=seed, map=["".join(r) for r in grid], chunks=chunks,
+    return Level(name=f"tower_s{seed}" if rooms == "v1" else f"tower_{rooms}_s{seed}", seed=seed, map=["".join(r) for r in grid], chunks=chunks,
                  platforms=platforms)
