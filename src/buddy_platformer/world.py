@@ -749,6 +749,7 @@ class World:
     # ------------------------------------------------------------------- step
     def step(self, actions: list[Action]) -> list:
         ev: list = []
+        spiked = None  # (player id, puzzle chunk) of a player who landed on a puzzle room's spikes
         cks = [self.chunk_at(p) for p in self.players]
         self.active = (max(0, min(cks) - 1), max(cks) + 1)
         movers = self.players + [b for b in self.boxes if self._is_active(b)] + [
@@ -799,7 +800,11 @@ class World:
                     b.on_ground = False
                     ev.append(["spring", b.key])
                 elif landing and spike and isinstance(b, Player):
-                    self.spike_launch(b, ev)
+                    ck = self.chunk_at(b)
+                    if self.level.chunks[ck].get("kind") == "puzzle":
+                        spiked = spiked or (b.id, ck)  # restart the room once everyone has moved
+                    else:
+                        self.spike_launch(b, ev)
             else:
                 b.on_ground = False
             if b.on_ground:
@@ -810,6 +815,10 @@ class World:
                 b.kb_vx = 0.0
             deltas[b.key] = (b.x - ox, b.y - oy)
 
+        if spiked:  # spikes in a puzzle room cost a fixed restart (what R does), not a lucky launch
+            self.reset_chunk(spiked[1])
+            self.spike_resets = getattr(self, "spike_resets", 0) + 1  # drivers watch this to start over
+            ev.append(["spike_reset", spiked[0], spiked[1]])
         for p in self.players:  # fell out of the world (shouldn't happen)
             if p.y > self.rows * T + 64:
                 self.reset_chunk(self.chunk_at(self.players[1 - p.id]))

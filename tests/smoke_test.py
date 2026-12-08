@@ -18,10 +18,10 @@ R, L, J, P = Action(right=True), Action(left=True), Action(jump=True), Action(pu
 N = Action()
 
 
-def mini(rows, platforms=()):
+def mini(rows, platforms=(), kind="puzzle"):
     """A one-chunk test level. rows: list of strings (width = len of row)."""
     rows = [r.ljust(len(rows[0]), ".") for r in rows]
-    return World(Level("test", 0, rows, [{"name": "t", "kind": "puzzle", "top": 0, "bottom": len(rows) - 1,
+    return World(Level("test", 0, rows, [{"name": "t", "kind": kind, "top": 0, "bottom": len(rows) - 1,
                                          "spawn": [[1, 1], [2, 1]]}], list(platforms)))
 
 
@@ -189,7 +189,7 @@ def test_crumble_spring_spike():
               "#..........#",
               "#1.....S.^^#",
               "#.........2#",
-              "############"])
+              "############"], kind="filler")  # in a climb, spikes launch you
     a, b = w.players
     a.x, a.y = spawn_xy(3, 6, a.w, a.h)
     run(w, [N, N], 10)
@@ -209,6 +209,44 @@ def test_crumble_spring_spike():
         run(w, [N, N], 200)
         fc, fr = int((b.x + b.w / 2) // T), int((b.y + b.h + 0.5) // T)
         assert w.grid[fr][fc] != "^", "never land back on spikes"
+
+
+def test_spikes_restart_puzzle_room():
+    w = mini(["#........#",
+              "#........#",
+              "#.12.....#",
+              "#.--..^^.#",
+              "#........#",
+              "##########"])  # kind = puzzle; the chunk's spawn is (1, 1) and (2, 1)
+    a, b = w.players
+    run(w, [N, N], 10)
+    a.x, a.y = spawn_xy(6, 1, a.w, a.h)
+    b.x += 3
+    for _ in range(60):
+        ev = w.step([N, N])
+        assert not any(e[0] == "spike" for e in ev), "no random launch in a puzzle room"
+        if any(e[0] == "spike_reset" for e in ev):
+            break
+    else:
+        raise AssertionError("landing on spikes in a puzzle room restarts it")
+    assert (a.x, a.y) == spawn_xy(1, 1, a.w, a.h), "spikes put you back at the room's start"
+    assert (b.x, b.y) == spawn_xy(2, 1, b.w, b.h), "and your partner too (same as pressing R)"
+
+
+def test_rooms_v2():
+    from buddy_platformer.bot import autoplay
+    from buddy_platformer.chunks import TEACH_ORDER, TEACH_ORDER_V2
+
+    for seed in (0, 1):
+        v1 = build_tower(seed)
+        assert [c["name"] for c in v1.chunks[2:22:2]] == [f().name for f in TEACH_ORDER], "v1 is the default"
+        assert v1.map == build_tower(seed, rooms="v1").map
+        lv = build_tower(seed, rooms="v2")
+        lv.validate()
+        assert [c["name"] for c in lv.chunks[2:16:2]] == [f().name for f in TEACH_ORDER_V2]
+        w = World(lv, seed=seed)
+        stage, frames, stuck = autoplay(w, stop_stage=16, stage_timeout=60 * 60)
+        assert stuck is None, f"v2 seed {seed}: bot stuck at {stuck}"
 
 
 def test_reset_chunk():

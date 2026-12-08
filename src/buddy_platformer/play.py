@@ -47,12 +47,15 @@ def read_human(keys) -> Action:
 MESSAGES = {
     "pickup": "Got the key: too heavy to jump. Dotted line = punch throws it to your partner", "teleport": "Whoosh", "boost": None, "spring": None,
     "item_home": "The key went back home",
+    "spike_reset": "Spikes! Section restarted",
 }
 
 
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--seed", type=int, default=0, help="which tower to build")
+    ap.add_argument("--rooms", choices=["v1", "v2"], default="v1",
+                    help="tower variant: v1 = the original rooms, v2 = the shorter rooms")
     ap.add_argument("--buddy", choices=["goal", "learned", "idle", "scripted"], default="goal",
                     help="who takes over when the pal leaves")
     ap.add_argument("--pal", type=int, default=0, help="puzzles the green pal plays with you first")
@@ -72,7 +75,7 @@ def main() -> None:
     pygame.display.set_caption("Buddy")
     clock = pygame.time.Clock()
 
-    level = load_level(seed=args.seed)
+    level = load_level(seed=args.seed, rooms=args.rooms)
     world = World(level, seed=args.seed)
     human = 0
     if args.watch_model:

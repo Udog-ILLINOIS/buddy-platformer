@@ -3,6 +3,7 @@
   uv run python -m buddy_platformer.harness autoplay --seed 0 --stages 12 --gif out.gif
   uv run python -m buddy_platformer.harness validate --seeds 0-4 --stages 30
   uv run python -m buddy_platformer.harness ascii --seed 0 --chunk 4
+  uv run python -m buddy_platformer.harness validate --rooms v2 --seeds 0-7   (the v2 rooms)
   uv run python -m buddy_platformer.harness replay data/sessions/<ts> --gif out.gif
   uv run python -m buddy_platformer.harness shot --style cozy --frame 2700 --out docs/styles/cozy.png
   (autoplay, clips, replay and shot take --style classic|cozy|neon|paper)
@@ -75,7 +76,7 @@ def cmd_autoplay(a) -> None:
     from .levels import load_level
     from .world import World
 
-    w = World(load_level(seed=a.seed))
+    w = World(load_level(seed=a.seed, rooms=a.rooms))
     rec = Recorder(w, every=a.every, style=a.style) if a.gif else None
     t = time.time()
     res = autoplay(w, stop_stage=a.stages, stage_timeout=a.timeout * 60, verbose=True,
@@ -93,7 +94,7 @@ def cmd_clips(a) -> None:
     from .levels import load_level
     from .world import World
 
-    w = World(load_level(seed=a.seed))
+    w = World(load_level(seed=a.seed, rooms=a.rooms))
     rec = Recorder(w, every=a.every, style=a.style)
     marks = []
 
@@ -132,7 +133,7 @@ def cmd_validate(a) -> None:
 
     total_ok, fails = 0, []
     for seed in _seeds(a.seeds):
-        w = World(load_level(seed=seed))
+        w = World(load_level(seed=seed, rooms=a.rooms))
         t = time.time()
         stage, frames, stuck = autoplay(w, stop_stage=a.stages, stage_timeout=a.timeout * 60)
         dt = time.time() - t
@@ -147,7 +148,7 @@ def cmd_validate(a) -> None:
 def cmd_ascii(a) -> None:
     from .levels import load_level
 
-    lv = load_level(seed=a.seed)
+    lv = load_level(seed=a.seed, rooms=a.rooms)
     ck = lv.chunks[a.chunk]
     print(ck["name"], "mirror" if ck.get("mirror") else "", ck["top"], ck["bottom"])
     for i in range(ck["top"] - 1, ck["bottom"] + 2):
@@ -227,6 +228,7 @@ def main(argv=None) -> None:
     ap = argparse.ArgumentParser()
     sub = ap.add_subparsers(dest="cmd", required=True)
     p = sub.add_parser("autoplay")
+    p.add_argument("--rooms", choices=["v1", "v2"], default="v1", help="tower variant (v2 = the shorter rooms)")
     p.add_argument("--seed", type=int, default=0)
     p.add_argument("--stages", type=int, default=12)
     p.add_argument("--timeout", type=int, default=90, help="seconds of game time per stage")
@@ -235,16 +237,19 @@ def main(argv=None) -> None:
     p.add_argument("--every", type=int, default=3)
     p.add_argument("--max-gif", type=int, default=0)
     p = sub.add_parser("clips")
+    p.add_argument("--rooms", choices=["v1", "v2"], default="v1", help="tower variant (v2 = the shorter rooms)")
     p.add_argument("--seed", type=int, default=0)
     p.add_argument("--stages", type=int, default=21)
     p.add_argument("--timeout", type=int, default=90)
     p.add_argument("--every", type=int, default=3)
     p.add_argument("--out", default="data/review/clips")
     p = sub.add_parser("validate")
+    p.add_argument("--rooms", choices=["v1", "v2"], default="v1", help="tower variant (v2 = the shorter rooms)")
     p.add_argument("--seeds", default="0-4")
     p.add_argument("--stages", type=int, default=30)
     p.add_argument("--timeout", type=int, default=90)
     p = sub.add_parser("ascii")
+    p.add_argument("--rooms", choices=["v1", "v2"], default="v1", help="tower variant (v2 = the shorter rooms)")
     p.add_argument("--seed", type=int, default=0)
     p.add_argument("--chunk", type=int, default=2)
     p = sub.add_parser("replay")
