@@ -52,6 +52,8 @@ MODELS = {
     "skill_gru_dag1": ("Skill buddy, GRU + DAgger r1", "learned"),
     "skill_gru_dag2": ("Skill buddy, GRU + DAgger r2", "learned"),
     "skill_gru_dag3": ("Skill buddy, GRU + DAgger r3", "learned"),
+    "skill_gru_dag4": ("Skill buddy, GRU + DAgger r4", "learned"),
+    "skill_gru_dag5": ("Skill buddy, GRU + DAgger r5", "learned"),
     "skill_transformer": ("Skill buddy, transformer", "learned"),
     "skill_gru": ("Skill buddy, GRU", "learned"),
     "oracle": ("Oracle chooser + skill executors", "ref"),

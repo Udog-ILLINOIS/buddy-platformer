@@ -341,13 +341,18 @@ data is aggregated with the demonstrations, and the GRU is retrained (~70k new l
 | demonstrations only | 22% | 22% | 28% |
 | + DAgger round 1 | 38% | 38% | 67% |
 | + DAgger round 2 | 47% | 43% | 60% |
-| + DAgger round 3 | **63%** | **53%** | **63%** |
+| + DAgger round 3 | 63% | 53% | 63% |
+| + DAgger round 4 | **75%** | **62%** | **70%** |
+| + DAgger round 5 | 68% | 60% | 57% |
 
 Round 3 vs no DAgger over 180 paired trials: 60% vs 24%, 78 trials won only by DAgger against 13, McNemar Holm
 p < 0.001; cell level 32 vs 5 cells, p < 0.001. Every seat is significant on its own (p < 0.001). `key_door`, the
 first room of every tower, goes from 0% to 100% in self-play. This is the largest effect in the project: the
 learner's mistakes take it to states the demonstrations never cover, and labelling exactly those states fixes it.
-The ceiling (oracle) is 90%, so a third of the gap remains.
+Gains flatten after round 3-4 (round 5 is within noise of round 4); the ceiling (oracle) is 90%. Caveat: round 4
+was chosen as the game's default by looking at these test seeds; confirm on fresh seeds before quoting it as the
+final number. No learned model clears `launch` in self-play yet (it needs both characters to line up and one to
+punch the other at the right moment).
 
 ### 6.6 Personalisation (Q6): not yet answered
 

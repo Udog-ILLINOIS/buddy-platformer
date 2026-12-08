@@ -666,25 +666,28 @@ def main():
     p.add_argument("--seeds", default="100-111")
     p.add_argument("--beta", type=float, default=0.3)
     p.add_argument("--kind", default="boost")
+    p.add_argument("--start", type=int, default=1, help="first round number (continue a run)")
+    p.add_argument("--prev", default="", help="earlier rounds' data to keep, e.g. skill_dagger_skill_gru_r*.npz")
     a = ap.parse_args()
     data = Path(__file__).resolve().parents[2] / "data" / "skill_bot.npz"
     if a.cmd == "dagger":
         from buddy_platformer.skills import SkillModel as SM
 
         root = data.parent
-        paths = [data]
+        paths = [data] + (sorted(root.glob(a.prev)) if a.prev else [])
         name = a.model
-        for rnd in range(1, a.rounds + 1):
-            out = root / f"skill_dagger_{a.model}_r{rnd}.npz"
+        base = a.model.split("_dag")[0]
+        for rnd in range(a.start, a.start + a.rounds):
+            out = root / f"skill_dagger_{base}_r{rnd}.npz"
             dagger_round(MODELS / f"{name}.pkl", _seeds(a.seeds), rnd, out, a.beta)
             paths.append(out)
             d = merge_data(paths)
-            name = f"{a.model}_dag{rnd}"
-            if a.model.startswith("skill_") and a.model.split("_")[1] in ("gru", "transformer", "none"):
+            name = f"{base}_dag{rnd}"
+            if base.startswith("skill_") and base.split("_")[1] in ("gru", "transformer", "none"):
                 from .seqmodel import train as seq_train
 
                 np.savez_compressed(root / "skill_merged.npz", **d)
-                b = seq_train(a.model.split("_")[1], 40, data_path=root / "skill_merged.npz", out=MODELS / f"{name}.pkl")
+                b = seq_train(base.split("_")[1], 40, data_path=root / "skill_merged.npz", out=MODELS / f"{name}.pkl")
                 print(f"  round {rnd}: {name} held-out top-1 {b['test_top1']:.3f}", flush=True)
             else:
                 m = SM(a.kind).fit(d)

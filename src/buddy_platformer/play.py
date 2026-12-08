@@ -60,7 +60,7 @@ def main() -> None:
     ap.add_argument("--buddy", choices=["skill", "goal", "learned", "idle", "scripted"], default="skill",
                     help="who takes over when the pal leaves")
     ap.add_argument("--pal", type=int, default=0, help="puzzles the green pal plays with you first")
-    ap.add_argument("--skill-model", default="skill_gru_dag3", help="model file in data/models for --buddy skill")
+    ap.add_argument("--skill-model", default="skill_gru_dag4", help="model file in data/models for --buddy skill")
     ap.add_argument("--no-prior", action="store_true", help="buddy learns from your play only (no prior)")
     ap.add_argument("--watch", action="store_true", help="the bot plays both characters")
     ap.add_argument("--watch-model", metavar="NAME",

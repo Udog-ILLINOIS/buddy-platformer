@@ -24,6 +24,12 @@
 | Skill buddy, GRU + DAgger r3 | self | 38/60 | 63 | [60, 67] | 6 | 100 | 100 | 100 | 67 | 50 | 100 | 0 | 67 | 50 | 0 |
 | Skill buddy, GRU + DAgger r3 | blue+bot | 32/60 | 53 | [47, 58] | 6 | 17 | 100 | 100 | 67 | 33 | 83 | 0 | 67 | 67 | 0 |
 | Skill buddy, GRU + DAgger r3 | orange+bot | 38/60 | 63 | [55, 72] | 6 | 17 | 100 | 83 | 100 | 100 | 33 | 67 | 17 | 50 | 67 |
+| Skill buddy, GRU + DAgger r4 | self | 45/60 | 75 | [68, 80] | 6 | 100 | 100 | 67 | 100 | 83 | 100 | 0 | 100 | 100 | 0 |
+| Skill buddy, GRU + DAgger r4 | blue+bot | 37/60 | 62 | [55, 68] | 6 | 33 | 100 | 100 | 67 | 33 | 83 | 0 | 100 | 100 | 0 |
+| Skill buddy, GRU + DAgger r4 | orange+bot | 42/60 | 70 | [63, 77] | 6 | 33 | 83 | 83 | 67 | 50 | 100 | 67 | 100 | 100 | 17 |
+| Skill buddy, GRU + DAgger r5 | self | 41/60 | 68 | [58, 77] | 6 | 100 | 100 | 83 | 83 | 67 | 83 | 0 | 83 | 83 | 0 |
+| Skill buddy, GRU + DAgger r5 | blue+bot | 36/60 | 60 | [50, 70] | 6 | 50 | 83 | 67 | 100 | 83 | 83 | 0 | 83 | 50 | 0 |
+| Skill buddy, GRU + DAgger r5 | orange+bot | 34/60 | 57 | [45, 67] | 6 | 50 | 67 | 100 | 83 | 67 | 17 | 50 | 67 | 67 | 0 |
 | Skill buddy, transformer | self | 12/60 | 20 | [13, 28] | 6 | 0 | 67 | 0 | 17 | 0 | 17 | 0 | 0 | 100 | 0 |
 | Skill buddy, transformer | blue+bot | 6/60 | 10 | [5, 15] | 6 | 0 | 17 | 0 | 67 | 0 | 0 | 0 | 0 | 17 | 0 |
 | Skill buddy, transformer | orange+bot | 21/60 | 35 | [25, 47] | 6 | 100 | 33 | 0 | 50 | 33 | 83 | 0 | 0 | 50 | 0 |
