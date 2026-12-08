@@ -10,7 +10,8 @@ Controls
   fine-tuned on your play every ~2 minutes (Tab takeovers are the corrections).
   --pal N             a green PAL (knows every puzzle) plays the first N puzzles with you
   --no-prior          buddy learns from your play only
-  --buddy goal        learns WHERE you go and when (default)
+  --buddy skill       learns WHICH skill to use and where (GRU memory; default)
+  --buddy goal        learns WHERE you go and when
   --buddy learned     learns key presses frame by frame (the old buddy)
   --buddy scripted    the pal's brain;  --buddy idle: does nothing
   (B in game cycles goal -> learned -> scripted -> idle)
@@ -56,9 +57,10 @@ def main() -> None:
     ap.add_argument("--seed", type=int, default=0, help="which tower to build")
     ap.add_argument("--rooms", choices=["v1", "v2"], default="v1",
                     help="tower variant: v1 = the original rooms, v2 = the shorter rooms")
-    ap.add_argument("--buddy", choices=["goal", "learned", "idle", "scripted"], default="goal",
+    ap.add_argument("--buddy", choices=["skill", "goal", "learned", "idle", "scripted"], default="skill",
                     help="who takes over when the pal leaves")
     ap.add_argument("--pal", type=int, default=0, help="puzzles the green pal plays with you first")
+    ap.add_argument("--skill-model", default="skill_gru", help="model file in data/models for --buddy skill")
     ap.add_argument("--no-prior", action="store_true", help="buddy learns from your play only (no prior)")
     ap.add_argument("--watch", action="store_true", help="the bot plays both characters")
     ap.add_argument("--watch-model", metavar="NAME",
@@ -104,9 +106,16 @@ def main() -> None:
         import pickle
 
         goal_model = GoalModel.from_blob(trainer.space, pickle.load(open(MODELS / "prior.pkl", "rb")))
-    modes = ["goal", "learned", "scripted", "idle"]
+    modes = ["skill", "goal", "learned", "scripted", "idle"]
+    skill_file = MODELS / f"{args.skill_model}.pkl"
 
     def make_buddy(mode):
+        if mode == "skill" and skill_file.exists():
+            from .skills import SkillBuddy, load_chooser
+
+            b = SkillBuddy(world, load_chooser(skill_file)(), partner_human=True)
+            b.name = "skill"
+            return b
         if mode == "scripted":
             return ScriptedBuddy(world, 1 - human)
         if mode == "learned":
