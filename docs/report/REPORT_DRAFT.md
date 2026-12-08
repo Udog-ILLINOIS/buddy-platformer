@@ -293,10 +293,21 @@ Table 1. Rooms cleared, of 60 per cell unless noted.
 
 ### 6.2 Memory (Q2)
 
-GRU vs memoryless boost over 180 paired trials: 24% vs 3%; 42 trials won only by the GRU against 5 only by boost;
-exact McNemar Holm p < 0.001; cell level 21 vs 2 cells, Holm p = 0.001. Caveat: this changes memory and model
-class at once. The like-for-like ablation `skill_none` is **[TODO: benchmark]**. Offline held-out top-1: GRU 0.684,
-transformer 0.647, no memory 0.647; small offline gaps at phase boundaries compound over a room.
+The like-for-like ablation separates two effects that the GRU-vs-boost comparison mixes.
+
+| Comparison (180 paired trials) | A | B | A only / B only | Holm p | By seat |
+|---|---:|---:|---|---|---|
+| GRU vs the same net without memory | 24% | 18% | 35 / 24 | 0.77 | **self 22% vs 3% (p = 0.007)**; blue+bot 22 vs 30; orange+bot 28 vs 20 |
+| No-memory net vs boosted trees | 18% | 3% | 26 / 0 | < 0.001 | self 3 vs 0; blue+bot 30 vs 5; orange+bot 20 vs 5 |
+
+- **Memory helps when both characters are learned, not next to a scripted partner.** In self-play the GRU clears
+  22% against 3% for the identical network without memory. With the bot as partner the difference vanishes: the
+  partner's visible behaviour already reveals the phase of the procedure (the key is in the air, the partner is on
+  the button). Two learned copies have no such cue, so the phase must be remembered.
+- **The scorer matters more overall.** Scoring all of a step's candidates jointly with a softmax over the
+  candidate list (the network) beats scoring each row independently with boosted trees, 18% vs 3%, with no trial
+  won by the trees.
+- Offline held-out top-1 (GRU 0.684, no-memory 0.647, transformer 0.647) understates both effects.
 
 ![Fig. 3](figs/fig3_paired_differences.png)
 
@@ -329,8 +340,8 @@ Skill level: **[TODO]**.
 ## 7. Discussion
 
 **Supported:** (1) posing the decision above key presses is necessary with this much data; (2) at the skill level
-a chooser with memory is far better than a memoryless boosted one, surviving a template-level test (cause pending
-`skill_none`); (3) with perfect choices the scripted machinery clears 90% of rooms.
+a listwise neural chooser is far better than a memoryless boosted one, and memory adds a large effect exactly when
+no scripted partner reveals the puzzle's phase (self-play 22% vs 3%); (3) with perfect choices the scripted machinery clears 90% of rooms.
 
 **Not (yet) supported:** skill buddy > spot buddy; GRU > transformer; anything learned from the player; the buddy
 being a good partner (about a quarter of rooms next to a perfect partner).

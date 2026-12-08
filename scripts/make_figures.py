@@ -63,6 +63,8 @@ MODE_SHORT = {"self": "self", "p0": "blue+bot", "p1": "orange+bot"}
 
 # planned comparisons (the Holm family). "idle" is only run in self mode, so those pair on self.
 PAIRS = [
+    ("skill_gru", "skill_none", "memory: GRU vs same net without memory"),
+    ("skill_none", "skill_prior", "scorer: no-memory net vs boosted trees"),
     ("skill_gru", "skill_prior", "memory: GRU vs memoryless boost"),
     ("skill_gru", "skill_transformer", "architecture: GRU vs transformer"),
     ("skill_gru", "prior_v0", "representation: skill (GRU) vs spot buddy"),

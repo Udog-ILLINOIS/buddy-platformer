@@ -12,9 +12,12 @@
 | Skill buddy, no memory (boost) | self | 0/60 | 0 | [0, 0] | 6 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
 | Skill buddy, no memory (boost) | blue+bot | 3/60 | 5 | [2, 8] | 6 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 50 | 0 |
 | Skill buddy, no memory (boost) | orange+bot | 3/60 | 5 | [2, 8] | 6 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 50 | 0 |
+| Skill buddy, no-memory net | self | 2/60 | 3 | [0, 7] | 6 | 0 | 0 | 0 | 33 | 0 | 0 | 0 | 0 | 0 | 0 |
+| Skill buddy, no-memory net | blue+bot | 18/60 | 30 | [25, 35] | 6 | 100 | 83 | 0 | 33 | 0 | 0 | 0 | 0 | 83 | 0 |
+| Skill buddy, no-memory net | orange+bot | 12/60 | 20 | [13, 27] | 6 | 0 | 17 | 0 | 50 | 0 | 17 | 0 | 17 | 100 | 0 |
 | Skill buddy, transformer | self | 12/60 | 20 | [13, 28] | 6 | 0 | 67 | 0 | 17 | 0 | 17 | 0 | 0 | 100 | 0 |
-| Skill buddy, transformer | blue+bot | 6/54 | 11 | [5, 16] | 6 | 0 | 17 | 0 | 67 | 0 | 0 | 0 | 0 | 17 | 0 |
-| Skill buddy, transformer | orange+bot | 1/3 | 33 | [--, --] | 1 | 100 | -- | 0 | -- | 0 | -- | -- | -- | -- | -- |
+| Skill buddy, transformer | blue+bot | 6/60 | 10 | [5, 15] | 6 | 0 | 17 | 0 | 67 | 0 | 0 | 0 | 0 | 17 | 0 |
+| Skill buddy, transformer | orange+bot | 21/60 | 35 | [25, 47] | 6 | 100 | 33 | 0 | 50 | 33 | 83 | 0 | 0 | 50 | 0 |
 | Skill buddy, GRU | self | 13/60 | 22 | [10, 32] | 6 | 0 | 17 | 0 | 67 | 67 | 33 | 0 | 0 | 33 | 0 |
 | Skill buddy, GRU | blue+bot | 13/60 | 22 | [17, 27] | 6 | 0 | 67 | 0 | 100 | 33 | 0 | 0 | 0 | 17 | 0 |
 | Skill buddy, GRU | orange+bot | 17/60 | 28 | [20, 37] | 6 | 0 | 83 | 50 | 0 | 0 | 83 | 0 | 17 | 17 | 33 |
