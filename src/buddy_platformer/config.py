@@ -1,0 +1,66 @@
+"""Game constants. Units: logical pixels and frames (60 frames = 1 second)."""
+
+TILE = 16
+VIEW_W, VIEW_H = 426, 272  # logical resolution (~26 x 15 tiles visible)
+SCALE = 3                  # window = 1278 x 816 (resizable)
+FPS = 60
+
+# Movement
+GRAVITY = 0.18
+MAX_FALL = 4.5
+RUN_SPEED = 2.0
+JUMP_VEL = 4.0             # apex ~44 px (~2.75 tiles), ~0.73 s in the air
+JUMP_CUT = 0.5             # releasing jump early cuts upward speed
+COYOTE_FRAMES = 8          # can still jump shortly after walking off a ledge
+JUMP_BUFFER_FRAMES = 8     # jump pressed shortly before landing still counts
+BOOST_MULT = 1.15          # jumping off your partner's head: ~4.7 tiles total
+SPRING_VEL = 6.5           # springs: ~7 tiles
+
+# Bodies
+PLAYER_W, PLAYER_H = 12, 16
+BOX_SIZE = 16
+BOX_PUSH_FACTOR = 0.6      # walking speed while pushing a box
+PLATFORM_H = 6             # moving platforms / elevators are thin and one-way
+
+# Punch
+PUNCH_COOLDOWN = 20
+PUNCH_ACTIVE = 6           # frames the fist is drawn (hit lands on the first)
+PUNCH_RANGE = 12
+PUNCH_KB_X = 3.0
+PUNCH_KB_Y = 5.2           # punching your partner launches them ~4.7 tiles up
+KB_DECAY_GROUND = 0.80
+KB_DECAY_AIR = 0.97
+
+# Key: walk into it to grab; punch while holding to throw (aimed at your partner)
+KEY_W, KEY_H = 10, 6
+THROW_VX = 3.2             # unaimed throw
+THROW_VY = 3.2
+THROW_AIM_RANGE = 22 * 16  # aim assist reaches a partner this far away
+CATCH_PAD = 6              # generous catching
+PICKUP_COOLDOWN = 20       # thrower can't instantly re-grab what they threw
+ITEM_IDLE_RESPAWN = 1200   # an untouched key returns home after 20 s
+
+# Switches
+GATE_CLOSE_DELAY = 45      # gates stay open 0.75 s after a button is released
+CRUMBLE_FRAMES = 30        # crumbling platforms break 0.5 s after you stand on them
+CRUMBLE_RESPAWN = 180      # and grow back after 3 s
+ELEVATOR_FRAMES = 90      # elevator travel time end to end
+
+# Teleporter doors: stand inside for this many frames
+TELEPORT_FRAMES = 30
+
+# Spikes: random force within bounds, random direction, never lands back on spikes
+SPIKE_FORCE_MIN = 4.0
+SPIKE_FORCE_MAX = 5.5
+SPIKE_MAX_ANGLE_DEG = 70   # measured from straight up
+SPIKE_RESAMPLES = 24
+SPIKE_SIM_FRAMES = 300
+
+# Logging
+PNG_EVERY = 6              # backup screenshot every 6 frames (10 per second)
+
+# the key is heavy: carrying it you can only hop, so it has to be thrown up to your buddy
+KEY_JUMP_MULT = 0.5
+TOSS_VX = 2.0       # an unaimed throw (no buddy in reach) is just a short toss
+TOSS_VY = 0.0
+BOX_STUCK_FRAMES = 180  # a box wedged against a wall (not on a button) goes back home

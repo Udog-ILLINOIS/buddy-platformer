@@ -1,0 +1,8 @@
+box_weight plain (0, 575, 0, None)
+box_weight mirror (1, 579, 0, None)
+box_weight plain (2, 562, 0, None)
+box_weight mirror (3, 577, 0, None)
+box_weight mirror (4, 577, 0, None)
+box_weight plain (5, 641, 0, None)
+SUMMARY box_weight mirror=False: cleared 3/3, median puzzle time 9.6s, resets 0
+SUMMARY box_weight mirror=True: cleared 3/3, median puzzle time 9.6s, resets 0

@@ -1,0 +1,260 @@
+"""Smoke tests: uv run python tests/smoke_test.py   (headless, ~1-2 minutes)"""
+from __future__ import annotations
+
+import os
+import random
+import sys
+
+os.environ.setdefault("SDL_VIDEODRIVER", "dummy")
+os.environ.setdefault("PYGAME_HIDE_SUPPORT_PROMPT", "1")
+
+from buddy_platformer import config as C
+from buddy_platformer.chunks import ALL_PUZZLES, build_tower
+from buddy_platformer.levels import Level
+from buddy_platformer.world import Action, World, spawn_xy
+
+T = C.TILE
+R, L, J, P = Action(right=True), Action(left=True), Action(jump=True), Action(punch=True)
+N = Action()
+
+
+def mini(rows, platforms=()):
+    """A one-chunk test level. rows: list of strings (width = len of row)."""
+    rows = [r.ljust(len(rows[0]), ".") for r in rows]
+    return World(Level("test", 0, rows, [{"name": "t", "kind": "puzzle", "top": 0, "bottom": len(rows) - 1,
+                                         "spawn": [[1, 1], [2, 1]]}], list(platforms)))
+
+
+def run(w, acts, n):
+    ev = []
+    for _ in range(n):
+        ev += w.step(acts)
+    return ev
+
+
+def test_determinism():
+    for seed in (0, 3):
+        traces = []
+        for _ in range(2):
+            w = World(build_tower(seed))
+            rng = random.Random(1)
+            for _ in range(1500):
+                w.step([Action(*[rng.random() < 0.4 for _ in range(4)]) for _ in range(2)])
+            traces.append(w.snapshot())
+        assert traces[0] == traces[1], "same seed + same inputs must give the same game"
+
+
+def test_towers_build():
+    for seed in range(20):
+        lv = build_tower(seed)
+        lv.validate()
+        names = {c["name"] for c in lv.chunks}
+        assert {f().name for f in ALL_PUZZLES} <= names, f"seed {seed} misses a puzzle type"
+
+
+def test_oneway_and_heads():
+    w = mini(["#........#",
+              "#........#",
+              "#........#",
+              "#..----..#",
+              "#.12.....#",
+              "##########"])
+    a, b = w.players
+    run(w, [N, N], 10)
+    # walk through each other
+    a.x, b.x = 2 * T, 3 * T
+    run(w, [R, L], 25)
+    assert a.x > b.x, "players should pass through each other sideways"
+    # jump up through a thin platform and land on it
+    a.x = 4 * T
+    run(w, [J, N], 30)
+    run(w, [N, N], 40)
+    assert a.on_ground and abs(a.y + a.h - 3 * T) < 0.5, "should stand on the thin platform"
+    # stand on the partner's head
+    a.x, a.y = spawn_xy(7.5, 4, a.w, a.h)
+    b.x, b.y = spawn_xy(7.5, 1, b.w, b.h)
+    run(w, [N, N], 60)
+    assert b.support == "player0", f"should stand on partner, got {b.support}"
+    ev = run(w, [N, J], 3)
+    assert any(e[0] == "boost" for e in ev), "jumping off a head is a boost"
+
+
+def test_key_throw_catch_lock_teleport():
+    w = mini(["#..........................#",
+              "#.............t............#",
+              "###########################ZZ#"[:28],
+              "#..........................#",
+              "#..........................#",
+              "#.1K..........2............#",
+              "############################"])
+    a, b = w.players
+    run(w, [R, N], 8)
+    assert a.holding == "key0", "walk into the key to pick it up"
+    run(w, [J, N], 30)
+    assert a.y > 4 * T, "too heavy to climb while carrying the key"
+    run(w, [R, N], 3)
+    ev = run(w, [P, N], 1)
+    assert any(e[0] == "throw" and e[3] for e in ev), "throw should be aimed at the partner"
+    run(w, [N, N], 150)
+    assert b.holding == "key0", "partner should catch the aimed throw"
+
+
+def test_lock():
+    w = mini(["#......#",
+              "##ZZ####",
+              "#......#",
+              "#1K..2.#",
+              "########"])
+    a = w.players[0]
+    run(w, [R, N], 8)
+    assert a.holding
+    a.x, a.y = spawn_xy(2, 2, a.w, a.h)
+    run(w, [J, N], 20)
+    assert not w.locks, "touching the lock with the key opens it"
+    assert a.holding is None
+
+
+def test_teleporter_locked():
+    w = mini(["#..........#",
+              "#......t...#",
+              "############",
+              "#..........#",
+              "#1K..D...2.#",
+              "############"])
+    a = w.players[0]
+    run(w, [R, N], 8)
+    assert a.holding
+    for _ in range(60):
+        w.step([R, N])
+        if w.teleporters[0].locked is False:
+            break
+    assert not w.teleporters[0].locked
+    run(w, [N, N], 40)
+    assert a.y < 2 * T, "should have teleported up"
+
+
+def test_buttons_gates_levers_bridges():
+    w = mini(["#............#",
+              "#....RR......#",
+              "#.:::........#",
+              "#............#",
+              "#1r....L..2..#",
+              "##############"])
+    a, b = w.players
+    a.x += T
+    run(w, [N, N], 3)
+    gates = [s for s in w.switches if s.kind == "gate"]
+    assert all(not g.solid for g in gates), "button held: gate open"
+    a.x += 2 * T
+    run(w, [N, N], 10)
+    assert all(not g.solid for g in gates), "gate waits a moment before closing"
+    run(w, [N, N], C.GATE_CLOSE_DELAY + 5)
+    assert all(g.solid for g in gates), "gate closes after the delay"
+    b.x, b.y = spawn_xy(6, 4, b.w, b.h)
+    b.facing = 1
+    run(w, [N, N], 3)
+    run(w, [N, P], 1)
+    bridge = [s for s in w.switches if s.kind == "bridge"]
+    assert all(s.on for s in bridge), "lever powers the bridge"
+
+
+def test_elevator():
+    w = mini(["#.........#",
+              "#.........#",
+              "#.........#",
+              "#.........#",
+              "#.........#",
+              "#.........#",
+              "#1r....2..#",
+              "###########"], [{"col": 6, "row": 6, "w": 2, "dx": 0, "dy": -4, "wire": "0:red"}])
+    a, b = w.players
+    a.x += T
+    b.x, b.y = spawn_xy(6.5, 5, b.w, b.h)
+    y0 = b.y
+    run(w, [N, N], 30)
+    assert b.support == "plat0"
+    run(w, [N, N], 200)
+    assert b.y < y0 - 3 * T, "elevator carries its rider up while the button is held"
+
+
+def test_crumble_spring_spike():
+    w = mini(["#..........#",
+              "#..........#",
+              "#..........#",
+              "#..........#",
+              "#..........#",
+              "#..........#",
+              "#..........#",
+              "#..ccc.....#",
+              "#..........#",
+              "#1.....S.^^#",
+              "#.........2#",
+              "############"])
+    a, b = w.players
+    a.x, a.y = spawn_xy(3, 6, a.w, a.h)
+    run(w, [N, N], 10)
+    assert a.support and a.support.startswith("crumble")
+    ev = run(w, [N, N], C.CRUMBLE_FRAMES + 5)
+    assert any(e[0] == "crumble" for e in ev) and not a.on_ground, "crumble platform breaks"
+    run(w, [N, N], C.CRUMBLE_RESPAWN + 10)
+    assert not w.crumble, "and grows back"
+    a.x, a.y = spawn_xy(7, 6, a.w, a.h)
+    ev = run(w, [N, N], 40)
+    assert any(e[0] == "spring" for e in ev), "spring bounces"
+    for k in range(10):
+        b.x, b.y = spawn_xy(9 + (k % 2), 7, b.w, b.h)
+        b.vy = b.kb_vx = 0
+        ev = run(w, [N, N], 30)
+        assert any(e[0] == "spike" for e in ev)
+        run(w, [N, N], 200)
+        fc, fr = int((b.x + b.w / 2) // T), int((b.y + b.h + 0.5) // T)
+        assert w.grid[fr][fc] != "^", "never land back on spikes"
+
+
+def test_reset_chunk():
+    w = World(build_tower(0))
+    a = w.players[0]
+    a.x += 5 * T
+    w.reset_chunk(0)
+    assert (a.x, a.y) == spawn_xy(*w.level.chunks[0]["spawn"][0], a.w, a.h)
+
+
+def test_bot_autoplay():
+    from buddy_platformer.bot import autoplay
+
+    for seed in (0, 1):
+        w = World(build_tower(seed))
+        stage, frames, stuck = autoplay(w, stop_stage=22, stage_timeout=60 * 60)
+        assert stuck is None, f"seed {seed}: bot stuck at {stuck}"
+
+
+def test_render_and_snapshot():
+    import pygame
+
+    from buddy_platformer.render import Renderer
+
+    pygame.init()
+    w = World(build_tower(0))
+    r = Renderer(w)
+    for _ in range(30):
+        w.step([R, J])
+        r.follow(w, 0)
+        r.draw(w, 0)
+    snap = w.snapshot()
+    assert len(snap["switches"]) < 40, "snapshot should only hold nearby things"
+
+
+if __name__ == "__main__":
+    tests = [(k, v) for k, v in list(globals().items()) if k.startswith("test_")]
+    only = sys.argv[1:]
+    failed = 0
+    for name, fn in tests:
+        if only and not any(o in name for o in only):
+            continue
+        try:
+            fn()
+            print("ok  ", name)
+        except AssertionError as e:
+            failed += 1
+            print("FAIL", name, "-", e)
+    sys.exit(1 if failed else 0)

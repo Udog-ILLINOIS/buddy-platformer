@@ -1,0 +1,14 @@
+relay plain (0, 1057, 0, None)
+relay mirror (1, 895, 0, None)
+relay plain (2, 485, 0, None)
+relay mirror (3, 458, 0, None)
+relay mirror (4, 877, 0, None)
+relay plain (5, 437, 0, None)
+relay plain (6, 786, 0, None)
+relay mirror (7, 476, 0, None)
+relay mirror (8, 941, 0, None)
+relay mirror (9, 789, 0, None)
+relay plain (10, 464, 0, None)
+relay plain (15, 509, 0, None)
+SUMMARY relay mirror=False: cleared 6/6, median puzzle time 8.5s, resets 0
+SUMMARY relay mirror=True: cleared 6/6, median puzzle time 14.6s, resets 0

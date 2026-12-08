@@ -1,0 +1,8 @@
+relay_sw plain (0, 445, 0, None)
+relay_sw mirror (1, 487, 0, None)
+relay_sw plain (2, 757, 0, None)
+relay_sw mirror (3, 1002, 0, None)
+relay_sw mirror (4, 458, 0, None)
+relay_sw plain (5, 709, 0, None)
+SUMMARY relay_sw mirror=False: cleared 3/3, median puzzle time 11.8s, resets 0
+SUMMARY relay_sw mirror=True: cleared 3/3, median puzzle time 8.1s, resets 0

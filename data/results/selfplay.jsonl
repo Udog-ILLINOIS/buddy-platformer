@@ -1,0 +1,109 @@
+{"model": "idle", "seed": 2, "minutes": 4.0, "max_chunk": 0, "best_height": 0.0, "puzzles_cleared": 0, "first_frame_at_chunk": {"0": 0}, "wall_s": 0.9}
+{"model": "idle", "seed": 4, "minutes": 4.0, "max_chunk": 0, "best_height": 0.0, "puzzles_cleared": 0, "first_frame_at_chunk": {"0": 0}, "wall_s": 0.8}
+{"model": "idle", "seed": 0, "minutes": 4.0, "max_chunk": 0, "best_height": 0.0, "puzzles_cleared": 0, "first_frame_at_chunk": {"0": 0}, "wall_s": 0.9}
+{"model": "idle", "seed": 3, "minutes": 4.0, "max_chunk": 0, "best_height": 0.0, "puzzles_cleared": 0, "first_frame_at_chunk": {"0": 0}, "wall_s": 0.9}
+{"model": "idle", "seed": 1, "minutes": 4.0, "max_chunk": 0, "best_height": 0.0, "puzzles_cleared": 0, "first_frame_at_chunk": {"0": 0}, "wall_s": 0.9}
+{"model": "idle", "seed": 6, "minutes": 4.0, "max_chunk": 0, "best_height": 0.0, "puzzles_cleared": 0, "first_frame_at_chunk": {"0": 0}, "wall_s": 0.9}
+{"model": "idle", "seed": 7, "minutes": 4.0, "max_chunk": 0, "best_height": 0.0, "puzzles_cleared": 0, "first_frame_at_chunk": {"0": 0}, "wall_s": 0.9}
+{"model": "idle", "seed": 5, "minutes": 4.0, "max_chunk": 0, "best_height": 0.0, "puzzles_cleared": 0, "first_frame_at_chunk": {"0": 0}, "wall_s": 0.9}
+{"model": "frame_logreg", "seed": 0, "minutes": 4.0, "max_chunk": 1, "best_height": 2.6, "puzzles_cleared": 0, "first_frame_at_chunk": {"0": 0, "1": 5}, "wall_s": 15.9}
+{"model": "frame_logreg", "seed": 6, "minutes": 4.0, "max_chunk": 1, "best_height": 2.6, "puzzles_cleared": 0, "first_frame_at_chunk": {"0": 0, "1": 5}, "wall_s": 16.0}
+{"model": "frame_logreg", "seed": 7, "minutes": 4.0, "max_chunk": 0, "best_height": 0.0, "puzzles_cleared": 0, "first_frame_at_chunk": {"0": 0}, "wall_s": 16.2}
+{"model": "frame_logreg", "seed": 3, "minutes": 4.0, "max_chunk": 0, "best_height": 0.0, "puzzles_cleared": 0, "first_frame_at_chunk": {"0": 0}, "wall_s": 16.3}
+{"model": "frame_logreg", "seed": 1, "minutes": 4.0, "max_chunk": 1, "best_height": 2.6, "puzzles_cleared": 0, "first_frame_at_chunk": {"0": 0, "1": 5}, "wall_s": 16.8}
+{"model": "frame_logreg", "seed": 4, "minutes": 4.0, "max_chunk": 1, "best_height": 3.6, "puzzles_cleared": 0, "first_frame_at_chunk": {"0": 0, "1": 5}, "wall_s": 16.8}
+{"model": "frame_logreg", "seed": 2, "minutes": 4.0, "max_chunk": 1, "best_height": 2.6, "puzzles_cleared": 0, "first_frame_at_chunk": {"0": 0, "1": 5}, "wall_s": 17.1}
+{"model": "frame_logreg", "seed": 5, "minutes": 4.0, "max_chunk": 1, "best_height": 2.6, "puzzles_cleared": 0, "first_frame_at_chunk": {"0": 0, "1": 26}, "wall_s": 17.2}
+{"model": "frame_forest", "seed": 1, "minutes": 4.0, "max_chunk": 0, "best_height": 0.0, "puzzles_cleared": 0, "first_frame_at_chunk": {"0": 0}, "wall_s": 44.4}
+{"model": "frame_forest", "seed": 0, "minutes": 4.0, "max_chunk": 1, "best_height": 5.7, "puzzles_cleared": 0, "first_frame_at_chunk": {"0": 0, "1": 5}, "wall_s": 44.5}
+{"model": "frame_forest", "seed": 3, "minutes": 4.0, "max_chunk": 0, "best_height": 0.0, "puzzles_cleared": 0, "first_frame_at_chunk": {"0": 0}, "wall_s": 44.3}
+{"model": "frame_forest", "seed": 2, "minutes": 4.0, "max_chunk": 0, "best_height": 0.0, "puzzles_cleared": 0, "first_frame_at_chunk": {"0": 0}, "wall_s": 44.5}
+{"model": "frame_forest", "seed": 4, "minutes": 4.0, "max_chunk": 0, "best_height": 0.0, "puzzles_cleared": 0, "first_frame_at_chunk": {"0": 0}, "wall_s": 44.5}
+{"model": "frame_forest", "seed": 5, "minutes": 4.0, "max_chunk": 0, "best_height": 0.0, "puzzles_cleared": 0, "first_frame_at_chunk": {"0": 0}, "wall_s": 44.5}
+{"model": "frame_forest", "seed": 7, "minutes": 4.0, "max_chunk": 0, "best_height": 0.0, "puzzles_cleared": 0, "first_frame_at_chunk": {"0": 0}, "wall_s": 44.6}
+{"model": "frame_forest", "seed": 6, "minutes": 4.0, "max_chunk": 0, "best_height": 0.0, "puzzles_cleared": 0, "first_frame_at_chunk": {"0": 0}, "wall_s": 44.8}
+{"model": "frame_mlp", "seed": 1, "minutes": 4.0, "max_chunk": 0, "best_height": 0.0, "puzzles_cleared": 0, "first_frame_at_chunk": {"0": 0}, "wall_s": 18.9}
+{"model": "frame_mlp", "seed": 0, "minutes": 4.0, "max_chunk": 0, "best_height": 0.0, "puzzles_cleared": 0, "first_frame_at_chunk": {"0": 0}, "wall_s": 19.0}
+{"model": "frame_mlp", "seed": 2, "minutes": 4.0, "max_chunk": 0, "best_height": 0.0, "puzzles_cleared": 0, "first_frame_at_chunk": {"0": 0}, "wall_s": 19.0}
+{"model": "frame_mlp", "seed": 3, "minutes": 4.0, "max_chunk": 0, "best_height": 0.0, "puzzles_cleared": 0, "first_frame_at_chunk": {"0": 0}, "wall_s": 19.3}
+{"model": "frame_mlp", "seed": 4, "minutes": 4.0, "max_chunk": 0, "best_height": 0.0, "puzzles_cleared": 0, "first_frame_at_chunk": {"0": 0}, "wall_s": 19.1}
+{"model": "frame_mlp", "seed": 5, "minutes": 4.0, "max_chunk": 0, "best_height": 0.0, "puzzles_cleared": 0, "first_frame_at_chunk": {"0": 0}, "wall_s": 19.2}
+{"model": "frame_mlp", "seed": 7, "minutes": 4.0, "max_chunk": 0, "best_height": 0.0, "puzzles_cleared": 0, "first_frame_at_chunk": {"0": 0}, "wall_s": 19.0}
+{"model": "frame_mlp", "seed": 6, "minutes": 4.0, "max_chunk": 0, "best_height": 0.0, "puzzles_cleared": 0, "first_frame_at_chunk": {"0": 0}, "wall_s": 19.3}
+{"model": "goal_logreg", "seed": 5, "minutes": 4.0, "max_chunk": 1, "best_height": 9.1, "puzzles_cleared": 0, "first_frame_at_chunk": {"0": 0, "1": 374}, "wall_s": 15.1}
+{"model": "goal_logreg", "seed": 7, "minutes": 4.0, "max_chunk": 1, "best_height": 4.7, "puzzles_cleared": 0, "first_frame_at_chunk": {"0": 0, "1": 374}, "wall_s": 18.8}
+{"model": "goal_forest", "seed": 0, "minutes": 4.0, "max_chunk": 0, "best_height": 0.0, "puzzles_cleared": 0, "first_frame_at_chunk": {"0": 0}, "wall_s": 10.9}
+{"model": "goal_forest", "seed": 1, "minutes": 4.0, "max_chunk": 2, "best_height": 17.6, "puzzles_cleared": 0, "first_frame_at_chunk": {"0": 0, "1": 401, "2": 677}, "wall_s": 15.7}
+{"model": "goal_forest", "seed": 3, "minutes": 4.0, "max_chunk": 2, "best_height": 15.9, "puzzles_cleared": 0, "first_frame_at_chunk": {"0": 0, "1": 293, "2": 677}, "wall_s": 9.4}
+{"model": "goal_logreg", "seed": 2, "minutes": 4.0, "max_chunk": 1, "best_height": 4.7, "puzzles_cleared": 0, "first_frame_at_chunk": {"0": 0, "1": 641}, "wall_s": 62.0}
+{"model": "goal_forest", "seed": 4, "minutes": 4.0, "max_chunk": 1, "best_height": 2.6, "puzzles_cleared": 0, "first_frame_at_chunk": {"0": 0, "1": 317}, "wall_s": 18.5}
+{"model": "goal_logreg", "seed": 3, "minutes": 4.0, "max_chunk": 1, "best_height": 7.7, "puzzles_cleared": 0, "first_frame_at_chunk": {"0": 0, "1": 293}, "wall_s": 74.2}
+{"model": "goal_logreg", "seed": 4, "minutes": 4.0, "max_chunk": 1, "best_height": 7.4, "puzzles_cleared": 0, "first_frame_at_chunk": {"0": 0, "1": 317}, "wall_s": 83.7}
+{"model": "goal_forest", "seed": 2, "minutes": 4.0, "max_chunk": 2, "best_height": 19.6, "puzzles_cleared": 0, "first_frame_at_chunk": {"0": 0, "1": 425, "2": 2567}, "wall_s": 56.7}
+{"model": "goal_forest", "seed": 6, "minutes": 4.0, "max_chunk": 1, "best_height": 9.7, "puzzles_cleared": 0, "first_frame_at_chunk": {"0": 0, "1": 473}, "wall_s": 17.2}
+{"model": "goal_forest", "seed": 7, "minutes": 4.0, "max_chunk": 1, "best_height": 10.7, "puzzles_cleared": 0, "first_frame_at_chunk": {"0": 0, "1": 389}, "wall_s": 19.6}
+{"model": "goal_boost", "seed": 1, "minutes": 4.0, "max_chunk": 2, "best_height": 13.9, "puzzles_cleared": 0, "first_frame_at_chunk": {"0": 0, "1": 221, "2": 533}, "wall_s": 14.7}
+{"model": "goal_boost", "seed": 3, "minutes": 4.0, "max_chunk": 2, "best_height": 15.7, "puzzles_cleared": 0, "first_frame_at_chunk": {"0": 0, "1": 293, "2": 689}, "wall_s": 16.9}
+{"model": "goal_boost", "seed": 4, "minutes": 4.0, "max_chunk": 2, "best_height": 15.7, "puzzles_cleared": 0, "first_frame_at_chunk": {"0": 0, "1": 317, "2": 653}, "wall_s": 14.2}
+{"model": "goal_boost", "seed": 2, "minutes": 4.0, "max_chunk": 2, "best_height": 19.6, "puzzles_cleared": 0, "first_frame_at_chunk": {"0": 0, "1": 221, "2": 527}, "wall_s": 31.3}
+{"model": "goal_forest", "seed": 5, "minutes": 4.0, "max_chunk": 1, "best_height": 10.1, "puzzles_cleared": 0, "first_frame_at_chunk": {"0": 0, "1": 317}, "wall_s": 60.3}
+{"model": "goal_logreg", "seed": 6, "minutes": 4.0, "max_chunk": 1, "best_height": 4.7, "puzzles_cleared": 0, "first_frame_at_chunk": {"0": 0, "1": 1787}, "wall_s": 140.1}
+{"model": "goal_boost", "seed": 7, "minutes": 4.0, "max_chunk": 2, "best_height": 13.7, "puzzles_cleared": 0, "first_frame_at_chunk": {"0": 0, "1": 309, "2": 617}, "wall_s": 20.2}
+{"model": "goal_boost", "seed": 0, "minutes": 4.0, "max_chunk": 2, "best_height": 20.6, "puzzles_cleared": 0, "first_frame_at_chunk": {"0": 0, "1": 221, "2": 1211}, "wall_s": 73.4}
+{"model": "goal_boost", "seed": 5, "minutes": 4.0, "max_chunk": 1, "best_height": 10.1, "puzzles_cleared": 0, "first_frame_at_chunk": {"0": 0, "1": 309}, "wall_s": 122.8}
+{"model": "goal_logreg", "seed": 1, "minutes": 4.0, "max_chunk": 1, "best_height": 5.7, "puzzles_cleared": 0, "first_frame_at_chunk": {"0": 0, "1": 557}, "wall_s": 265.3}
+{"model": "scripted", "seed": 3, "minutes": 4.0, "max_chunk": 29, "best_height": 426.6, "puzzles_cleared": 14, "first_frame_at_chunk": {"0": 0, "1": 9, "2": 438, "3": 902, "4": 1210, "5": 2189, "6": 2471, "7": 3135, "8": 3351, "9": 3732, "10": 4456, "11": 5302, "12": 5561, "13": 6514, "14": 6863, "15": 7638, "16": 7885, "17": 8745, "18": 9031, "19": 9537, "20": 9774, "21": 10450, "22": 10750, "23": 11207, "24": 11521, "25": 12167, "26": 12496, "27": 13275, "28": 13578, "29": 14243}, "wall_s": 112.7}
+{"model": "scripted", "seed": 0, "minutes": 4.0, "max_chunk": 28, "best_height": 395.6, "puzzles_cleared": 13, "first_frame_at_chunk": {"0": 0, "1": 5, "2": 264, "3": 728, "4": 998, "5": 1965, "6": 2236, "7": 2927, "8": 3142, "9": 3473, "10": 4162, "11": 4851, "12": 5120, "13": 6201, "14": 6444, "15": 6996, "16": 7233, "17": 7992, "18": 8232, "19": 9171, "20": 9445, "21": 10172, "22": 10403, "23": 11689, "24": 11959, "25": 13202, "26": 13411, "27": 14097, "28": 14371}, "wall_s": 150.5}
+{"model": "scripted", "seed": 2, "minutes": 4.0, "max_chunk": 27, "best_height": 384.4, "puzzles_cleared": 13, "first_frame_at_chunk": {"0": 0, "1": 5, "2": 217, "3": 668, "4": 941, "5": 1937, "6": 2220, "7": 2895, "8": 3280, "9": 3965, "10": 4420, "11": 5194, "12": 5460, "13": 6267, "14": 6540, "15": 7051, "16": 7331, "17": 8078, "18": 8327, "19": 8796, "20": 9043, "21": 9814, "22": 10057, "23": 11645, "24": 11876, "25": 13068, "26": 13268, "27": 14331}, "wall_s": 172.8}
+{"model": "scripted", "seed": 1, "minutes": 4.0, "max_chunk": 29, "best_height": 419.6, "puzzles_cleared": 14, "first_frame_at_chunk": {"0": 0, "1": 5, "2": 237, "3": 632, "4": 804, "5": 1462, "6": 1725, "7": 2373, "8": 2567, "9": 3024, "10": 3565, "11": 4260, "12": 4441, "13": 5170, "14": 5491, "15": 5939, "16": 6224, "17": 6877, "18": 7142, "19": 8228, "20": 8519, "21": 9493, "22": 9777, "23": 10311, "24": 10551, "25": 11318, "26": 11971, "27": 12602, "28": 12945, "29": 14221}, "wall_s": 187.4}
+{"model": "scripted", "seed": 6, "minutes": 4.0, "max_chunk": 28, "best_height": 397.6, "puzzles_cleared": 13, "first_frame_at_chunk": {"0": 0, "1": 5, "2": 290, "3": 810, "4": 1189, "5": 2218, "6": 2527, "7": 3229, "8": 3459, "9": 4115, "10": 4331, "11": 4984, "12": 5244, "13": 6148, "14": 6520, "15": 7502, "16": 7773, "17": 8468, "18": 8799, "19": 9245, "20": 9515, "21": 10383, "22": 10571, "23": 11053, "24": 11288, "25": 11996, "26": 12329, "27": 13035, "28": 13319}, "wall_s": 72.7}
+{"model": "scripted", "seed": 4, "minutes": 4.0, "max_chunk": 28, "best_height": 397.6, "puzzles_cleared": 13, "first_frame_at_chunk": {"0": 0, "1": 17, "2": 265, "3": 789, "4": 1019, "5": 2024, "6": 2240, "7": 2898, "8": 3234, "9": 3869, "10": 4400, "11": 5061, "12": 5635, "13": 6601, "14": 6832, "15": 7307, "16": 7554, "17": 8511, "18": 8760, "19": 9519, "20": 9789, "21": 10384, "22": 10666, "23": 11642, "24": 11949, "25": 12807, "26": 13119, "27": 13477, "28": 13757}, "wall_s": 152.3}
+{"model": "scripted", "seed": 5, "minutes": 4.0, "max_chunk": 22, "best_height": 312.6, "puzzles_cleared": 10, "first_frame_at_chunk": {"0": 0, "1": 351, "2": 544, "3": 1315, "4": 1487, "5": 2463, "6": 2723, "7": 3389, "8": 3593, "9": 3956, "10": 4510, "11": 5160, "12": 5496, "13": 6955, "14": 7161, "15": 7608, "16": 7974, "17": 8569, "18": 9007, "19": 9412, "20": 9689, "21": 10657, "22": 10931}, "wall_s": 144.2}
+{"model": "scripted", "seed": 7, "minutes": 4.0, "max_chunk": 29, "best_height": 416.6, "puzzles_cleared": 14, "first_frame_at_chunk": {"0": 0, "1": 351, "2": 567, "3": 1178, "4": 1447, "5": 2495, "6": 2738, "7": 3387, "8": 3708, "9": 4050, "10": 4571, "11": 5326, "12": 5569, "13": 6230, "14": 6477, "15": 6963, "16": 7212, "17": 7871, "18": 8126, "19": 8540, "20": 8943, "21": 9858, "22": 10223, "23": 10704, "24": 11018, "25": 11938, "26": 12220, "27": 12885, "28": 13165, "29": 14312}, "wall_s": 137.3}
+{"model": "goal_boost", "seed": 6, "minutes": 4.0, "max_chunk": 1, "best_height": 5.7, "puzzles_cleared": 0, "first_frame_at_chunk": {"0": 0, "1": 221}, "wall_s": 292.3}
+{"model": "goal_logreg", "seed": 0, "minutes": 4.0, "max_chunk": 0, "best_height": 0.0, "puzzles_cleared": 0, "first_frame_at_chunk": {"0": 0}, "wall_s": 485.2}
+{"model": "idle+bot", "seed": 2, "minutes": 4.0, "max_chunk": 2, "best_height": 13.7, "puzzles_cleared": 0, "first_frame_at_chunk": {"0": 0, "1": 5, "2": 217}, "wall_s": 13.6}
+{"model": "idle+bot", "seed": 1, "minutes": 4.0, "max_chunk": 2, "best_height": 13.7, "puzzles_cleared": 0, "first_frame_at_chunk": {"0": 0, "1": 5, "2": 237}, "wall_s": 13.7}
+{"model": "idle+bot", "seed": 0, "minutes": 4.0, "max_chunk": 2, "best_height": 14.7, "puzzles_cleared": 0, "first_frame_at_chunk": {"0": 0, "1": 9, "2": 279}, "wall_s": 13.9}
+{"model": "idle+bot", "seed": 6, "minutes": 4.0, "max_chunk": 2, "best_height": 13.7, "puzzles_cleared": 0, "first_frame_at_chunk": {"0": 0, "1": 9, "2": 294}, "wall_s": 14.4}
+{"model": "idle+bot", "seed": 3, "minutes": 4.0, "max_chunk": 2, "best_height": 15.7, "puzzles_cleared": 0, "first_frame_at_chunk": {"0": 0, "1": 33, "2": 466}, "wall_s": 17.1}
+{"model": "idle+bot", "seed": 4, "minutes": 4.0, "max_chunk": 2, "best_height": 13.7, "puzzles_cleared": 0, "first_frame_at_chunk": {"0": 0, "1": 41, "2": 285}, "wall_s": 29.4}
+{"model": "frame_logreg+bot", "seed": 1, "minutes": 4.0, "max_chunk": 2, "best_height": 13.7, "puzzles_cleared": 0, "first_frame_at_chunk": {"0": 0, "1": 5, "2": 237}, "wall_s": 48.6}
+{"model": "frame_logreg+bot", "seed": 4, "minutes": 4.0, "max_chunk": 2, "best_height": 13.7, "puzzles_cleared": 0, "first_frame_at_chunk": {"0": 0, "1": 5, "2": 285}, "wall_s": 51.2}
+{"model": "frame_logreg+bot", "seed": 0, "minutes": 4.0, "max_chunk": 2, "best_height": 14.7, "puzzles_cleared": 0, "first_frame_at_chunk": {"0": 0, "1": 5, "2": 279}, "wall_s": 59.4}
+{"model": "frame_logreg+bot", "seed": 2, "minutes": 4.0, "max_chunk": 2, "best_height": 13.7, "puzzles_cleared": 0, "first_frame_at_chunk": {"0": 0, "1": 5, "2": 217}, "wall_s": 59.6}
+{"model": "frame_logreg+bot", "seed": 6, "minutes": 4.0, "max_chunk": 2, "best_height": 13.7, "puzzles_cleared": 0, "first_frame_at_chunk": {"0": 0, "1": 5, "2": 294}, "wall_s": 90.5}
+{"model": "frame_logreg+bot", "seed": 5, "minutes": 4.0, "max_chunk": 2, "best_height": 15.7, "puzzles_cleared": 0, "first_frame_at_chunk": {"0": 0, "1": 10, "2": 748}, "wall_s": 368.1}
+{"model": "frame_logreg+bot", "seed": 3, "minutes": 4.0, "max_chunk": 2, "best_height": 15.7, "puzzles_cleared": 0, "first_frame_at_chunk": {"0": 0, "1": 9, "2": 466}, "wall_s": 390.5}
+{"model": "frame_logreg+bot", "seed": 7, "minutes": 4.0, "max_chunk": 2, "best_height": 13.7, "puzzles_cleared": 0, "first_frame_at_chunk": {"0": 0, "1": 39, "2": 771}, "wall_s": 363.2}
+{"model": "frame_forest+bot", "seed": 4, "minutes": 4.0, "max_chunk": 2, "best_height": 13.7, "puzzles_cleared": 0, "first_frame_at_chunk": {"0": 0, "1": 41, "2": 285}, "wall_s": 59.8}
+{"model": "frame_forest+bot", "seed": 5, "minutes": 4.0, "max_chunk": 2, "best_height": 15.7, "puzzles_cleared": 0, "first_frame_at_chunk": {"0": 0, "1": 555, "2": 748}, "wall_s": 60.2}
+{"model": "frame_forest+bot", "seed": 7, "minutes": 4.0, "max_chunk": 2, "best_height": 13.7, "puzzles_cleared": 0, "first_frame_at_chunk": {"0": 0, "1": 555, "2": 771}, "wall_s": 58.6}
+{"model": "goal_forest+bot", "seed": 0, "minutes": 4.0, "max_chunk": 2, "best_height": 20.6, "puzzles_cleared": 0, "first_frame_at_chunk": {"0": 0, "1": 9, "2": 279}, "wall_s": 9.9}
+{"model": "goal_forest+bot", "seed": 1, "minutes": 4.0, "max_chunk": 2, "best_height": 15.7, "puzzles_cleared": 0, "first_frame_at_chunk": {"0": 0, "1": 5, "2": 245}, "wall_s": 9.7}
+{"model": "goal_forest+bot", "seed": 2, "minutes": 4.0, "max_chunk": 2, "best_height": 15.7, "puzzles_cleared": 0, "first_frame_at_chunk": {"0": 0, "1": 5, "2": 217}, "wall_s": 7.7}
+{"model": "goal_forest+bot", "seed": 3, "minutes": 4.0, "max_chunk": 2, "best_height": 21.6, "puzzles_cleared": 0, "first_frame_at_chunk": {"0": 0, "1": 33, "2": 470}, "wall_s": 8.6}
+{"model": "goal_forest+bot", "seed": 4, "minutes": 4.0, "max_chunk": 2, "best_height": 13.7, "puzzles_cleared": 0, "first_frame_at_chunk": {"0": 0, "1": 41, "2": 285}, "wall_s": 39.8}
+{"model": "goal_forest+bot", "seed": 5, "minutes": 4.0, "max_chunk": 2, "best_height": 15.7, "puzzles_cleared": 0, "first_frame_at_chunk": {"0": 0, "1": 555, "2": 748}, "wall_s": 141.0}
+{"model": "idle+bot", "seed": 7, "minutes": 4.0, "max_chunk": 2, "best_height": 13.7, "puzzles_cleared": 0, "first_frame_at_chunk": {"0": 0, "1": 555, "2": 771}, "wall_s": 781.2}
+{"model": "idle+bot", "seed": 5, "minutes": 4.0, "max_chunk": 2, "best_height": 15.7, "puzzles_cleared": 0, "first_frame_at_chunk": {"0": 0, "1": 555, "2": 748}, "wall_s": 796.0}
+{"model": "goal_forest+bot", "seed": 6, "minutes": 4.0, "max_chunk": 2, "best_height": 13.7, "puzzles_cleared": 0, "first_frame_at_chunk": {"0": 0, "1": 9, "2": 294}, "wall_s": 24.2}
+{"model": "goal_boost+bot", "seed": 0, "minutes": 4.0, "max_chunk": 2, "best_height": 20.6, "puzzles_cleared": 0, "first_frame_at_chunk": {"0": 0, "1": 9, "2": 279}, "wall_s": 18.7}
+{"model": "goal_boost+bot", "seed": 1, "minutes": 4.0, "max_chunk": 2, "best_height": 15.7, "puzzles_cleared": 0, "first_frame_at_chunk": {"0": 0, "1": 5, "2": 237}, "wall_s": 11.5}
+{"model": "goal_forest+bot", "seed": 7, "minutes": 4.0, "max_chunk": 2, "best_height": 19.6, "puzzles_cleared": 0, "first_frame_at_chunk": {"0": 0, "1": 473, "2": 771}, "wall_s": 42.0}
+{"model": "goal_boost+bot", "seed": 2, "minutes": 4.0, "max_chunk": 2, "best_height": 15.7, "puzzles_cleared": 0, "first_frame_at_chunk": {"0": 0, "1": 5, "2": 217}, "wall_s": 8.7}
+{"model": "goal_boost+bot", "seed": 3, "minutes": 4.0, "max_chunk": 2, "best_height": 17.6, "puzzles_cleared": 0, "first_frame_at_chunk": {"0": 0, "1": 33, "2": 324}, "wall_s": 11.2}
+{"model": "goal_boost+bot", "seed": 4, "minutes": 4.0, "max_chunk": 2, "best_height": 15.7, "puzzles_cleared": 0, "first_frame_at_chunk": {"0": 0, "1": 41, "2": 285}, "wall_s": 9.6}
+{"model": "frame_forest+bot", "seed": 0, "minutes": 4.0, "max_chunk": 2, "best_height": 14.7, "puzzles_cleared": 0, "first_frame_at_chunk": {"0": 0, "1": 5, "2": 279}, "wall_s": 761.8}
+{"model": "frame_forest+bot", "seed": 1, "minutes": 4.0, "max_chunk": 2, "best_height": 13.7, "puzzles_cleared": 0, "first_frame_at_chunk": {"0": 0, "1": 5, "2": 237}, "wall_s": 773.0}
+{"model": "goal_boost+bot", "seed": 7, "minutes": 4.0, "max_chunk": 2, "best_height": 13.7, "puzzles_cleared": 0, "first_frame_at_chunk": {"0": 0, "1": 257, "2": 701}, "wall_s": 39.0}
+{"model": "goal_boost+bot", "seed": 6, "minutes": 4.0, "max_chunk": 2, "best_height": 13.7, "puzzles_cleared": 0, "first_frame_at_chunk": {"0": 0, "1": 9, "2": 284}, "wall_s": 44.8}
+{"model": "goal_boost+bot", "seed": 5, "minutes": 4.0, "max_chunk": 2, "best_height": 15.7, "puzzles_cleared": 0, "first_frame_at_chunk": {"0": 0, "1": 555, "2": 748}, "wall_s": 64.9}
+{"model": "frame_forest+bot", "seed": 2, "minutes": 4.0, "max_chunk": 2, "best_height": 13.7, "puzzles_cleared": 0, "first_frame_at_chunk": {"0": 0, "1": 5, "2": 217}, "wall_s": 757.2}
+{"model": "frame_forest+bot", "seed": 3, "minutes": 4.0, "max_chunk": 2, "best_height": 15.7, "puzzles_cleared": 0, "first_frame_at_chunk": {"0": 0, "1": 33, "2": 466}, "wall_s": 669.8}
+{"model": "frame_forest+bot", "seed": 6, "minutes": 4.0, "max_chunk": 2, "best_height": 13.7, "puzzles_cleared": 0, "first_frame_at_chunk": {"0": 0, "1": 9, "2": 294}, "wall_s": 626.2}
+{"model": "prior", "seed": 0, "minutes": 4.0, "max_chunk": 0, "best_height": 0.0, "puzzles_cleared": 0, "first_frame_at_chunk": {"0": 0}, "wall_s": 34.7}
+{"model": "prior", "seed": 0, "minutes": 4.0, "max_chunk": 2, "best_height": 20.6, "puzzles_cleared": 0, "first_frame_at_chunk": {"0": 0, "1": 41, "2": 401}, "wall_s": 42.5}
+{"model": "prior", "seed": 0, "minutes": 4.0, "max_chunk": 2, "best_height": 20.6, "puzzles_cleared": 0, "first_frame_at_chunk": {"0": 0, "1": 41, "2": 407}, "wall_s": 49.8}
+{"model": "skill_prior", "seed": 0, "minutes": 0.2, "max_chunk": 1, "best_height": 4.7, "puzzles_cleared": 0, "first_frame_at_chunk": {"0": 0, "1": 6}, "wall_s": 72.9}
+{"model": "skill_prior", "seed": 0, "minutes": 0.2, "max_chunk": 1, "best_height": 4.7, "puzzles_cleared": 0, "first_frame_at_chunk": {"0": 0, "1": 6}, "wall_s": 0.5}

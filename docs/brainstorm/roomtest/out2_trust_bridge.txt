@@ -1,0 +1,14 @@
+trust_bridge plain (0, 609, 0, None)
+trust_bridge mirror (1, 513, 0, None)
+trust_bridge plain (2, 593, 0, None)
+trust_bridge mirror (3, 545, 0, None)
+trust_bridge mirror (4, 568, 0, None)
+trust_bridge plain (5, 672, 0, None)
+trust_bridge plain (6, 625, 0, None)
+trust_bridge mirror (7, 550, 0, None)
+trust_bridge mirror (8, 487, 0, None)
+trust_bridge mirror (9, 625, 0, None)
+trust_bridge plain (10, 574, 0, None)
+trust_bridge plain (15, 489, 0, None)
+SUMMARY trust_bridge mirror=False: cleared 6/6, median puzzle time 10.2s, resets 0
+SUMMARY trust_bridge mirror=True: cleared 6/6, median puzzle time 9.2s, resets 0

@@ -1,0 +1,208 @@
+"""Per-puzzle benchmark: start a fresh world at the beginning of puzzle k (exactly what R does
+in play), let the players try for up to T frames, record success.
+
+Whole-tower self-play was censored by the first puzzle (key_door): a model that can't clear it
+scores the same as one standing still. Here every puzzle gets its own paired trial.
+
+    uv run python -m buddy_platformer.bench run --models scripted,goal_boost,prior --seeds 200-229
+    uv run python -m buddy_platformer.bench report
+
+Modes: self = the model drives both characters; p0 / p1 = the model drives that character and
+the scripted bot (a stand-in for a competent partner) drives the other.
+"""
+
+from __future__ import annotations
+
+import argparse
+import hashlib
+import json
+import time
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+RESULTS = ROOT / "data" / "results"
+N_PUZZLES = 10  # the teaching order: one of each kind
+
+
+def puzzle_chunk(k: int) -> int:
+    return 2 * k + 2  # start, climb, puzzle 0, climb, puzzle 1, ...
+
+
+def puzzle_start(seed: int, k: int):
+    from .levels import load_level
+    from .world import World
+
+    w = World(load_level(seed=seed), seed=seed)
+    ck = puzzle_chunk(k)
+    w.reset_chunk(ck)
+    w.max_chunk = max(w.max_chunk, ck)
+    return w, ck
+
+
+def _bot_side(w, ck, pid):
+    from .bot import ScriptedBot
+    from .world import Action
+
+    bot = ScriptedBot(w, control=(pid,))
+    bot.stage = ck
+
+    class Side:
+        def act(self, state, me):
+            return bot.act()[me] or Action()
+
+    return Side()
+
+
+def _players(name, w, ck, mode):
+    from .evaluate import make_players
+
+    if name == "scripted":
+        from .bot import ScriptedBot
+        from .world import Action
+
+        bot = ScriptedBot(w)
+        bot.stage = ck
+        cache = [None, None]
+
+        class Both:
+            def act(self, state, me):
+                if cache[0] != w.frame:
+                    cache[:] = [w.frame, bot.act()]
+                return cache[1][me] or Action()
+
+        b = Both()
+        return [b, b]
+    if name == "oracle":
+        from .skills import OracleBuddy
+
+        o = OracleBuddy(w, ck)
+        return [o, o]
+    pl = make_players(name, w)
+    if mode in ("p0", "p1"):
+        other = 1 if mode == "p0" else 0
+        pl[other] = _bot_side(w, ck, other)
+        if hasattr(pl[1 - other], "partner"):
+            pl[1 - other].partner = None
+    return pl
+
+
+def run_puzzle(name: str, seed: int, k: int, mode: str = "self", T: int = 5400) -> dict:
+    from .bot import feet_row
+    from .world import Action
+
+    from threadpoolctl import threadpool_limits
+
+    threadpool_limits(1)  # per-decision predictions are tiny: threads only add overhead
+    t0 = time.time()
+    w, ck = puzzle_start(seed, k)
+    ch = w.level.chunks[ck]
+    players = _players(name, w, ck, mode)
+    need_state = name not in ("idle", "scripted") or mode != "self"
+    up = 0
+    resets = throws = aimed = 0
+    for f in range(T):
+        state = w.snapshot() if need_state else None
+        acts = [players[i].act(state, i) or Action() for i in (0, 1)]
+        ev = w.step(acts) or []
+        for e in ev:
+            if e and e[0] == "throw":
+                throws += 1
+                aimed += bool(e[-1])
+        if any(w.chunk_at(p) < ck for p in w.players):  # fell out the bottom: what R does
+            w.reset_chunk(ck)
+            resets += 1
+        above = all(feet_row(p) <= ch["top"] and p.on_ground and not str(p.support).startswith("plat")
+                    for p in w.players)
+        up = up + 1 if above else 0
+        if up >= 30:
+            break
+    return {"model": name, "mode": mode, "seed": seed, "k": k, "puzzle": ch["name"],
+            "mirror": bool(ch.get("mirror")), "success": up >= 30, "frames": f + 1,
+            "resets": resets, "throws": throws, "aimed": aimed, "wall_s": round(time.time() - t0, 1)}
+
+
+def model_hash(name: str) -> str:
+    from .evaluate import MODELS
+
+    p = MODELS / f"{name.removesuffix('_noturn')}.pkl"
+    return hashlib.md5(p.read_bytes()).hexdigest()[:8] if p.exists() else "-"
+
+
+def _seeds(s):
+    lo, hi = (int(v) for v in s.split("-")) if "-" in s else (int(s),) * 2
+    return range(lo, hi + 1)
+
+
+def cmd_run(a):
+    from concurrent.futures import ProcessPoolExecutor, as_completed
+
+    RESULTS.mkdir(parents=True, exist_ok=True)
+    out = RESULTS / "bench.jsonl"
+    jobs = []
+    with ProcessPoolExecutor(a.workers) as ex:
+        for name in a.models.split(","):
+            h = model_hash(name)
+            for mode in (["self"] if name in ("scripted", "idle") else a.modes.split(",")):
+                for seed in _seeds(a.seeds):
+                    for k in range(N_PUZZLES):
+                        jobs.append((h, ex.submit(run_puzzle, name, seed, k, mode, a.T)))
+        n = 0
+        futs = {f: h for h, f in jobs}
+        with open(out, "a") as fh:
+            for fut in as_completed(futs):
+                r = fut.result()
+                r["hash"] = futs[fut]
+                fh.write(json.dumps(r) + "\n")
+                n += 1
+                if n % 50 == 0:
+                    print(f"  {n}/{len(jobs)}", flush=True)
+    cmd_report(a)
+
+
+def load(latest_only=True):
+    rows = [json.loads(l) for l in open(RESULTS / "bench.jsonl")]
+    if latest_only:  # the newest model file wins; older rows of a retrained model are dropped
+        last = {}
+        for r in rows:
+            last[r["model"]] = r["hash"]
+        rows = [r for r in rows if r["hash"] == last[r["model"]]]
+    dedup = {}
+    for r in rows:
+        dedup[(r["model"], r["mode"], r["seed"], r["k"])] = r
+    return list(dedup.values())
+
+
+def cmd_report(a):
+    import collections
+
+    rows = load()
+    by = collections.defaultdict(list)
+    for r in rows:
+        by[(r["model"], r["mode"])].append(r)
+    puzzles = sorted({(r["k"], r["puzzle"]) for r in rows})
+    head = f"{'model':<16}{'mode':<6}{'all':>6}" + "".join(f"{p[:9]:>10}" for _, p in puzzles)
+    print(head)
+    for (m, mode), rs in sorted(by.items()):
+        line = f"{m:<16}{mode:<6}{100 * sum(r['success'] for r in rs) / len(rs):>5.0f}%"
+        for k, _ in puzzles:
+            sub = [r for r in rs if r["k"] == k]
+            line += f"{100 * sum(r['success'] for r in sub) / max(1, len(sub)):>9.0f}%"
+        print(line)
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    sub = ap.add_subparsers(dest="cmd", required=True)
+    p = sub.add_parser("run")
+    p.add_argument("--models", default="scripted")
+    p.add_argument("--modes", default="self,p0,p1")
+    p.add_argument("--seeds", default="200-229")
+    p.add_argument("--T", type=int, default=5400)
+    p.add_argument("--workers", type=int, default=8)
+    sub.add_parser("report")
+    a = ap.parse_args()
+    {"run": cmd_run, "report": cmd_report}[a.cmd](a)
+
+
+if __name__ == "__main__":
+    main()

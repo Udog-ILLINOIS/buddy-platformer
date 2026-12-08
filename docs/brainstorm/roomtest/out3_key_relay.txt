@@ -1,0 +1,8 @@
+key_relay plain (0, 578, 0, None)
+key_relay mirror (1, 534, 0, None)
+key_relay plain (2, 616, 0, None)
+key_relay mirror (3, 565, 0, None)
+key_relay mirror (4, 600, 0, None)
+key_relay plain (5, 636, 0, None)
+SUMMARY key_relay mirror=False: cleared 3/3, median puzzle time 10.3s, resets 0
+SUMMARY key_relay mirror=True: cleared 3/3, median puzzle time 9.4s, resets 0

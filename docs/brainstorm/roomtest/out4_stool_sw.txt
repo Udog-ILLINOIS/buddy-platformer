@@ -1,0 +1,8 @@
+stool_sw plain (0, 492, 0, None)
+stool_sw mirror (1, 336, 0, None)
+stool_sw plain (2, 442, 0, None)
+stool_sw mirror (3, 403, 0, None)
+stool_sw mirror (4, 408, 0, None)
+stool_sw plain (5, 510, 0, None)
+SUMMARY stool_sw mirror=False: cleared 3/3, median puzzle time 8.2s, resets 0
+SUMMARY stool_sw mirror=True: cleared 3/3, median puzzle time 6.7s, resets 0

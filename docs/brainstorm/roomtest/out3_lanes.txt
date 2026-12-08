@@ -1,0 +1,8 @@
+lanes plain (0, 917, 0, None)
+lanes mirror (1, 891, 0, None)
+lanes plain (2, 347, 0, None)
+lanes mirror (3, 312, 0, None)
+lanes mirror (4, 1006, 0, None)
+lanes plain (5, 295, 0, None)
+SUMMARY lanes mirror=False: cleared 3/3, median puzzle time 5.8s, resets 0
+SUMMARY lanes mirror=True: cleared 3/3, median puzzle time 14.8s, resets 0

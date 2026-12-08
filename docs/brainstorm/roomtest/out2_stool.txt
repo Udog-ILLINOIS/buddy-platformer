@@ -1,0 +1,14 @@
+stool plain (0, 474, 0, None)
+stool mirror (1, 365, 0, None)
+stool plain (2, 416, 0, None)
+stool mirror (3, 373, 0, None)
+stool mirror (4, 438, 0, None)
+stool plain (5, 507, 0, None)
+stool plain (6, 465, 0, None)
+stool mirror (7, 337, 0, None)
+stool mirror (8, 355, 0, None)
+stool mirror (9, 477, 0, None)
+stool plain (10, 419, 0, None)
+stool plain (15, 316, 0, None)
+SUMMARY stool mirror=False: cleared 6/6, median puzzle time 7.8s, resets 0
+SUMMARY stool mirror=True: cleared 6/6, median puzzle time 6.2s, resets 0

@@ -1,0 +1,14 @@
+island_toss plain (0, 378, 0, None)
+island_toss mirror (1, 385, 0, None)
+island_toss plain (2, 391, 0, None)
+island_toss mirror (3, 341, 0, None)
+island_toss mirror (4, 391, 0, None)
+island_toss plain (5, 403, 0, None)
+island_toss plain (6, 452, 0, None)
+island_toss mirror (7, 353, 0, None)
+island_toss mirror (8, 431, 0, None)
+island_toss mirror (9, 453, 0, None)
+island_toss plain (10, 344, 0, None)
+island_toss plain (15, 388, 0, None)
+SUMMARY island_toss mirror=False: cleared 6/6, median puzzle time 6.5s, resets 0
+SUMMARY island_toss mirror=True: cleared 6/6, median puzzle time 6.5s, resets 0

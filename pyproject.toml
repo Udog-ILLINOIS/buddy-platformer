@@ -1,0 +1,26 @@
+[project]
+name = "buddy-platformer"
+version = "0.1.0"
+description = "Co-op platformer with a buddy that learns from you (CS441 final project)"
+authors = [
+    { name = "Udog-ILLINOIS", email = "187222119+Udog-ILLINOIS@users.noreply.github.com" }
+]
+requires-python = ">=3.12"
+dependencies = [
+    "ipykernel>=7.4.0",
+    "jupyter>=1.1.1",
+    "matplotlib>=3.11.2",
+    "numpy>=2.5.5",
+    "pandas>=3.1.2",
+    "pygame-ce>=2.5.8",
+    "scikit-learn>=1.9.1",
+    "scipy>=1.18.1",
+    "torch>=2.15.0",
+]
+
+[project.scripts]
+buddy-play = "buddy_platformer.play:main"
+
+[build-system]
+requires = ["uv_build>=0.13.4,<0.14.0"]
+build-backend = "uv_build"

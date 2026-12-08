@@ -1,0 +1,14 @@
+mail_slot plain (0, 963, 0, None)
+mail_slot mirror (1, 801, 0, None)
+mail_slot plain (2, 453, 0, None)
+mail_slot mirror (3, 426, 0, None)
+mail_slot mirror (4, 636, 0, None)
+mail_slot plain (5, 405, 0, None)
+mail_slot plain (6, 692, 0, None)
+mail_slot mirror (7, 444, 0, None)
+mail_slot mirror (8, 847, 0, None)
+mail_slot mirror (9, 695, 0, None)
+mail_slot plain (10, 432, 0, None)
+mail_slot plain (15, 477, 0, None)
+SUMMARY mail_slot mirror=False: cleared 6/6, median puzzle time 8.0s, resets 0
+SUMMARY mail_slot mirror=True: cleared 6/6, median puzzle time 11.6s, resets 0

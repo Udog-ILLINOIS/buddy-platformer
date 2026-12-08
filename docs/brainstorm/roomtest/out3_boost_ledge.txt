@@ -1,0 +1,8 @@
+boost_ledge plain (0, 563, 0, None)
+boost_ledge mirror (1, 583, 0, None)
+boost_ledge plain (2, 609, 0, None)
+boost_ledge mirror (3, 554, 0, None)
+boost_ledge mirror (4, 578, 0, None)
+boost_ledge plain (5, 724, 0, None)
+SUMMARY boost_ledge mirror=False: cleared 3/3, median puzzle time 10.2s, resets 0
+SUMMARY boost_ledge mirror=True: cleared 3/3, median puzzle time 9.6s, resets 0

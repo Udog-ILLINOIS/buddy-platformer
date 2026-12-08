@@ -1,0 +1,888 @@
+"""Deterministic game simulation. No pygame here, so it can run headless for
+training, evaluation, bots and replay. Same start state + same actions = same frames."""
+from __future__ import annotations
+
+import math
+import random
+from dataclasses import dataclass
+
+from . import config as C
+from .levels import Level
+
+T = C.TILE
+ONEWAY_H = 4  # thin platforms: you land on top and jump up through them
+WIRE_CHARS = {
+    "r": ("red", "button"), "R": ("red", "gate"), ":": ("red", "bridge"), "L": ("red", "lever"),
+    "g": ("green", "button"), "G": ("green", "gate"), ";": ("green", "bridge"), "l": ("green", "lever"),
+}
+STATIC = set("#-BOScH^")
+PLAYER_ONLY = {"B": 0, "O": 1}  # colored platforms: only that player can stand on them
+
+
+@dataclass
+class Action:
+    left: bool = False
+    right: bool = False
+    jump: bool = False
+    punch: bool = False
+
+    def to_list(self) -> list[int]:
+        return [int(self.left), int(self.right), int(self.jump), int(self.punch)]
+
+    @classmethod
+    def from_list(cls, v) -> "Action":
+        return cls(*(bool(x) for x in v))
+
+
+NOOP = Action()
+
+
+def overlap(a, b) -> bool:
+    return a[0] < b[0] + b[2] and b[0] < a[0] + a[2] and a[1] < b[1] + b[3] and b[1] < a[1] + a[3]
+
+
+def pad(r, p):
+    return (r[0] - p, r[1] - p, r[2] + 2 * p, r[3] + 2 * p)
+
+
+@dataclass
+class Body:
+    kind: str
+    id: int
+    x: float
+    y: float
+    w: int
+    h: int
+    vx: float = 0.0
+    vy: float = 0.0
+    kb_vx: float = 0.0
+    on_ground: bool = False
+    support: str | None = None
+    chunk: int = 0
+    spawn: tuple = (0.0, 0.0)
+
+    @property
+    def key(self) -> str:
+        return f"{self.kind}{self.id}"
+
+    def rect(self):
+        return (self.x, self.y, self.w, self.h)
+
+
+@dataclass
+class Player(Body):
+    facing: int = 1
+    coyote: int = 0
+    jump_buffer: int = 0
+    jump_rising: bool = False
+    prev_jump: bool = False
+    prev_punch: bool = False
+    punch_cd: int = 0
+    punch_timer: int = 0
+    holding: str | None = None  # e.g. "key0"
+    tele_charge: int = 0
+    tele_lock: bool = False  # just arrived: must step out of the door first
+    prev_y: float = 0.0
+
+
+@dataclass
+class Item(Body):
+    """A holdable object (the key). Flies through grates; not solid to anyone."""
+    held_by: int | None = None
+    no_pickup: tuple = (0, 0)
+    active: bool = True
+    idle: int = 0
+
+
+@dataclass
+class Platform:
+    id: int
+    x0: float
+    y0: float
+    w: int
+    h: int
+    path_dx: float
+    path_dy: float
+    period: int = 0          # free movers: back and forth forever
+    wire: str | None = None  # elevators: move toward the end while powered
+    s: float = 0.0
+    chunk: int = 0
+    x: float = 0.0
+    y: float = 0.0
+    dx: float = 0.0
+    dy: float = 0.0
+
+    @property
+    def key(self) -> str:
+        return f"plat{self.id}"
+
+    def advance(self, frame: int, powered: dict) -> None:
+        if self.wire is None:
+            self.s = 0.5 - 0.5 * math.cos(2 * math.pi * frame / self.period)
+        else:
+            step = 1.0 / C.ELEVATOR_FRAMES
+            self.s = min(1.0, self.s + step) if powered.get(self.wire) else max(0.0, self.s - step)
+        nx, ny = self.x0 + self.path_dx * self.s, self.y0 + self.path_dy * self.s
+        self.dx, self.dy = nx - self.x, ny - self.y
+        self.x, self.y = nx, ny
+
+    def rect(self):
+        return (self.x, self.y, self.w, self.h)
+
+
+@dataclass
+class Switch:
+    """Buttons, levers, gates and bridges: one tile on a chunk-local wire."""
+    id: int
+    kind: str  # button | lever | gate | bridge
+    wire: str
+    color: str
+    tx: int
+    ty: int
+    on: bool = False  # button pressed / lever flipped / gate open / bridge present
+    solid: bool = True  # gates only
+
+    def rect(self):
+        if self.kind == "button":
+            return (self.tx * T, self.ty * T + 12, T, 4)
+        if self.kind == "bridge":
+            return (self.tx * T, self.ty * T, T, ONEWAY_H)
+        return (self.tx * T, self.ty * T, T, T)
+
+
+@dataclass
+class Teleporter:
+    """A pair of doors. Stand in either end to come out at the other."""
+    id: int
+    chunk: int
+    a: tuple
+    b: tuple
+    locked: bool = False
+
+    @staticmethod
+    def door_rect(end):
+        c, r = end  # r = the row a player stands in
+        return (c * T + 1, (r - 1) * T, T - 2, 2 * T)
+
+
+def spawn_xy(col: float, row: int, w: int, h: int):
+    return col * T + (T - w) / 2, (row + 1) * T - h
+
+
+class World:
+    def __init__(self, level: Level, seed: int = 0):
+        self.level = level
+        self.seed = seed
+        self.reset_all()
+
+    # ------------------------------------------------------------------ setup
+    def reset_all(self) -> None:
+        lv = self.level
+        self.frame = 0
+        self.rows, self.cols = lv.rows, lv.cols
+        self.chunk_of_row = [0] * self.rows
+        for i, ch in enumerate(lv.chunks):
+            for r in range(max(0, ch["top"]), min(self.rows, ch["bottom"] + 1)):
+                self.chunk_of_row[r] = i
+        self.grid = [[ch if ch in STATIC else "" for ch in row] for row in lv.map]
+        self.crumble: dict[tuple[int, int], int] = {}  # >0 shaking, <0 broken (regrowing)
+        self.players: list[Player] = []
+        self.boxes: list[Body] = []
+        self.items: list[Item] = []
+        self.switches: list[Switch] = []
+        self.locks: dict[int, list[tuple[int, int]]] = {}  # chunk -> Z tiles (while locked)
+        self.wires: dict[str, dict] = {}
+        tele_parts: dict[int, dict[str, list]] = {}
+        spawns: dict[str, tuple[int, int]] = {}
+        for r, row in enumerate(lv.map):
+            ck = self.chunk_of_row[r]
+            for c, ch in enumerate(row):
+                if ch in "12":
+                    spawns[ch] = (c, r)
+                elif ch == "X":
+                    x, y = spawn_xy(c, r, C.BOX_SIZE, C.BOX_SIZE)
+                    self.boxes.append(Body("box", len(self.boxes), x, y, C.BOX_SIZE, C.BOX_SIZE,
+                                           chunk=ck, spawn=(x, y)))
+                elif ch == "K":
+                    x, y = spawn_xy(c, r, C.KEY_W, C.KEY_H)
+                    self.items.append(Item("key", len(self.items), x, y, C.KEY_W, C.KEY_H, chunk=ck, spawn=(x, y)))
+                elif ch in WIRE_CHARS:
+                    color, kind = WIRE_CHARS[ch]
+                    wire = f"{ck}:{color}"
+                    self.wires.setdefault(wire, {"raw": False, "on": False, "off_t": 0})
+                    self.switches.append(Switch(len(self.switches), kind, wire, color, c, r))
+                elif ch == "Z":
+                    self.locks.setdefault(ck, []).append((c, r))
+                elif ch in "TDt":
+                    parts = tele_parts.setdefault(ck, {"in": [], "out": []})
+                    parts["out" if ch == "t" else "in"].append((c, r, ch == "D"))
+        for i, k in enumerate("12"):
+            x, y = spawn_xy(*spawns[k], C.PLAYER_W, C.PLAYER_H)
+            self.players.append(Player("player", i, x, y, C.PLAYER_W, C.PLAYER_H, spawn=(x, y)))
+        self.teleporters: list[Teleporter] = []
+        for ck, parts in sorted(tele_parts.items()):
+            for (ac, ar, locked), (bc, br, _) in zip(parts["in"], parts["out"]):
+                self.teleporters.append(Teleporter(len(self.teleporters), ck, (ac, ar), (bc, br), locked))
+        self.platforms = []
+        for i, p in enumerate(lv.platforms):
+            wire = p.get("wire")
+            if wire is not None:
+                self.wires.setdefault(wire, {"raw": False, "on": False, "off_t": 0})
+            plat = Platform(i, p["col"] * T, p["row"] * T, p["w"] * T, C.PLATFORM_H, p["dx"] * T,
+                            p["dy"] * T, p.get("period", 0), wire)
+            plat.advance(0, {})
+            plat.dx = plat.dy = 0.0
+            self.platforms.append(plat)
+        self.max_chunk = 0
+        self.best_height = 0.0
+        self._index()
+        self.active = (0, 1)
+        self.update_switches([], all_chunks=True)
+
+    def _index(self) -> None:
+        """Lookup tables so collision only looks at nearby things."""
+        self.sw_at = {(s.tx, s.ty): s for s in self.switches if s.kind in ("gate", "bridge")}
+        self.sw_by_chunk: dict[int, list] = {}
+        for s in self.switches:
+            self.sw_by_chunk.setdefault(self.chunk_of_row[s.ty], []).append(s)
+        self.lock_at = {t: ck for ck, ts in self.locks.items() for t in ts}
+        self.special_rows = {r for (_, r) in self.sw_at} | {r for (_, r) in self.lock_at}
+        for pl in self.platforms:
+            pl.chunk = self.chunk_of_row[min(max(int(pl.y0 // T), 0), self.rows - 1)]
+
+    def clone(self) -> "World":
+        """Cheap copy for planning: static map shared, dynamic state copied."""
+        import copy
+
+        w = object.__new__(World)
+        w.__dict__.update(self.__dict__)
+        for name in ("players", "boxes", "items", "platforms", "teleporters"):
+            setattr(w, name, [copy.copy(o) for o in getattr(self, name)])
+        # switches far from the players never change in a short plan: share them
+        lo, hi = self.active[0] - 1, self.active[1] + 1
+        w.switches = list(self.switches)
+        w.sw_at = dict(self.sw_at)
+        w.sw_by_chunk = dict(self.sw_by_chunk)
+        for ck in range(lo, hi + 1):
+            if ck in self.sw_by_chunk:
+                new = [copy.copy(o) for o in self.sw_by_chunk[ck]]
+                w.sw_by_chunk[ck] = new
+                for o in new:
+                    w.switches[o.id] = o
+                    if (o.tx, o.ty) in w.sw_at:
+                        w.sw_at[(o.tx, o.ty)] = o
+        w.wires = {k: dict(v) for k, v in self.wires.items()}
+        w.locks = {k: list(v) for k, v in self.locks.items()}
+        w.crumble = dict(self.crumble)
+        return w
+
+    @property
+    def powered(self) -> dict[str, bool]:
+        return {k: v["on"] for k, v in self.wires.items()}
+
+    def chunk_at(self, b: Body) -> int:
+        r = int((b.y + b.h - 1) // T)
+        return self.chunk_of_row[min(max(r, 0), self.rows - 1)]
+
+    floor_of = chunk_at
+
+    def height_of(self, b: Body) -> float:
+        """Tiles above the bottom floor's surface."""
+        return round(((self.rows - 1) * T - (b.y + b.h)) / T, 2)
+
+    def reset_chunk(self, ck: int) -> None:
+        """Softlock escape: both players back to the chunk's start, its key and boxes home."""
+        spawn = self.level.chunks[ck]["spawn"]
+        for p, (c, r) in zip(self.players, spawn):
+            p.x, p.y = spawn_xy(c, r, p.w, p.h)
+            p.vx = p.vy = p.kb_vx = 0.0
+            p.jump_rising = False
+            p.tele_charge, p.tele_lock = 0, False
+            if p.holding:
+                self.items[int(p.holding[3:])].held_by = None
+                p.holding = None
+        for b in self.boxes + self.items:
+            if b.chunk == ck:
+                b.x, b.y = b.spawn
+                b.vy = b.kb_vx = 0.0
+                if isinstance(b, Item):
+                    b.held_by, b.idle = None, 0
+
+    # -------------------------------------------------------------- collision
+    def _cells(self, rect):
+        x, y, w, h = rect
+        c0, c1 = max(0, int(x // T) - 1), min(self.cols - 1, int((x + w) // T) + 1)
+        r0, r1 = max(0, int(y // T) - 1), min(self.rows - 1, int((y + h) // T) + 1)
+        return c0, c1, r0, r1
+
+    def static_solids(self, rect, b: Body):
+        c0, c1, r0, r1 = self._cells(rect)
+        grate_blocks = b.kind != "key"
+        out = []
+        for r in range(r0, r1 + 1):
+            row = self.grid[r]
+            for c in range(c0, c1 + 1):
+                ch = row[c]
+                if ch == "#" or (ch == "H" and grate_blocks):
+                    out.append(((c * T, r * T, T, T), "tile"))
+                elif ch == "^":
+                    out.append(((c * T, r * T, T, T), "spike"))
+        for r in range(r0, r1 + 1):
+            if r in self.special_rows:
+                for c in range(c0, c1 + 1):
+                    s = self.sw_at.get((c, r))
+                    if s is not None and s.kind == "gate" and s.solid:
+                        out.append((s.rect(), "gate"))
+                    if (c, r) in self.lock_at:
+                        out.append(((c * T, r * T, T, T), "lock"))
+        return out
+
+    def oneways(self, area, b: Body, ignore=None):
+        """Thin platforms: (rect, key, top_last_frame). They only block from above."""
+        c0, c1, r0, r1 = self._cells(area)
+        pid = b.id if b.kind == "player" else -1
+        out = []
+        for r in range(r0, r1 + 1):
+            row = self.grid[r]
+            for c in range(c0, c1 + 1):
+                ch = row[c]
+                if ch == "-" or (ch in PLAYER_ONLY and PLAYER_ONLY[ch] == pid):
+                    out.append(((c * T, r * T, T, ONEWAY_H), "oneway", r * T))
+                elif ch == "S":
+                    out.append(((c * T, r * T, T, ONEWAY_H), "spring", r * T))
+                elif ch == "c" and self.crumble.get((r, c), 0) >= 0:
+                    out.append(((c * T, r * T, T, ONEWAY_H), f"crumble:{r}:{c}", r * T))
+                s = self.sw_at.get((c, r)) if r in self.special_rows else None
+                if s is not None and s.kind == "bridge" and s.on:
+                    out.append((s.rect(), "bridge", s.ty * T))
+        if b.kind == "player":  # your partner's head works like a thin platform
+            o = self.players[1 - b.id]
+            if o.key != ignore and overlap(area, o.rect()):
+                out.append(((o.x, o.y, o.w, ONEWAY_H), o.key, o.prev_y))
+        y0, y1 = area[1] - 2 * T, area[1] + area[3] + 2 * T
+        for p in self.platforms:
+            if y0 <= p.y <= y1 and p.key != ignore and overlap(area, p.rect()):
+                out.append((p.rect(), p.key, p.y - p.dy))
+        return out
+
+    def _area(self, b: Body, m: int = 24):
+        return (b.x - m, b.y - m, b.w + 2 * m, b.h + 2 * m)
+
+    def solids_for(self, b: Body, static_only: bool = False, ignore: str | None = None):
+        area = self._area(b)
+        out = self.static_solids(area, b)
+        if not static_only and b.kind in ("player", "box"):
+            # players walk through each other (they can still stand on each other's heads,
+            # see oneways); boxes are solid to everyone
+            others = self.boxes if b.kind == "player" else self.players + self.boxes
+            for o in others:
+                if o is not b and o.key != ignore and abs(o.y - b.y) < 64 and overlap(area, o.rect()):
+                    out.append((o.rect(), o.key))
+        return out
+
+    def move_x(self, b: Body, dx: float, static_only=False, allow_push=True):
+        if dx == 0:
+            return 0.0, None
+        if allow_push and not static_only:
+            probe = (b.x + dx, b.y, b.w, b.h)
+            for box in self.boxes:
+                if box is not b and overlap(probe, box.rect()) and box.y + box.h > b.y + 2:
+                    dx *= C.BOX_PUSH_FACTOR
+                    self.move_x(box, dx, allow_push=True)
+                    break
+        old = b.x
+        b.x += dx
+        hit = None
+        for r, key in self.solids_for(b, static_only):
+            if overlap(b.rect(), r):
+                b.x = min(b.x, r[0] - b.w) if dx > 0 else max(b.x, r[0] + r[2])
+                hit = key
+        return b.x - old, hit
+
+    def move_y(self, b: Body, dy: float, static_only=False, ignore=None):
+        """Returns (moved, hit_key, landed_on_spike)."""
+        if dy == 0:
+            return 0.0, None, False
+        old = b.y
+        old_bottom = b.y + b.h
+        b.y += dy
+        hit = None
+        for r, key in self.solids_for(b, static_only, ignore):
+            if overlap(b.rect(), r):
+                b.y = min(b.y, r[1] - b.h) if dy > 0 else max(b.y, r[1] + r[3])
+                hit = key
+        if dy > 0:
+            for r, key, prev_top in self.oneways(self._area(b), b, ignore):
+                if old_bottom <= prev_top + 0.01 and overlap(b.rect(), r) and r[1] - b.h <= b.y:
+                    b.y = r[1] - b.h
+                    hit = key
+        spike = False
+        if hit is not None and dy > 0:
+            fc, fr = int((b.x + b.w / 2) // T), int((b.y + b.h + 0.5) // T)
+            spike = 0 <= fr < self.rows and 0 <= fc < self.cols and self.grid[fr][fc] == "^"
+        return b.y - old, hit, spike
+
+    def find_support(self, b: Body):
+        probe = (b.x, b.y + b.h, b.w, 1)
+        found = None
+        for r, key in self.solids_for(b):
+            if overlap(probe, r):
+                if key not in ("tile", "spike", "gate", "lock"):
+                    return key  # standing on a player or a box
+                found = "tile"
+        bottom = b.y + b.h
+        for r, key, _ in self.oneways(self._area(b), b):
+            if abs(r[1] - bottom) < 0.5 and r[0] < b.x + b.w and b.x < r[0] + r[2]:
+                if key.startswith(("plat", "crumble", "player")):
+                    return key
+                found = found or key
+        return found
+
+    # ------------------------------------------------------------------ rules
+    def punch_box(self, p: Player):
+        x = p.x + p.w if p.facing > 0 else p.x - C.PUNCH_RANGE
+        return (x, p.y + 2, C.PUNCH_RANGE, p.h - 4)
+
+    def item(self, key: str) -> Item:
+        return self.items[int(key[3:])]
+
+    def _item_flight_ok(self, it: Item, vx: float, vy: float, target, frames: int) -> bool:
+        g = Item("key", -1, it.x, it.y, it.w, it.h, vy=vy, kb_vx=vx)
+        for _ in range(frames):
+            g.vy = min(g.vy + C.GRAVITY, C.MAX_FALL)
+            _, hx = self.move_x(g, g.kb_vx, static_only=True, allow_push=False)
+            _, hy, _ = self.move_y(g, g.vy, static_only=True)
+            if overlap(pad(target, C.CATCH_PAD), g.rect()):
+                return True
+            if hx is not None or hy is not None:  # hit a wall, a ceiling or landed short
+                return False
+        return False
+
+    def aim_throw(self, p: Player, it: Item):
+        """Aim assist: a throw that reaches the partner, if one exists."""
+        o = self.players[1 - p.id]
+        tx = o.x + o.w / 2 - (it.x + it.w / 2)
+        if abs(tx) > C.THROW_AIM_RANGE or (tx * p.facing < -T and abs(tx) > 2 * T):
+            return None
+        target = o.rect()
+        ty = (o.y + o.h / 2) - (it.y + it.h / 2)
+        # try launch speeds from a nice lob outward; time the fall with the real gravity cap
+        for k in range(18):
+            vy0 = -3.0 + (0.5 * ((k + 1) // 2)) * (1 if k % 2 else -1)
+            if not -6.5 <= vy0 <= 2.0:
+                continue
+            y, v, t = 0.0, vy0, None
+            for f in range(1, 121):
+                v = min(v + C.GRAVITY, C.MAX_FALL)
+                y += v
+                if v > 0 and y >= ty:
+                    t = f
+                    break
+            if t is None:
+                continue
+            vx = tx / t
+            if abs(vx) > 8.5:
+                continue
+            if self._item_flight_ok(it, vx, vy0, target, t + 8):
+                return vx, vy0
+        return None
+
+    def throw(self, p: Player, ev: list) -> None:
+        it = self.item(p.holding)
+        it.held_by = None
+        p.holding = None
+        aim = self.aim_throw(p, it)
+        if aim is None:
+            it.kb_vx, it.vy = p.facing * C.TOSS_VX + p.vx * 0.5, -C.TOSS_VY
+        else:
+            it.kb_vx, it.vy = aim
+        it.on_ground, it.support, it.idle = False, None, 0
+        cd = list(it.no_pickup)
+        cd[p.id] = 10**6  # you can't catch your own throw; cleared once it lands
+        it.no_pickup = tuple(cd)
+        ev.append(["throw", p.id, it.key, aim is not None])
+
+    def apply_input(self, p: Player, a: Action, ev: list) -> None:
+        move = int(a.right) - int(a.left)
+        if move:
+            p.facing = move
+        p.vx = move * C.RUN_SPEED
+
+        p.coyote = C.COYOTE_FRAMES if p.on_ground else max(0, p.coyote - 1)
+        if a.jump and not p.prev_jump:
+            p.jump_buffer = C.JUMP_BUFFER_FRAMES
+        elif p.jump_buffer:
+            p.jump_buffer -= 1
+        if p.jump_buffer and p.coyote:
+            boosted = p.support == f"player{1 - p.id}"
+            heavy = C.KEY_JUMP_MULT if p.holding else 1.0
+            p.vy = -C.JUMP_VEL * (C.BOOST_MULT if boosted else 1.0) * heavy
+            p.jump_rising = True
+            p.jump_buffer = p.coyote = 0
+            p.on_ground, p.support = False, None
+            ev.append(["boost" if boosted else "jump", p.id])
+        if p.jump_rising and not a.jump and p.vy < 0:
+            p.vy *= C.JUMP_CUT
+            p.jump_rising = False
+
+        if p.punch_cd:
+            p.punch_cd -= 1
+        if p.punch_timer:
+            p.punch_timer -= 1
+        if a.punch and not p.prev_punch and p.punch_cd == 0:
+            p.punch_cd, p.punch_timer = C.PUNCH_COOLDOWN, C.PUNCH_ACTIVE
+            hb = self.punch_box(p)
+            lever = next((s for s in self.switches if s.kind == "lever" and overlap(hb, s.rect())), None)
+            if p.holding and lever is None:  # punching while holding something throws it
+                self.throw(p, ev)
+            elif p.holding:  # next to a lever, a punch flips the lever and you keep the key
+                lever.on = not lever.on
+                ev.append(["lever", lever.id, lever.wire, lever.on])
+            else:
+                ev.append(["punch", p.id])
+                hb = self.punch_box(p)
+                for t in self.players + self.boxes:
+                    if t is not p and overlap(hb, t.rect()):
+                        heavy = C.KEY_JUMP_MULT if isinstance(t, Player) and t.holding else 1.0
+                        t.kb_vx = p.facing * C.PUNCH_KB_X * heavy
+                        t.vy = -C.PUNCH_KB_Y * heavy if isinstance(t, Player) else 0.0  # boxes slide
+                        t.on_ground, t.support = False, None
+                        if isinstance(t, Player):
+                            t.jump_rising = False
+                        ev.append(["punch_hit", p.id, t.key])
+                for s in self.switches:
+                    if s.kind == "lever" and overlap(hb, s.rect()):
+                        s.on = not s.on
+                        ev.append(["lever", s.id, s.wire, s.on])
+        p.prev_jump, p.prev_punch = a.jump, a.punch
+
+    def _launch_safe(self, p: Player, vy: float, kbx: float) -> bool:
+        g = Body("ghost", -1, p.x, p.y, p.w, p.h, vy=vy, kb_vx=kbx)
+        for _ in range(C.SPIKE_SIM_FRAMES):
+            g.vy = min(g.vy + C.GRAVITY, C.MAX_FALL)
+            _, hit = self.move_x(g, g.kb_vx, static_only=True, allow_push=False)
+            if hit is not None:
+                g.kb_vx = 0.0
+            _, hit, spike = self.move_y(g, g.vy, static_only=True)
+            if hit is not None:
+                if g.vy > 0:
+                    return not spike
+                g.vy = 0.0
+            g.kb_vx *= C.KB_DECAY_AIR
+            if g.y > self.rows * T:
+                return True
+        return True
+
+    def spike_launch(self, p: Player, ev: list) -> None:
+        rng = random.Random(f"{self.seed}:{self.frame}:{p.id}")
+        choice = cand = None
+        for _ in range(C.SPIKE_RESAMPLES):
+            ang = math.radians(rng.uniform(-C.SPIKE_MAX_ANGLE_DEG, C.SPIKE_MAX_ANGLE_DEG))
+            force = rng.uniform(C.SPIKE_FORCE_MIN, C.SPIKE_FORCE_MAX)
+            cand = (-force * math.cos(ang), force * math.sin(ang))
+            if self._launch_safe(p, *cand):
+                choice = cand
+                break
+        if choice is None:
+            for deg in range(-C.SPIKE_MAX_ANGLE_DEG, C.SPIKE_MAX_ANGLE_DEG + 1, 5):
+                a = math.radians(deg)
+                c2 = (-C.SPIKE_FORCE_MAX * math.cos(a), C.SPIKE_FORCE_MAX * math.sin(a))
+                if self._launch_safe(p, *c2):
+                    choice = c2
+                    break
+        p.vy, p.kb_vx = choice or cand
+        p.on_ground, p.jump_rising = False, False
+        ev.append(["spike", p.id, round(p.vy, 3), round(p.kb_vx, 3)])
+
+    # ---------------------------------------------------------------- systems
+    def update_switches(self, ev: list, all_chunks: bool = False) -> None:
+        bodies = [b.rect() for b in self.players] + [
+            b.rect() for b in self.boxes if all_chunks or self._is_active(b)]
+        if all_chunks:
+            sws = self.switches
+        else:
+            sws = [s for ck in range(self.active[0], self.active[1] + 1) for s in self.sw_by_chunk.get(ck, ())]
+        live = {s.wire for s in sws} | {p.wire for p in self.platforms if p.wire and
+                                         self.active[0] <= int(p.wire.split(":")[0]) <= self.active[1]}
+        raw = {w: False for w in live}
+        for s in sws:
+            if s.kind == "button":
+                pressed = any(overlap(s.rect(), r) for r in bodies)
+                if pressed != s.on:
+                    s.on = pressed
+                    ev.append(["button", s.id, s.wire, pressed])
+            if s.kind in ("button", "lever") and s.on:
+                raw[s.wire] = True
+        for w in sorted(live):
+            st = self.wires[w]
+            st["raw"] = raw[w]
+            if raw[w]:
+                st["off_t"] = 0
+                on = True
+            else:
+                st["off_t"] += 1
+                on = st["on"] and st["off_t"] <= C.GATE_CLOSE_DELAY
+            if on != st["on"]:
+                st["on"] = on
+                ev.append(["power", w, on])
+        for s in sws:
+            if s.kind == "gate":
+                occupied = any(overlap(s.rect(), r) for r in bodies)
+                s.on = self.wires[s.wire]["on"]
+                s.solid = not s.on and not occupied
+            elif s.kind == "bridge":
+                s.on = self.wires[s.wire]["on"]
+
+    def _box_wedged(self, b: Body) -> bool:
+        """Against a wall and not on a button: nobody can push it anywhere useful."""
+        r = int((b.y + b.h / 2) // T)
+        cl, cr = int((b.x - 1) // T), int((b.x + b.w) // T)
+        walled = self.grid[r][cl] == "#" or self.grid[r][cr] == "#"
+        if not walled:
+            return False
+        return not any(s.kind == "button" and overlap(s.rect(), b.rect())
+                       for ck in range(self.active[0], self.active[1] + 1) for s in self.sw_by_chunk.get(ck, ()))
+
+    def _is_active(self, b: Body) -> bool:
+        return self.active[0] <= b.chunk <= self.active[1]
+
+    def update_crumble(self, ev: list) -> None:
+        for p in self.players:
+            if p.support and p.support.startswith("crumble"):
+                _, r, c = p.support.split(":")
+                key = (int(r), int(c))
+                if self.crumble.get(key, 0) == 0:
+                    self.crumble[key] = 1
+        for key in sorted(self.crumble):
+            v = self.crumble[key]
+            if v > 0:
+                v += 1
+                if v >= C.CRUMBLE_FRAMES:
+                    v = -C.CRUMBLE_RESPAWN
+                    ev.append(["crumble", key[0], key[1]])
+            elif v < 0:
+                v += 1
+            if v == 0:
+                del self.crumble[key]
+            else:
+                self.crumble[key] = v
+
+    def update_items(self, ev: list) -> None:
+        for it in self.items:
+            if not it.active or not self._is_active(it):
+                continue
+            it.no_pickup = tuple(max(0, v - 1) for v in it.no_pickup)
+            if it.held_by is not None:
+                p = self.players[it.held_by]
+                it.x = p.x + (p.w - it.w) / 2
+                it.y = p.y - it.h - 1
+                it.vy = it.kb_vx = 0.0
+                it.idle = 0
+                continue
+            it.idle += 1
+            if it.idle > C.ITEM_IDLE_RESPAWN or it.y > self.rows * T + 64:
+                moved = (it.x, it.y) != tuple(it.spawn)
+                it.x, it.y = it.spawn
+                it.vy = it.kb_vx = 0.0
+                it.idle = 0
+                it.no_pickup = (0, 0)
+                if moved:
+                    ev.append(["item_home", it.key])
+            flying = it.vy != 0 or it.kb_vx != 0
+            if not flying:
+                it.no_pickup = tuple(min(v, C.PICKUP_COOLDOWN) for v in it.no_pickup)
+            for p in self.players:
+                # a flying key is easy to catch; a resting one must be touched (not through a floor)
+                reach = pad(p.rect(), C.CATCH_PAD) if flying else (p.x - 3, p.y - 2, p.w + 6, p.h + 4)
+                if not flying and (p.vy < 0 or it.y + it.h < p.y + 6):
+                    continue  # a resting key above your head is on the other side of a floor
+                if p.holding is None and it.no_pickup[p.id] == 0 and overlap(reach, it.rect()):
+                    it.held_by, p.holding = p.id, it.key
+                    ev.append(["pickup", p.id, it.key])
+                    break
+
+    def update_locks(self, ev: list) -> None:
+        for p in self.players:
+            if not (p.holding and p.holding.startswith("key")):
+                continue
+            pr = pad(p.rect(), 3)
+            for ck in list(self.locks):
+                if any(overlap(pr, (c * T, r * T, T, T)) for c, r in self.locks[ck]):
+                    del self.locks[ck]
+                    self._index()
+                    it = self.item(p.holding)
+                    it.active, it.held_by, p.holding = False, None, None
+                    ev.append(["unlock", "lock", ck, p.id])
+                    break
+
+    def update_teleporters(self, ev: list) -> None:
+        for p in self.players:
+            inside = None
+            cx, cy = p.x + p.w / 2, p.y + p.h / 2
+            for tp in self.teleporters:
+                for end, other in ((tp.a, tp.b), (tp.b, tp.a)):
+                    r = Teleporter.door_rect(end)
+                    if r[0] <= cx <= r[0] + r[2] and r[1] <= cy <= r[1] + r[3]:
+                        inside = (tp, other)
+            if inside is None:
+                p.tele_charge, p.tele_lock = 0, False
+                continue
+            tp, other = inside
+            if tp.locked:
+                if p.holding and p.holding.startswith("key"):
+                    it = self.item(p.holding)
+                    it.active, it.held_by, p.holding = False, None, None
+                    tp.locked = False
+                    ev.append(["unlock", "door", tp.id, p.id])
+                continue
+            if p.tele_lock:
+                continue
+            p.tele_charge += 1
+            if p.tele_charge >= C.TELEPORT_FRAMES:
+                p.x, p.y = spawn_xy(*other, p.w, p.h)
+                p.vx = p.vy = p.kb_vx = 0.0
+                p.tele_charge, p.tele_lock = 0, True
+                if p.holding:
+                    self.update_items([])
+                ev.append(["teleport", tp.id, p.id])
+
+    # ------------------------------------------------------------------- step
+    def step(self, actions: list[Action]) -> list:
+        ev: list = []
+        cks = [self.chunk_at(p) for p in self.players]
+        self.active = (max(0, min(cks) - 1), max(cks) + 1)
+        movers = self.players + [b for b in self.boxes if self._is_active(b)] + [
+            it for it in self.items if it.active and it.held_by is None and self._is_active(it)]
+        for b in movers:
+            b.support = self.find_support(b)
+            b.on_ground = b.support is not None
+
+        powered = self.powered
+        deltas: dict[str, tuple[float, float]] = {}
+        for p in self.platforms:
+            if self.active[0] <= p.chunk <= self.active[1]:
+                p.advance(self.frame + 1, powered)
+                deltas[p.key] = (p.dx, p.dy)
+
+        for p in self.players:
+            p.prev_y = p.y
+        for p, a in zip(self.players, actions):
+            self.apply_input(p, a, ev)
+
+        for b in sorted(movers, key=lambda b: (-(b.y + b.h), b.key)):
+            ox, oy = b.x, b.y
+            if b.support and b.support.startswith("plat"):
+                plat = self.platforms[int(b.support[4:])]
+                self.move_y(b, (plat.y - b.h) - b.y, ignore=plat.key)
+                self.move_x(b, plat.dx, allow_push=False)
+            elif b.support and b.support in deltas:
+                cdx, cdy = deltas[b.support]
+                if cdy:
+                    self.move_y(b, cdy, ignore=b.support)
+                if cdx:
+                    self.move_x(b, cdx, allow_push=False)
+
+            b.vy = min(b.vy + C.GRAVITY, C.MAX_FALL)
+            dx = (b.vx if isinstance(b, Player) else 0.0) + b.kb_vx
+            moved, hit = self.move_x(b, dx, allow_push=isinstance(b, Player))
+            if hit is not None and b.kb_vx and abs(moved) < abs(dx) - 1e-6:
+                b.kb_vx = 0.0
+            _, hit, spike = self.move_y(b, b.vy)
+            if hit is not None:
+                landing = b.vy > 0
+                b.vy = 0.0
+                b.on_ground = landing
+                if isinstance(b, Player):
+                    b.jump_rising = False
+                if landing and hit == "spring":
+                    b.vy = -C.SPRING_VEL * (1.0 if isinstance(b, Player) else 0.7)
+                    b.on_ground = False
+                    ev.append(["spring", b.key])
+                elif landing and spike and isinstance(b, Player):
+                    self.spike_launch(b, ev)
+            else:
+                b.on_ground = False
+            if b.on_ground:
+                b.kb_vx *= C.KB_DECAY_GROUND
+            elif not isinstance(b, Item):
+                b.kb_vx *= C.KB_DECAY_AIR
+            if abs(b.kb_vx) < 0.05:
+                b.kb_vx = 0.0
+            deltas[b.key] = (b.x - ox, b.y - oy)
+
+        for p in self.players:  # fell out of the world (shouldn't happen)
+            if p.y > self.rows * T + 64:
+                self.reset_chunk(self.chunk_at(self.players[1 - p.id]))
+                ev.append(["fell_out", p.id])
+                break
+        for b in self.boxes:
+            if not self._is_active(b):
+                continue
+            if b.on_ground and self._box_wedged(b):
+                b.stuck = getattr(b, "stuck", 0) + 1
+            else:
+                b.stuck = 0
+            if b.y > self.rows * T + 64 or b.stuck > C.BOX_STUCK_FRAMES:
+                b.x, b.y = b.spawn
+                b.vy = b.kb_vx = 0.0
+                b.stuck = 0
+                ev.append(["box_home", b.key])
+
+        self.update_items(ev)
+        self.update_locks(ev)
+        self.update_teleporters(ev)
+        self.update_switches(ev)
+        self.update_crumble(ev)
+        for p in self.players:
+            ck = self.chunk_at(p)
+            if ck > self.max_chunk:
+                self.max_chunk = ck
+                ev.append(["chunk", p.id, ck])
+            self.best_height = max(self.best_height, self.height_of(p))
+        self.frame += 1
+        return ev
+
+    @property
+    def max_floor(self):  # older name used by logs and the HUD
+        return self.max_chunk
+
+    # --------------------------------------------------------------- snapshot
+    def snapshot(self) -> dict:
+        """Dynamic state of everything near the players (their chunks +-1), which is more
+        than the screen shows. Static tiles live in the session header."""
+        r4 = lambda v: round(v, 4)
+        lo, hi = self.active
+        near = lambda ck: lo <= ck <= hi
+        return {
+            "frame": self.frame,
+            "max_chunk": self.max_chunk,
+            "best_height": self.best_height,
+            "players": [
+                {
+                    "id": p.id, "x": r4(p.x), "y": r4(p.y), "vx": r4(p.vx), "vy": r4(p.vy),
+                    "kb_vx": r4(p.kb_vx), "on_ground": p.on_ground, "support": p.support,
+                    "facing": p.facing, "coyote": p.coyote, "jump_buffer": p.jump_buffer,
+                    "jump_rising": p.jump_rising, "prev_jump": p.prev_jump, "prev_punch": p.prev_punch,
+                    "punch_cd": p.punch_cd, "punch_timer": p.punch_timer, "holding": p.holding,
+                    "tele_charge": p.tele_charge, "tele_lock": p.tele_lock,
+                    "chunk": self.chunk_at(p), "height": self.height_of(p),
+                }
+                for p in self.players
+            ],
+            "boxes": [{"id": b.id, "x": r4(b.x), "y": r4(b.y), "vy": r4(b.vy), "kb_vx": r4(b.kb_vx),
+                       "on_ground": b.on_ground, "chunk": b.chunk} for b in self.boxes if near(b.chunk)],
+            "items": [{"id": it.id, "kind": it.kind, "x": r4(it.x), "y": r4(it.y), "vy": r4(it.vy),
+                       "kb_vx": r4(it.kb_vx), "held_by": it.held_by, "no_pickup": list(it.no_pickup),
+                       "active": it.active, "idle": it.idle, "chunk": it.chunk}
+                      for it in self.items if near(it.chunk)],
+            "platforms": [{"id": p.id, "x": r4(p.x), "y": r4(p.y), "w": p.w, "h": p.h, "dx": r4(p.dx),
+                           "dy": r4(p.dy), "s": r4(p.s), "wire": p.wire} for p in self.platforms if near(p.chunk)],
+            "switches": [{"id": s.id, "kind": s.kind, "wire": s.wire, "tx": s.tx, "ty": s.ty, "on": s.on,
+                          "solid": s.solid} for ck in range(lo, hi + 1) for s in self.sw_by_chunk.get(ck, ())],
+            "wires": {k: dict(v) for k, v in self.wires.items() if near(int(k.split(":")[0]))},
+            "locks": {str(k): [list(t) for t in v] for k, v in self.locks.items() if near(k)},
+            "teleporters": [{"id": t.id, "chunk": t.chunk, "a": list(t.a), "b": list(t.b), "locked": t.locked}
+                            for t in self.teleporters if near(t.chunk)],
+            "active": [lo, hi],
+            "crumble": [[r, c, v] for (r, c), v in sorted(self.crumble.items())],
+        }

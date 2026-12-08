@@ -1,0 +1,8 @@
+hold_door plain (0, 574, 0, None)
+hold_door mirror (1, 536, 0, None)
+hold_door plain (2, 582, 0, None)
+hold_door mirror (3, 561, 0, None)
+hold_door mirror (4, 596, 0, None)
+hold_door plain (5, 603, 0, None)
+SUMMARY hold_door mirror=False: cleared 3/3, median puzzle time 9.7s, resets 0
+SUMMARY hold_door mirror=True: cleared 3/3, median puzzle time 9.3s, resets 0

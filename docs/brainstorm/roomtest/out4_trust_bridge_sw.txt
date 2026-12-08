@@ -1,0 +1,8 @@
+trust_bridge_sw plain (0, 609, 0, None)
+trust_bridge_sw mirror (1, 513, 0, None)
+trust_bridge_sw plain (2, 593, 0, None)
+trust_bridge_sw mirror (3, 545, 0, None)
+trust_bridge_sw mirror (4, 568, 0, None)
+trust_bridge_sw plain (5, 672, 0, None)
+SUMMARY trust_bridge_sw mirror=False: cleared 3/3, median puzzle time 10.2s, resets 0
+SUMMARY trust_bridge_sw mirror=True: cleared 3/3, median puzzle time 9.1s, resets 0

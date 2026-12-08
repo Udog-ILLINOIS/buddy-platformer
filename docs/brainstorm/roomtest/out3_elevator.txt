@@ -1,0 +1,8 @@
+elevator plain (0, 866, 0, None)
+elevator mirror (1, 937, 0, None)
+elevator plain (2, 627, 0, None)
+elevator mirror (3, 1019, 0, None)
+elevator mirror (4, 903, 0, None)
+elevator plain (5, 829, 0, None)
+SUMMARY elevator mirror=False: cleared 3/3, median puzzle time 13.8s, resets 0
+SUMMARY elevator mirror=True: cleared 3/3, median puzzle time 15.6s, resets 0

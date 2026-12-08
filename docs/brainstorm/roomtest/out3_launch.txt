@@ -1,0 +1,8 @@
+launch plain (0, 382, 0, None)
+launch mirror (1, 389, 0, None)
+launch plain (2, 426, 0, None)
+launch mirror (3, 360, 0, None)
+launch mirror (4, 395, 0, None)
+launch plain (5, 436, 0, None)
+SUMMARY launch mirror=False: cleared 3/3, median puzzle time 7.1s, resets 0
+SUMMARY launch mirror=True: cleared 3/3, median puzzle time 6.5s, resets 0

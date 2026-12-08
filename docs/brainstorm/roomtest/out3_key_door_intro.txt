@@ -1,0 +1,8 @@
+key_door_intro plain (0, 353, 0, None)
+key_door_intro mirror (1, 361, 0, None)
+key_door_intro plain (2, 417, 0, None)
+key_door_intro mirror (3, 353, 0, None)
+key_door_intro mirror (4, 401, 0, None)
+key_door_intro plain (5, 463, 0, None)
+SUMMARY key_door_intro mirror=False: cleared 3/3, median puzzle time 7.0s, resets 0
+SUMMARY key_door_intro mirror=True: cleared 3/3, median puzzle time 6.0s, resets 0

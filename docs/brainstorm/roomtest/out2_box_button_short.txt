@@ -1,0 +1,14 @@
+box_button_short plain (0, 475, 0, None)
+box_button_short mirror (1, 459, 0, None)
+box_button_short plain (2, 858, 0, None)
+box_button_short mirror (3, 789, 0, None)
+box_button_short mirror (4, 841, 0, None)
+box_button_short plain (5, 825, 0, None)
+box_button_short plain (6, 888, 0, None)
+box_button_short mirror (7, 452, 0, None)
+box_button_short mirror (8, 463, 0, None)
+box_button_short mirror (9, 886, 0, None)
+box_button_short plain (10, 452, 0, None)
+box_button_short plain (15, 449, 0, None)
+SUMMARY box_button_short mirror=False: cleared 6/6, median puzzle time 13.8s, resets 0
+SUMMARY box_button_short mirror=True: cleared 6/6, median puzzle time 13.2s, resets 0

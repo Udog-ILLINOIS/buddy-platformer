@@ -1,0 +1,8 @@
+launch_catch plain (0, 544, 0, None)
+launch_catch mirror (1, 551, 0, None)
+launch_catch plain (2, 588, 0, None)
+launch_catch mirror (3, 523, 0, None)
+launch_catch mirror (4, 557, 0, None)
+launch_catch plain (5, 598, 0, None)
+SUMMARY launch_catch mirror=False: cleared 3/3, median puzzle time 9.8s, resets 0
+SUMMARY launch_catch mirror=True: cleared 3/3, median puzzle time 9.2s, resets 0

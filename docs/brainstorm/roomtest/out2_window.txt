@@ -1,0 +1,14 @@
+window plain (0, 450, 0, None)
+window mirror (1, 494, 0, None)
+window plain (2, 538, 0, None)
+window mirror (3, 480, 0, None)
+window mirror (4, 503, 0, None)
+window plain (5, 547, 0, None)
+window plain (6, 563, 0, None)
+window mirror (7, 445, 0, None)
+window mirror (8, 544, 0, None)
+window mirror (9, 570, 0, None)
+window plain (10, 468, 0, None)
+window plain (15, 520, 0, None)
+SUMMARY window mirror=False: cleared 6/6, median puzzle time 9.0s, resets 0
+SUMMARY window mirror=True: cleared 6/6, median puzzle time 8.4s, resets 0

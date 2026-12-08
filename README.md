@@ -1,0 +1,45 @@
+# Buddy — a co-op platformer whose partner learns from you
+
+CS441 final project. An endless tower: Doodle-Jump-style climbing sections that get
+harder with height, alternating with co-op puzzles (buttons and gates, levers and
+bridges, colour lanes, elevators, a heavy key you throw to your partner, boosting off
+your partner's head, punching your partner across gaps).
+
+## Play
+
+    uv run buddy-play                    # a green PAL plays the first 10 puzzles with you, then
+                                         # BUDDY (trained on your play with the pal) takes over
+    uv run buddy-play --pal 0            # buddy from the start (learns from your past sessions)
+    uv run buddy-play --buddy scripted   # hand-written partner that knows every puzzle
+    uv run buddy-play --watch            # the bot plays both characters
+    uv run buddy-play --seed 3           # a different tower
+
+A/D or arrows: move. W/Up/Space: jump. J or X: punch (throws what you hold).
+Tab: swap characters (the buddy drives the other one; your takeover frames are the
+DAgger corrections). R: restart the section. Esc: quit (the session is saved to
+`data/sessions/<time>/`: every frame's full state + actions, PNGs, examples, model).
+
+## Headless tools (no window)
+
+    uv run python -m buddy_platformer.harness autoplay --seed 0 --stages 12 --gif out.gif
+    uv run python -m buddy_platformer.harness clips --seed 0          # one GIF per puzzle
+    uv run python -m buddy_platformer.harness validate --seeds 0-8    # can the bot clear every chunk?
+    uv run python -m buddy_platformer.harness ascii --seed 0 --chunk 4
+    uv run python -m buddy_platformer.harness replay data/sessions/<time> --gif replay.gif
+    uv run python -m buddy_platformer.simulate demos|pair|dagger      # learning pipeline with a simulated player
+    uv run python -m buddy_platformer.evaluate train      # fit all models on data/sessions
+    uv run python -m buddy_platformer.evaluate selfplay --model goal_boost --seeds 0-7 [--with-bot]
+    uv run python -m buddy_platformer.evaluate report     # table + Wilcoxon tests
+    uv run python tests/smoke_test.py
+
+## Code
+
+- `world.py` deterministic simulation (no pygame); `config.py` constants
+- `chunks.py` puzzle templates (each with a solution recipe) + procedural climbing + tower assembly
+- `bot.py` scripted bot: plans jumps by simulating in a cloned world; follows recipes
+- `features.py` model inputs (my state, partner, nearest objects, tile patch around me)
+- `goals.py` the buddy: learns WHERE you go next, WHEN you leave a spot and WHEN you punch;
+  the bot's jump planner does the moving. Retrains in a child process while you play
+- `learn.py` the older per-frame key-press learner (a baseline)
+- `evaluate.py` trains every model on your logs and lets each play both characters
+- `render.py`, `play.py`, `logger.py`, `harness.py`, `simulate.py`

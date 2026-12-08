@@ -1,0 +1,10 @@
+data/*
+!data/results/
+data/results/*
+!data/results/*.jsonl
+.venv/
+.venv.nosync/
+__pycache__/
+*.pyc
+.DS_Store
+.venv

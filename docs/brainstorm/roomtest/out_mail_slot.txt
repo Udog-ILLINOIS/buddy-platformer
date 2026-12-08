@@ -1,0 +1,2 @@
+  mail_slot mirror=False: 2/2 [(0, 3, 1307, None), (2, 3, 701, None)]
+  mail_slot mirror=True: 2/2 [(1, 3, 1069, None), (3, 3, 952, None)]

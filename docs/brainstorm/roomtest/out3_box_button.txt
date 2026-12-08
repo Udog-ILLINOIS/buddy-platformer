@@ -1,0 +1,8 @@
+box_button plain (0, 591, 0, None)
+box_button mirror (1, 730, 0, None)
+box_button plain (2, 974, 0, None)
+box_button mirror (3, 905, 0, None)
+box_button mirror (4, 957, 0, None)
+box_button plain (5, 941, 0, None)
+SUMMARY box_button mirror=False: cleared 3/3, median puzzle time 15.7s, resets 0
+SUMMARY box_button mirror=True: cleared 3/3, median puzzle time 15.1s, resets 0
