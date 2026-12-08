@@ -13,11 +13,28 @@ your partner's head, punching your partner across gaps).
     uv run buddy-play --buddy scripted   # hand-written partner that knows every puzzle
     uv run buddy-play --watch            # the bot plays both characters
     uv run buddy-play --seed 3           # a different tower
+    uv run buddy-play --style cozy       # art direction: classic (default) | cozy | neon | paper
+    uv run buddy-play --no-juice         # no dust, shake, hit-stop or intent flag
 
 A/D or arrows: move. W/Up/Space: jump. J or X: punch (throws what you hold).
 Tab: swap characters (the buddy drives the other one; your takeover frames are the
 DAgger corrections). R: restart the section. Esc: quit (the session is saved to
 `data/sessions/<time>/`: every frame's full state + actions, PNGs, examples, model).
+
+## Styles
+
+| `--style` | look |
+|---|---|
+| `classic` | the original flat slate look (default) |
+| `cozy` | dusk in the treetops: grassy soil, planks, lanterns, hooded climbers, rounded cream panels |
+| `neon` | arcade night: dark blocks with glowing edges, robots, bloom + scanlines, pixel-font HUD |
+| `paper` | a squared notebook page: ink outlines, pencil hatching, marker colours, sticky-note HUD |
+
+Screenshots (same frame of the same autoplay): `docs/styles/<style>.png`. All art is drawn in
+code (`render.py` = classic + shared juice, `styles.py` = the others). Juice works in every style
+and is rendering only: landing dust, squash and stretch, punch hit-stop and screen shake, key
+trail, button/lever/gate/unlock sparks, and an intent flag (a pennant, a dotted line and a word)
+on the spot the buddy is heading for.
 
 ## Headless tools (no window)
 
@@ -26,6 +43,8 @@ DAgger corrections). R: restart the section. Esc: quit (the session is saved to
     uv run python -m buddy_platformer.harness validate --seeds 0-8    # can the bot clear every chunk?
     uv run python -m buddy_platformer.harness ascii --seed 0 --chunk 4
     uv run python -m buddy_platformer.harness replay data/sessions/<time> --gif replay.gif
+    uv run python -m buddy_platformer.harness shot --style neon --frame 8500 --out shot.png   # one PNG, HUD included
+    # autoplay, clips, replay and shot all take --style
     uv run python -m buddy_platformer.simulate demos|pair|dagger      # learning pipeline with a simulated player
     uv run python -m buddy_platformer.evaluate train      # fit all models on data/sessions
     uv run python -m buddy_platformer.evaluate selfplay --model goal_boost --seeds 0-7 [--with-bot]
@@ -42,4 +61,4 @@ DAgger corrections). R: restart the section. Esc: quit (the session is saved to
   the bot's jump planner does the moving. Retrains in a child process while you play
 - `learn.py` the older per-frame key-press learner (a baseline)
 - `evaluate.py` trains every model on your logs and lets each play both characters
-- `render.py`, `play.py`, `logger.py`, `harness.py`, `simulate.py`
+- `render.py` (classic look, juice, HUD), `styles.py` (cozy / neon / paper), `play.py`, `logger.py`, `harness.py`, `simulate.py`
