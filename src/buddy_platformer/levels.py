@@ -30,6 +30,7 @@ class Level:
     # one entry per chunk, bottom first: {name, kind, top, bottom, difficulty, spawn, ...}
     chunks: list[dict]
     platforms: list[dict] = field(default_factory=list)
+    throw_cap: bool = False  # keys fly at most config.THROW_MAX_RISE up (room sets v3 and solo)
 
     @property
     def rows(self) -> int:

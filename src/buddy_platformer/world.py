@@ -471,6 +471,12 @@ class World:
             vy0 = -3.0 + (0.5 * ((k + 1) // 2)) * (1 if k % 2 else -1)
             if not -6.5 <= vy0 <= 2.0:
                 continue
+            if getattr(self.level, "throw_cap", False):
+                rise = vy0 * vy0 / (2 * C.GRAVITY) if vy0 < 0 else 0.0
+                if rise > C.THROW_MAX_RISE:
+                    continue  # never higher than a little above a jump
+                if ty < 0 and rise < -ty + 4:
+                    continue  # a lob that peaks below the catcher only grazes them
             y, v, t = 0.0, vy0, None
             for f in range(1, 121):
                 v = min(v + C.GRAVITY, C.MAX_FALL)

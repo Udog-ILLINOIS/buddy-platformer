@@ -36,6 +36,7 @@ KEY_W, KEY_H = 10, 6
 THROW_VX = 3.2             # unaimed throw
 THROW_VY = 3.2
 THROW_AIM_RANGE = 22 * 16  # aim assist reaches a partner this far away
+THROW_MAX_RISE = 60        # px: a key flies at most ~3.75 tiles up (a jump reaches ~2.75)
 CATCH_PAD = 6              # generous catching
 PICKUP_COOLDOWN = 20       # thrower can't instantly re-grab what they threw
 ITEM_IDLE_RESPAWN = 1200   # an untouched key returns home after 20 s

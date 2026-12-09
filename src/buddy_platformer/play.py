@@ -55,7 +55,7 @@ MESSAGES = {
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--seed", type=int, default=0, help="which tower to build")
-    ap.add_argument("--rooms", choices=["v1", "v2", "solo"], default="v1",
+    ap.add_argument("--rooms", choices=["v1", "v2", "v3", "solo"], default="v3",
                     help="tower variant: v1 = the original rooms, v2 = the shorter rooms, solo = endless one-player climb")
     ap.add_argument("--buddy", choices=["skill", "goal", "learned", "idle", "scripted"], default="skill",
                     help="who takes over when the pal leaves")
@@ -65,7 +65,7 @@ def main() -> None:
     ap.add_argument("--watch", action="store_true", help="the bot plays both characters")
     ap.add_argument("--watch-model", metavar="NAME",
                     help="a trained model plays both characters (e.g. goal_boost; see evaluate.py train)")
-    ap.add_argument("--style", choices=STYLES, default="classic", help="art direction (default: classic)")
+    ap.add_argument("--style", choices=STYLES, default="cozy", help="art direction (default: cozy)")
     ap.add_argument("--no-juice", action="store_true", help="no dust, shake, hit-stop or intent flag")
     ap.add_argument("--no-log", action="store_true")
     ap.add_argument("--frames", type=int, default=0, help=argparse.SUPPRESS)  # smoke tests
@@ -85,6 +85,8 @@ def main() -> None:
 
         args.watch = True
         model_players = make_players(args.watch_model, world)
+        if args.rooms == "solo":  # one-man test: the model plays blue, orange stays put
+            model_players = [model_players[0], IdleBuddy()]
     elif args.watch:
         from .bot import ScriptedBot
 

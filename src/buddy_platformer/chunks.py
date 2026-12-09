@@ -454,7 +454,49 @@ TEACH_ORDER = [key_door_intro, box_button, boost_ledge, hold_door, key_relay,
 ALL_PUZZLES = TEACH_ORDER
 # the opt-in v2 tower: new rooms + the shrunk box_button (lanes/elevator/launch/box_weight cut)
 TEACH_ORDER_V2 = [mail_slot, stool, trust_bridge, box_button_v2, window, relay, island_toss]
-ROOM_SETS = {"v1": TEACH_ORDER, "v2": TEACH_ORDER_V2}
+
+
+# v3: the key can only be thrown a little higher than a jump (config.THROW_MAX_RISE), so the
+# key rooms are rebuilt around short throws. Everything else is as in v1.
+def key_door_v3() -> CB:
+    """Key on the floor, locked door on a low perch: too high to hop to with the key, an easy throw."""
+    b = CB("key_door", 15, 0.0).slab().landing()
+    b.put(5, 13, "K").put(21, 10, "D").put(12, -1, "t")
+    b.hline(12, 9, 11).hline(11, 14, 22)
+    b.spawn = [(8, 13), (11, 13)]
+    b.recipe = [
+        {"A": ("grab",), "B": ("go", [(10, 11), (16, 10)])},
+        {"A": ("throw",), "B": ("catch",)},
+        {"A": ("hold",), "B": ("enter", (21, 10))},
+        {"A": ("go", [(10, 11), (17, 10)]), "B": ("hold",)},
+        {"A": ("enter", (21, 10)), "B": ("hold",)},
+    ]
+    return b
+
+
+def key_relay_v3() -> CB:
+    """Locked door 6 tiles up, two short throws: throw the key to your buddy on the first perch,
+    climb past them, catch their throw on the top perch, and open the door."""
+    b = CB("key_relay", 15, 0.3).slab().landing()
+    b.put(4, 13, "K").put(22, 7, "D").put(12, -1, "t")
+    b.hline(12, 8, 10).hline(11, 12, 15).hline(9, 16, 18).hline(8, 19, 23)
+    b.spawn = [(6, 13), (9, 13)]
+    b.recipe = [
+        {"A": ("grab",), "B": ("go", [(9, 11), (13, 10)])},
+        {"A": ("throw",), "B": ("catch",)},
+        {"A": ("go", [(9, 11), (17, 8), (20, 7)]), "B": ("hold",)},
+        {"A": ("catch",), "B": ("throw",)},
+        {"A": ("enter", (22, 7)), "B": ("hold",)},
+        {"A": ("hold",), "B": ("go", [(17, 8), (20, 7)])},
+        {"A": ("hold",), "B": ("enter", (22, 7))},
+    ]
+    return b
+
+
+TEACH_ORDER_V3 = [key_door_v3 if f is key_door_intro else key_relay_v3 if f is key_relay else f
+                  for f in TEACH_ORDER]
+ROOM_SETS = {"v1": TEACH_ORDER, "v2": TEACH_ORDER_V2, "v3": TEACH_ORDER_V3}
+THROW_CAP_ROOMS = ("v3", "solo")  # room sets played with the short key throw
 
 
 # ---------------------------------------------------------------------------
@@ -677,4 +719,4 @@ def assemble(seed: int, sequence: list, rooms: str = "v1") -> Level:
             if ch != ".":
                 grid[r][c] = ch
     return Level(name=f"tower_s{seed}" if rooms == "v1" else f"tower_{rooms}_s{seed}", seed=seed, map=["".join(r) for r in grid], chunks=chunks,
-                 platforms=platforms)
+                 platforms=platforms, throw_cap=rooms in THROW_CAP_ROOMS)
