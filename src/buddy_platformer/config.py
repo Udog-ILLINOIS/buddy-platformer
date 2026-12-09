@@ -78,13 +78,17 @@ LAUNCH_ROWS = 2         # a punched partner landing this many rows higher = lift
 # energy (social rules): moving costs energy, berries refill it, standing still recharges slowly.
 # Tired (below ENERGY_TIRED): slower, and jumps too low for a 2-tile ledge.
 ENERGY_MAX = 100.0
-ENERGY_WALK = 0.04       # per frame walking on the ground
-ENERGY_JUMP = 3.5        # per jump
-ENERGY_REST = 0.12       # per frame standing still (after ENERGY_REST_AFTER frames)
+ENERGY_WALK = 0.015      # per frame walking on the ground (~1 a second)
+ENERGY_JUMP = 3.5        # per jump (a jump costs ~4 s of running)
+ENERGY_REST = 0.08       # per frame standing still (after ENERGY_REST_AFTER frames)
 ENERGY_REST_AFTER = 30
 ENERGY_TIRED = 30.0
 TIRED_SPEED = 0.75
 TIRED_JUMP = 0.85        # apex 2.75 -> ~2 tiles
-BERRY_ENERGY = 45.0
-HOG_MARGIN = 10.0        # a berry taken with this much more energy than the partner (same section) = hogged
+BERRY_ENERGY = 100.0 / 3  # one energy refills a third
+ENERGY_CARRY_AT = 75.0   # touch an energy with at least this much: you carry it (else you eat it)
+ENERGY_AUTO_EAT = 50.0   # carrying one and dropping below this: you eat it
+HOG_NEED = 50.0          # taking an energy while the partner (same section) is below this and below you = hogging
+HOARD_FRAMES = 300       # carrying one for this long while the partner is tired = hoarding
+DROP_FRAMES = 12         # down: fall through the thin platform you stand on
 ABANDON_FRAMES = 600    # a puzzle room ahead of your partner for 10 s = abandon

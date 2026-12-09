@@ -35,9 +35,9 @@ import numpy as np
 
 ROOT = Path(__file__).resolve().parents[2]
 MODELS = ROOT / "data" / "models"
-ACTS = ("steal", "abandon", "shove", "stomp", "berry", "lift", "fetch")
+ACTS = ("steal", "abandon", "shove", "stomp", "berry", "lift", "fetch", "gift")
 SELFISH = ("steal", "abandon", "shove", "stomp", "berry")
-TRACK = ("steal", "stomp", "shove", "abandon", "berry_hog", "lift", "fetch", "pass", "wait")
+TRACK = ("steal", "stomp", "shove", "abandon", "berry_hog", "hoard", "lift", "fetch", "pass", "wait", "gift")
 D_IN = len(ACTS) + 6 + 2 * len(TRACK) + 2
 
 
@@ -264,7 +264,7 @@ BUDDIES = {
     "fixed": (0.5, 0.0, None),       # middling and deaf to treatment: the no-reciprocity baseline
     "teacher": (0.5, 1.0, None),     # the hand-written reciprocal persona
 }
-SOC_KINDS = ("steal", "stomp", "shove", "abandon", "berry_hog", "lift", "fetch", "pass", "wait")
+SOC_KINDS = ("steal", "stomp", "shove", "abandon", "berry_hog", "hoard", "lift", "fetch", "pass", "wait", "gift")
 
 
 def bench_tower(buddy: str, partner_k: float, seed: int, rooms: int = 12, buddy_seat: int = 1) -> dict:

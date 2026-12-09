@@ -724,10 +724,10 @@ def assemble(seed: int, sequence: list, rooms: str = "v1") -> Level:
         place_berries(seed, grid, chunks)
     return Level(name=f"tower_s{seed}" if rooms == "v1" else f"tower_{rooms}_s{seed}", seed=seed, map=["".join(r) for r in grid], chunks=chunks,
                  platforms=platforms, throw_cap=rooms in THROW_CAP_ROOMS,
-                 chutes=rooms == "v3", social=social)
+                 chutes=False, social=social)
 
 
-def place_berries(seed: int, grid: list, chunks: list, climb_chance: float = 0.4) -> None:
+def place_berries(seed: int, grid: list, chunks: list, climb_chance: float = 0.75) -> None:
     """Berries (map char b) for the social levels, the same for the same seed: two per puzzle room
     (one over the floor, one over a ledge the solution visits) and now and then one in a climb, on a
     platform off the main path. A berry floats a tile above head height (lower under a low ceiling)
@@ -759,14 +759,15 @@ def place_berries(seed: int, grid: list, chunks: list, climb_chance: float = 0.4
             far = lambda c, r: min((abs(c - x) for x in busy.get(r, ())), default=9)
             floor = [c for c in range(2, W - 2) if ok(c, floor_r) and far(c, floor_r) >= 4] or \
                     [c for c in range(2, W - 2) if ok(c, floor_r) and far(c, floor_r) >= 3]
+            # four energies per room: two over the floor, two over ledges the solution visits
             if floor:
-                picks.append((rng.choice(floor), floor_r))
+                picks += [(c, floor_r) for c in rng.sample(floor, min(2, len(floor)))]
             ledges = sorted({(c, r) for sc, sr in route if ck["top"] < sr < floor_r
                              for c in surface(int(sc), sr) for r in [sr] if far(c, r) >= 2})
-            if ledges:
-                picks.append(rng.choice(ledges))
-            elif len(floor) > 1:
-                picks.append((rng.choice([c for c in floor if c != picks[0][0]]), floor_r))
+            picks += rng.sample(ledges, min(2, len(ledges)))
+            if len(picks) < 4:
+                spare = [c for c in floor if (c, floor_r) not in picks]
+                picks += [(c, floor_r) for c in rng.sample(spare, min(4 - len(picks), len(spare)))]
         elif ck["kind"] == "filler" and rng.random() < climb_chance:
             route = {(s[0], s[1]) for path in ck["paths"].values() for s in path if s[0] != "plat"}
             spots = [(c, r) for r in range(ck["top"] + 2, ck["bottom"] - 1) for c in range(2, W - 2)

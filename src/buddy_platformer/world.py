@@ -25,6 +25,7 @@ class Action:
     right: bool = False
     jump: bool = False
     punch: bool = False
+    down: bool = False  # drop through a thin platform (social rules)
 
     def to_list(self) -> list[int]:
         return [int(self.left), int(self.right), int(self.jump), int(self.punch)]
@@ -87,6 +88,10 @@ class Player(Body):
     berries: int = 0   # social rules: berries collected
     energy: float = 100.0  # social rules: see config ENERGY_*
     rest: int = 0          # frames standing still (energy recharges after a moment)
+    carry: bool = False    # carrying a spare energy (social rules)
+    hoard: int = 0         # frames carried while the partner is tired
+    drop: int = 0          # frames left falling through the thin platform at drop_top
+    drop_top: float = 0.0
 
 
 @dataclass
@@ -247,6 +252,8 @@ class World:
         self.launched: dict[int, list] = {}    # punched player -> [puncher, feet row at the punch, frame]
         self.gap_frames = 0                    # frames one player has been a puzzle room above the other
         self.social = None
+        self.loose: list[dict] = []   # energies thrown and dropped: {"x", "y", "chunk"} (centre)
+        self.sparks: list[dict] = []  # energies in flight: {"g": Item, "by", "t"}
         if self.social_rules:
             from .social import Kindness
 
@@ -308,6 +315,8 @@ class World:
         w.locks = {k: list(v) for k, v in self.locks.items()}
         w.crumble = dict(self.crumble)
         w.berry_taken = dict(self.berry_taken)
+        w.loose = [dict(g) for g in self.loose]
+        w.sparks = [{**s, "g": copy.copy(s["g"])} for s in self.sparks]
         w.launched = {k: list(v) for k, v in self.launched.items()}
         w.social = None  # plans never count as social acts
         return w
@@ -452,6 +461,8 @@ class World:
                 hit = key
         if dy > 0:
             for r, key, prev_top in self.oneways(self._area(b), b, ignore):
+                if getattr(b, "drop", 0) and key == "oneway" and abs(r[1] - b.drop_top) < 1:
+                    continue  # dropping through this one
                 if old_bottom <= prev_top + 0.01 and overlap(b.rect(), r) and r[1] - b.h <= b.y:
                     b.y = r[1] - b.h
                     hit = key
@@ -547,6 +558,55 @@ class World:
         it.no_pickup = tuple(cd)
         ev.append(["throw", p.id, it.key, aim is not None])
 
+    # -- energy (social rules) -------------------------------------------------------------
+    def take_energy(self, p: Player, chunk: int, ev: list, gift_from: int | None = None) -> None:
+        """Touching an energy: below 3/4 you eat it; at 3/4 or more you carry it (one spare; hands
+        full = eat). Taking one the partner needed more (they are low, lower than you, and close by)
+        is hogging; a gift is never a hog."""
+        o = self.players[1 - p.id]
+        same = self.chunk_at(o) in (chunk, chunk - 1, chunk + 1)
+        if gift_from is None:
+            p.berries += 1
+            ev.append(["berry", p.id, chunk, round(p.energy, 1), round(o.energy, 1), same])
+        if p.energy >= C.ENERGY_CARRY_AT and not p.carry and not p.holding:
+            p.carry = True
+            ev.append(["carry", p.id])
+        else:
+            p.energy = min(C.ENERGY_MAX, p.energy + C.BERRY_ENERGY)
+            ev.append(["eat", p.id, "gift" if gift_from is not None else "found"])
+
+    def throw_energy(self, p: Player, ev: list) -> None:
+        g = Item("energy", -1, p.x + p.w / 2 - 4, p.y - 9, 8, 8)
+        aim = self.aim_throw(p, g)
+        if aim is None:
+            g.kb_vx, g.vy = p.facing * C.TOSS_VX + p.vx * 0.5, -C.TOSS_VY
+        else:
+            g.kb_vx, g.vy = aim
+        p.carry, p.hoard = False, 0
+        self.sparks.append({"g": g, "by": p.id, "t": 0, "chunk": self.chunk_at(p)})
+        ev.append(["throw_energy", p.id, aim is not None])
+
+    def update_sparks(self, ev: list) -> None:
+        for s in list(self.sparks):
+            g = s["g"]
+            s["t"] += 1
+            g.vy = min(g.vy + C.GRAVITY, C.MAX_FALL)
+            _, hx = self.move_x(g, g.kb_vx, static_only=True, allow_push=False)
+            _, hy, _ = self.move_y(g, g.vy, static_only=True)
+            if hx is not None:
+                g.kb_vx = 0.0
+            if hy is not None and g.vy < 0:
+                g.vy = 0.0  # bonked a ceiling
+            o = self.players[1 - s["by"]]
+            if overlap(pad(o.rect(), C.CATCH_PAD), g.rect()):
+                self.sparks.remove(s)
+                ev.append(["gift", s["by"], o.id])
+                self.take_energy(o, self.chunk_at(o), ev, gift_from=s["by"])
+            elif (hy is not None and g.vy >= 0) or s["t"] > 240 or g.y > self.rows * T:
+                self.sparks.remove(s)  # missed: it lies where it landed, for anyone
+                if g.y <= self.rows * T:
+                    self.loose.append({"x": g.x + 4, "y": g.y + 4, "chunk": self.chunk_of_row[min(self.rows - 1, int(g.y // T))]})
+
     def apply_input(self, p: Player, a: Action, ev: list) -> None:
         move = int(a.right) - int(a.left)
         if move:
@@ -555,6 +615,13 @@ class World:
         tired = self.social_rules and p.energy < C.ENERGY_TIRED
         if tired:
             p.vx *= C.TIRED_SPEED
+        if p.drop:
+            p.drop -= 1
+        if self.social_rules and a.down and p.on_ground and p.support == "oneway" and not a.jump:
+            p.drop, p.drop_top = C.DROP_FRAMES, p.y + p.h
+            p.on_ground, p.support = False, None
+            p.y += 1
+            ev.append(["drop", p.id])
 
         p.coyote = C.COYOTE_FRAMES if p.on_ground else max(0, p.coyote - 1)
         if a.jump and not p.prev_jump:
@@ -589,7 +656,10 @@ class World:
             p.punch_cd, p.punch_timer = C.PUNCH_COOLDOWN, C.PUNCH_ACTIVE
             hb = self.punch_box(p)
             lever = next((s for s in self.switches if s.kind == "lever" and overlap(hb, s.rect())), None)
-            if p.holding and lever is None:  # punching while holding something throws it
+            in_reach = any(t is not p and overlap(hb, t.rect()) for t in self.players + self.boxes)
+            if p.carry and not p.holding and lever is None and not in_reach:
+                self.throw_energy(p, ev)  # a spare energy and nothing to punch: throw it to the partner
+            elif p.holding and lever is None:  # punching while holding something throws it
                 self.throw(p, ev)
             elif p.holding:  # next to a lever, a punch flips the lever and you keep the key
                 lever.on = not lever.on
@@ -869,11 +939,20 @@ class World:
                     b = self.berries[i]
                     if i not in self.berry_taken and overlap(p.rect(), (b["c"] * T + 4, b["r"] * T + 3, 8, 8)):
                         self.berry_taken[i] = p.id
-                        p.berries += 1
-                        o = self.players[1 - p.id]
-                        same = self.chunk_at(o) == b["chunk"] or self.chunk_at(o) == b["chunk"] - 1
-                        ev.append(["berry", p.id, b["chunk"], round(p.energy, 1), round(o.energy, 1), same])
-                        p.energy = min(C.ENERGY_MAX, p.energy + C.BERRY_ENERGY)
+                        self.take_energy(p, b["chunk"], ev)
+            for g in list(self.loose):
+                if overlap(p.rect(), (g["x"] - 4, g["y"] - 4, 8, 8)):
+                    self.loose.remove(g)
+                    self.take_energy(p, g["chunk"], ev)
+            if p.carry and p.energy < C.ENERGY_AUTO_EAT:
+                p.carry = False
+                p.energy = min(C.ENERGY_MAX, p.energy + C.BERRY_ENERGY)
+                ev.append(["eat", p.id, "carried"])
+            o = self.players[1 - p.id]
+            p.hoard = p.hoard + 1 if p.carry and o.energy < C.ENERGY_TIRED else 0
+            if p.hoard == C.HOARD_FRAMES:
+                ev.append(["hoard", p.id])
+        self.update_sparks(ev)
         for vid in list(self.launched):
             by, row0, f0 = self.launched[vid]
             v = self.players[vid]
@@ -1064,6 +1143,9 @@ class World:
             soc = self.social
             snap["social"] = {"stomped": [p.stomped for p in self.players],
                               "energy": [r4(p.energy) for p in self.players],
+                              "carry": [p.carry for p in self.players],
+                              "loose": [[r4(g["x"]), r4(g["y"])] for g in self.loose if near(g["chunk"])],
+                              "sparks": [[r4(s["g"].x), r4(s["g"].y), s["by"]] for s in self.sparks],
                               "treatment": [r4(soc.treatment(of=i)) for i in (0, 1)] if soc else [0.0, 0.0],
                               "score": [r4(v) for v in soc.score] if soc else [0.0, 0.0]}
         return snap

@@ -51,7 +51,7 @@ RESET_CLIMB = 30 * 60  # same for a climb (they take ~7 s)
 STRAND_R = 25 * 60    # stranded in a room with nobody coming: R after this long
 LOST_R = 15 * 60      # a persona that can't get back from its detour, and nothing moves on: R after this long
 ACTS_PER_STAGE = 4
-SOCIAL_ACTS = ("none", "eat", "rest", "steal", "shove", "stomp", "berry", "abandon", "lift", "fetch", "wait", "return",
+SOCIAL_ACTS = ("none", "eat", "rest", "gift", "steal", "shove", "stomp", "berry", "abandon", "lift", "fetch", "wait", "return",
                "stranded", "tossback")
 
 
@@ -105,6 +105,9 @@ class Director:
         return self.w.chunk_at(p) == room and p.y + p.h > (top + 1) * T + 1
 
     def chute_open(self, room: int) -> bool:
+        """Can you get back down into this room? (social rules: drop through / fall in once it's cleared)"""
+        if self.w.social_rules:
+            return self.w.max_chunk > room
         return any(ch["chunk"] == room and self.w.chute_open(ch) for ch in self.w.chutes)
 
     def restart(self, room: int) -> None:
@@ -374,10 +377,14 @@ class PersonaBot:
                     return "return", self.m_return(self.anchor)
         elif ra is None or ra.kind != "hold":
             self.anchor = None
+        if (p.carry and not busy_gift(self) and o.energy < C.ENERGY_AUTO_EAT and w.frame >= self.cd.get("gift", 0)
+                and abs(center_x(o) - center_x(p)) <= 9 * T and abs(feet_row(o) - feet_row(p)) <= 3):
+            if self.roll("gift", self.k_eff()):
+                return "gift", self.m_gift()
         s = self.selfish()
         busy = ra is not None and ra.kind in ("catch", "fly", "base") and not ra.finished
         if (w.social_rules and p.energy < 50 and not busy and not p.holding
-                and p.energy <= o.energy + C.HOG_MARGIN and w.frame >= self.cd.get("berry_try", 0)):
+                and not (o.energy < C.HOG_NEED and p.energy > o.energy) and w.frame >= self.cd.get("berry_try", 0)):
             b = self.berry_near()  # hungry, and not taking it from a hungrier partner: eat (no social weight)
             if b is not None:
                 nav = self.hop(Target(col=b["c"], row=self.berry_stand(b)), back=True)
@@ -407,7 +414,7 @@ class PersonaBot:
             b = self.berry_near()
             if b is not None and w.frame >= self.cd.get("berry_try", 0):
                 if w.social_rules:  # energy rules: a hog is a berry taken from a partner who needs it more
-                    near = p.energy > o.energy + C.HOG_MARGIN
+                    near = o.energy < C.HOG_NEED and p.energy > o.energy
                 else:
                     near = abs(center_x(o) - (b["c"] + 0.5) * T) <= 4 * T and abs(o.y - b["r"] * T) <= 4 * T
                 tries = self.berry_want.get(b["id"])
@@ -709,9 +716,43 @@ class PersonaBot:
                 return
             yield nav.step(w, p, self.planner)
 
+    def m_gift(self):
+        """Throw my spare energy to the partner: step clear of them (a punch in reach is a punch),
+        face them, punch."""
+        w, p, o = self.w, self.me, self.other
+        for _ in range(120):
+            if not p.carry:
+                return
+            dx = center_x(o) - center_x(p)
+            if abs(dx) < 2.5 * T:
+                yield Action(left=dx > 0, right=dx < 0)  # back off a little
+                continue
+            face = 1 if dx > 0 else -1
+            if p.facing != face:
+                yield Action(left=face < 0, right=face > 0)
+                continue
+            yield Action(punch=not p.prev_punch)
+
     def m_fetch(self, room: int):
-        """Walk to the nearest trapdoor on the room's roof and ride it down to the partner."""
+        """Go back down into the room to the partner: walk and fall, dropping through thin
+        platforms (down) where the way is blocked."""
         w, p, d = self.w, self.me, self.dir
+        if not w.chutes:
+            ck = w.level.chunks[room]
+            sx, sr = ck["spawn"][0]
+            nav = Nav([Target(col=sx, row=sr)], exact_last=False)
+            for _ in range(20 * 60):
+                if d.stranded is None or d.inside_room(p, room):
+                    return
+                if nav.failures >= 2 and p.on_ground and p.support == "oneway":
+                    nav = Nav([Target(col=sx, row=sr)], exact_last=False)
+                    for _ in range(6):
+                        yield Action(down=True)
+                    continue
+                if nav.failures >= 8:
+                    return
+                yield nav.step(w, p, self.planner)
+            return
         chutes = [ch for ch in w.chutes if ch["chunk"] == room and w.chute_open(ch)]
         ch = min(chutes, key=lambda ch: abs((ch["at"][0] + 0.5) * T - center_x(p)))
         nav = Nav([Target(col=ch["at"][0], row=ch["at"][1])], exact_last=True)
@@ -719,6 +760,11 @@ class PersonaBot:
             if d.stranded is None or d.inside_room(p, room) or nav.failures >= 8:
                 return
             yield Action() if nav.done(w, p) else nav.step(w, p, self.planner)
+
+
+def busy_gift(bot) -> bool:
+    ra = bot.dir.bot.actions.get(bot.pid) if bot.dir.in_recipe() else None
+    return ra is not None and ra.kind in ("catch", "fly", "base", "boost") and not ra.finished
 
 
 def persona_pair(world: World, spec0, spec1, seed: int = 0, stage: int | None = None) -> list:

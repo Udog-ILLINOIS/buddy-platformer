@@ -37,7 +37,7 @@ class SessionLogger:
     def frame(self, state: dict, actions: list, sources: list[str], human: int, events: list) -> None:
         self._write({
             "type": "frame", "f": state["frame"], "t": round(time.time(), 4), "human": human,
-            "act": [a.to_list() for a in actions], "src": sources, "state": state, "ev": events,
+            "act": [a.to_list() + ([1] if getattr(a, "down", False) else []) for a in actions], "src": sources, "state": state, "ev": events,
         })
         self.frames += 1
 

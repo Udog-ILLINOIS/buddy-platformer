@@ -12,11 +12,12 @@ Acts (the weight is added to the doer's score towards the other):
                       in a room whose solution has no boost; a boost the room asks for is neutral)
            shove      punched the partner off a ledge (they landed >= 2 rows lower)
            abandon    stayed a puzzle room ahead of the partner for 10 s
-           berry_hog  took a berry while having more energy than the partner (who is in the
-                      same section or the climb below it): they needed it more
+           berry_hog  took an energy while the partner (close by) was below half and below you
+           hoard      kept a spare energy for 5 s while the partner was tired
   kind     lift       punched the partner up to a ledge (they landed >= 2 rows higher)
            fetch      took a trapdoor back down to the room the partner is in
            pass       threw the key and the partner caught it
+           gift       threw a spare energy and the partner caught it
            wait       stayed put (within 3 tiles) while the partner climbed up level with them
 """
 from __future__ import annotations
@@ -28,7 +29,7 @@ from . import config as C
 T = C.TILE
 WEIGHTS = {
     "steal": -2.0, "stomp": -1.0, "shove": -1.5, "abandon": -2.0, "berry_hog": -0.5,
-    "lift": 1.5, "fetch": 2.0, "pass": 1.0, "wait": 0.75,
+    "lift": 1.5, "fetch": 2.0, "pass": 1.0, "wait": 0.75, "gift": 1.5, "hoard": -1.0,
     "boost": 0.0,  # a boost-jump the room's solution needs: counted, not scored
 }
 SELFISH = tuple(k for k, v in WEIGHTS.items() if v < 0)
@@ -108,14 +109,14 @@ class Kindness:
         boosted = {e[1] for e in events if e[0] == "boost"}
         for e in events:
             k = e[0]
-            if k in ("steal", "shove", "lift", "abandon", "fetch"):
+            if k in ("steal", "shove", "lift", "abandon", "fetch", "gift", "hoard"):
                 self.add(k, e[1], out)
             elif k == "stomp":
                 needed = e[1] in boosted and self._needs_boost(world, world.chunk_at(world.players[e[2]]))
                 self.add("boost" if needed else "stomp", e[1], out)
             elif k == "berry":
                 if len(e) >= 6:  # energy rules: hogging = taking it while the partner needed it more
-                    if e[5] and e[3] > e[4] + C.HOG_MARGIN:
+                    if e[5] and e[4] < C.HOG_NEED and e[3] > e[4]:
                         self.add("berry_hog", e[1], out)
                 else:
                     a, b = world.players[e[1]], world.players[1 - e[1]]

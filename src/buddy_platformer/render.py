@@ -522,15 +522,21 @@ class Renderer:
         pygame.draw.rect(s, self.KEY, (x + 7, y + 4, 1, 2))
         pygame.draw.rect(s, self.KEY, (x + 9, y + 4, 1, 2))
 
-    def draw_berry(self, s, x: int, y: int, frame: int) -> None:
-        """A berry floating just above head height (x, y = its tile's corner)."""
-        y += round(1.5 * math.sin(frame / 14 + x))
-        red, dark, leaf = (226, 62, 84), (150, 30, 58), (96, 190, 96)
-        pygame.draw.circle(s, dark, (x + 8, y + 8), 4)
-        pygame.draw.circle(s, red, (x + 8, y + 7), 3)
-        s.fill((255, 190, 200), (x + 6, y + 5, 1, 1))
-        s.fill(leaf, (x + 7, y + 2, 3, 2))
-        s.fill(leaf, (x + 9, y + 1, 1, 1))
+    def draw_berry(self, s, x: int, y: int, frame: int, bob: bool = True) -> None:
+        """An energy: a glowing spark floating just above head height (x, y = its tile's corner)."""
+        if bob:
+            y += round(1.5 * math.sin(frame / 14 + x))
+        cx, cy = x + 8, y + 7
+        glow = 5 + (frame // 8) % 2
+        halo = pygame.Surface((2 * glow + 1, 2 * glow + 1), pygame.SRCALPHA)
+        pygame.draw.circle(halo, (255, 236, 120, 70), (glow, glow), glow)
+        s.blit(halo, (cx - glow, cy - glow))
+        pygame.draw.circle(s, (240, 170, 40), (cx, cy), 3)
+        pygame.draw.circle(s, (255, 230, 110), (cx, cy), 2)
+        # a little lightning bolt
+        s.fill((255, 255, 230), (cx, cy - 2, 1, 2))
+        s.fill((255, 255, 230), (cx - 1, cy, 2, 1))
+        s.fill((255, 255, 230), (cx - 1, cy + 1, 1, 1))
 
     def draw_mood(self, s, world, p, cy: int, frame: int) -> None:
         """How this character has been treated by the other: a heart, a grumpy cloud, or nothing.
@@ -790,6 +796,13 @@ class Renderer:
         for b in getattr(world, "berries", ()):
             if r0 <= b["r"] <= r1 and b["id"] not in taken:
                 self.draw_berry(s, b["c"] * T, b["r"] * T - cy, fr)
+        for g in getattr(world, "loose", ()):
+            self.draw_berry(s, round(g["x"]) - 8, round(g["y"]) - 7 - cy, fr)
+        for sp in getattr(world, "sparks", ()):
+            self.draw_berry(s, round(sp["g"].x) - 4, round(sp["g"].y) - 3 - cy, fr, bob=False)
+        for p in world.players:  # a carried spare floats over your head
+            if getattr(p, "carry", False):
+                self.draw_berry(s, round(p.x + p.w / 2) - 8, round(p.y) - 18 - cy, fr)
 
         for p in world.platforms:
             x, y = round(p.x), round(p.y) - cy
@@ -886,10 +899,12 @@ def hud_info(world: World, human: int, buddy: str, text: str = "") -> dict:
                   ("Section", str(world.max_chunk)), ("You", "blue" if human == 0 else "orange"), ("Buddy", buddy)],
         "keys": "Tab swap   B buddy   R restart",
     }
-    if getattr(world, "social_rules", False):  # each player's berries
-        mine, theirs = world.players[human].berries, world.players[1 - human].berries
-        info["chips"].append(("Berries", f"you {mine}  buddy {theirs}"))
-        info["text"] = f"{text}   Berries: you {mine}, buddy {theirs}"
+    if getattr(world, "social_rules", False):  # each player's energy
+        me, bud = world.players[human], world.players[1 - human]
+        tag = lambda p: f"{p.energy:.0f}{'+1' if p.carry else ''}"
+        info["chips"].append(("Energy", f"you {tag(me)}  buddy {tag(bud)}"))
+        info["text"] = f"{text}   Energy: you {tag(me)}, buddy {tag(bud)}"
+        info["keys"] = "Down drop   J throw spare   Tab swap   B buddy   R restart"
     return info
 
 

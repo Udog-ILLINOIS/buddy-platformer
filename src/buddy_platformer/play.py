@@ -42,6 +42,7 @@ def read_human(keys) -> Action:
         right=keys[pygame.K_d] or keys[pygame.K_RIGHT],
         jump=keys[pygame.K_w] or keys[pygame.K_UP] or keys[pygame.K_SPACE],
         punch=keys[pygame.K_j] or keys[pygame.K_x],
+        down=keys[pygame.K_s] or keys[pygame.K_DOWN],
     )
 
 
@@ -57,11 +58,12 @@ MESSAGES = {
 
 # kindness feedback (social rules): who did what to whom, as it is scored
 SOCIAL_SAY = {
-    "berry_hog": "hogged a berry: the other was more tired  (-)", "steal": "stole the key  (-)",
+    "berry_hog": "took an energy the other needed more  (-)", "steal": "stole the key  (-)",
     "stomp": "stomped on the other's head  (-)", "shove": "shoved the other off a ledge  (-)",
     "abandon": "left the other behind  (-)", "lift": "lifted the other up  (+)",
     "fetch": "came back down for the other  (+)", "pass": "passed the key  (+)",
-    "wait": "waited for the other  (+)",
+    "wait": "waited for the other  (+)", "gift": "gave the other an energy  (+)",
+    "hoard": "kept a spare while the other was tired  (-)",
 }
 
 
@@ -285,8 +287,11 @@ def main() -> None:
             elif ev[0] == "social" and SOCIAL_SAY.get(ev[1]):
                 who = "You" if ev[2] == human else "Buddy"
                 flash, flash_t = f"{who} {SOCIAL_SAY[ev[1]]}", 120
-            elif ev[0] == "berry":
-                flash, flash_t = ("Berry: energy back" if ev[1] == human else "Buddy ate a berry"), 60
+            elif ev[0] == "eat" and ev[2] != "gift":
+                flash, flash_t = ("Energy +1/3" if ev[1] == human else "Buddy ate an energy"), 60
+            elif ev[0] == "carry":
+                flash, flash_t = ("Carrying a spare energy: J throws it to buddy" if ev[1] == human
+                                  else "Buddy is carrying a spare energy"), 90
             elif MESSAGES.get(ev[0]):
                 flash, flash_t = MESSAGES[ev[0]], 90
         ck = world.level.chunks[world.chunk_at(world.players[human])]
