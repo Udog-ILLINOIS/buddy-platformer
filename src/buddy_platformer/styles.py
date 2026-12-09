@@ -1,7 +1,8 @@
 """Art directions for the game. Each one is a Renderer subclass that repaints every piece
 (palette, tiles, characters, backdrop and parallax, particles, HUD), all drawn in code.
 
-  cozy   dusk in the treetops: grassy soil, planks, lanterns, hooded little climbers
+  cozy   dusk in the treetops: grassy soil, planks, lanterns, hooded little climbers; the look
+         changes as you climb (glade, treetops, misty cliffs, cloud islands, starry night: heights.py)
   neon   arcade night: dark blocks with glowing edges, robots, bloom and scanlines
   paper  a notebook page: ink outlines, pencil hatching, marker colours
 
@@ -13,6 +14,8 @@ import math
 import pygame
 
 from . import config as C
+from . import heights as H
+from .heights import blit_tiled_y
 from .render import Renderer, dim, h2, mix, pix_text, pix_width
 from .world import ONEWAY_H, Teleporter
 
@@ -32,19 +35,6 @@ def edge_mask(world, r: int, c: int) -> int:
     top = not (r == 0 or world.grid[r - 1][c] in ("#", "^"))
     return (top * 1) | ((not is_solid(world, r + 1, c)) * 2) | ((not is_solid(world, r, c - 1)) * 4) | (
         (not is_solid(world, r, c + 1)) * 8)
-
-
-def blit_tiled_y(dst, layer, off_y: float, off_x: float = 0.0) -> None:
-    """Blit a layer that repeats vertically (and horizontally if it is shifted)."""
-    h, w = layer.get_height(), layer.get_width()
-    y = -(int(off_y) % h)
-    x0 = -(int(off_x) % w) if off_x else 0
-    while y < dst.get_height():
-        x = x0
-        while x < dst.get_width():
-            dst.blit(layer, (x, y))
-            x += w
-        y += h
 
 
 class StyledRenderer(Renderer):
@@ -93,132 +83,101 @@ class CozyRenderer(StyledRenderer):
     INK = (58, 38, 44)
     CREAM = (255, 240, 214)
 
+    RIM, RIM_K = WHITE, 0.0
+
     def __init__(self, world, juice: bool = True):
         super().__init__(world, juice)
-        self.sky = self._make_sky()
-        self.clouds_far = self._make_clouds(1, 7, (255, 176, 150, 34), 420)
-        self.clouds_near = self._make_clouds(2, 6, (255, 206, 168, 46), 360)
-        self.branches = self._make_branches()
+        self.rows = world.rows
+        self.biomes = H.make_biomes()
+        self._pals: dict = {}
+        self._rowpal: dict = {}
+        self._fade = pygame.Surface((VW, VH))
+        self._fr = 0
+        self._zone = H.zone(0)
+
+    # -- altitude: which biome, and how far into the blend with the next
+    def _pal(self, a: int, b: int, t: float):
+        step = round(t * H.STEPS)
+        if step >= H.STEPS:
+            a, step = b, 0
+        if step == 0:
+            b = a
+        elif a > b:  # the same blend, met on the way back down the cycle
+            a, b, step = b, a, H.STEPS - step
+        key = (a, b, step)
+        pal = self._pals.get(key)
+        if pal is None:
+            pal = self._pals[key] = H.pal_ns(H.lerp_pal(self.biomes[a].PAL, self.biomes[b].PAL, step / H.STEPS), key)
+        return pal
+
+    def row_look(self, r: int):
+        """(palette, biome a, biome b, dither threshold) for a tile row: the world keeps its look
+        at a given height, whatever the camera does."""
+        look = self._rowpal.get(r)
+        if look is None:
+            a, b, t = H.zone(self.rows - 1 - r)
+            look = self._rowpal[r] = (self._pal(a, b, t), a, b, round(t * 16))
+        return look
+
+    def draw_background(self, s, world, cy, fr) -> None:
+        super().draw_background(s, world, cy, fr)
+        self._fr = fr
+        a, b, t = self._zone = H.zone((self.world_h - cy - VH / 2) / T - 1)  # the middle of the view
+        pal = self._pal(a, b, t)
+        if pal is not self.__dict__.get("_campal"):
+            self._campal = pal
+            self.__dict__.update({k: v for k, v in vars(pal).items() if k != "key"})
 
     # -- backdrop
-    def _make_sky(self):
-        s = pygame.Surface((VW, VH))
-        stops = [(0.0, (38, 30, 62)), (0.4, (70, 44, 76)), (0.75, (112, 62, 84)), (1.0, (156, 88, 86))]
-        bands = 14
-
-        def at(t):
-            for (t0, c0), (t1, c1) in zip(stops, stops[1:]):
-                if t <= t1:
-                    return mix(c0, c1, (t - t0) / (t1 - t0))
-            return stops[-1][1]
-
-        for y in range(VH):
-            b = y / VH * bands
-            col = at(int(b) / bands)
-            pygame.draw.line(s, col, (0, y), (VW, y))
-            if b - int(b) > 0.8:  # dithered step into the next band
-                nxt = at(min(bands, int(b) + 1) / bands)
-                for x in range((y % 2) * 2, VW, 4):
-                    s.set_at((x, y), nxt)
-        pygame.draw.circle(s, (150, 84, 88), (330, 250), 50)  # a low sun behind the haze
-        pygame.draw.circle(s, (166, 94, 90), (330, 250), 38)
-        pygame.draw.circle(s, (186, 108, 94), (330, 250), 26)
-        return s
-
-    def _make_clouds(self, seed, n, col, period):
-        s = pygame.Surface((VW, period), pygame.SRCALPHA)
-        for i in range(n):
-            x, y = h2(i, seed, 1) % VW, h2(i, seed, 2) % period
-            w = 40 + h2(i, seed, 3) % 60
-            for dx in (0, -VW, VW):  # wrap sideways so the layer can drift
-                for k in range(5):
-                    r = 6 + h2(i, k, seed) % 8
-                    pygame.draw.circle(s, col, (x + dx + k * w // 5, y - r // 2), r)
-                pygame.draw.rect(s, col, (x + dx - 8, y - 2, w + 12, 7), border_radius=3)
-        return s
-
-    def _make_branches(self):
-        """Dark boughs reaching in from both sides, with a paper lantern here and there."""
-        s = pygame.Surface((VW, 544), pygame.SRCALPHA)
-        bark, leaf = (34, 24, 48), (48, 34, 60)
-        for i in range(6):
-            side = i % 2
-            y = 40 + i * 88 + h2(i, 7) % 30
-            length = 70 + h2(i, 8) % 70
-            x0 = 0 if side == 0 else VW
-            d = 1 if side == 0 else -1
-            pts = [(x0, y), (x0 + d * length * 0.5, y - 8), (x0 + d * length, y - 4 - h2(i, 9) % 10)]
-            pygame.draw.lines(s, bark, False, pts, 4)
-            pygame.draw.line(s, bark, pts[1], (pts[1][0] + d * 22, pts[1][1] - 16), 2)
-            for k in range(7):
-                lx = x0 + d * (length * (0.3 + 0.1 * k)) + h2(i, k, 3) % 9 - 4
-                ly = y - 8 - h2(i, k, 4) % 12
-                pygame.draw.circle(s, leaf, (int(lx), int(ly)), 5 + h2(i, k, 5) % 4)
-            if i % 3 != 2:
-                lx, ly = int(x0 + d * length * 0.8), int(y - 4)
-                pygame.draw.line(s, bark, (lx, ly), (lx, ly + 10))
-                pygame.draw.circle(s, (255, 170, 96, 30), (lx, ly + 13), 10)
-                pygame.draw.circle(s, (255, 180, 104, 60), (lx, ly + 13), 6)
-                pygame.draw.rect(s, (236, 132, 84), (lx - 2, ly + 10, 5, 6), border_radius=2)
-                pygame.draw.rect(s, (255, 214, 140), (lx - 1, ly + 12, 3, 2))
-        return s
-
     def draw_backdrop(self, surf, world, cy, fr) -> None:
-        surf.blit(self.sky, (0, 0))
-        blit_tiled_y(surf, self.clouds_far, cy * 0.08, -fr / 50)
-        blit_tiled_y(surf, self.clouds_near, cy * 0.2, -fr / 24)
-        blit_tiled_y(surf, self.branches, cy * 0.45)
-        for i in range(9):  # fireflies
-            if (fr // 24 + i) % 4 == 0:
-                continue
-            x = h2(i, 11) % VW + 18 * math.sin(fr / 53 + i * 1.7)
-            y = (h2(i, 12) % 330 - cy * 0.6 + 12 * math.sin(fr / 37 + i * 2.3)) % 300 - 14
-            surf.set_at((int(x) % VW, int(max(0, min(VH - 1, y)))), (255, 238, 156))
-        for i in range(6):  # drifting leaves
-            x = (h2(i, 21) % VW + fr * 0.25 + 10 * math.sin(fr / 30 + i)) % VW
-            y = (h2(i, 22) % 300 + fr * 0.35 - cy * 0.8) % 290 - 8
-            col = ((226, 128, 76), (236, 176, 92), (196, 96, 72))[i % 3]
-            pygame.draw.rect(surf, col, (int(x), int(y), 2, 1))
-            pygame.draw.rect(surf, col, (int(x) + (fr // 12 + i) % 2, int(y) + 1, 1, 1))
+        a, b, t = self._zone
+        if t < 0.01:
+            self.biomes[a].back(surf, cy, fr)
+        elif t > 0.99:
+            self.biomes[b].back(surf, cy, fr)
+        else:  # crossfade the two skies
+            self.biomes[a].back(surf, cy, fr)
+            self.biomes[b].back(self._fade, cy, fr)
+            self._fade.set_alpha(int(t * 255))
+            surf.blit(self._fade, (0, 0))
+
+    def post(self, surf, fr) -> None:
+        a, b, t = self._zone
+        cy = round(self.cam_y)
+        if t < 0.99:
+            self.biomes[a].front(surf, cy, fr, 1 - t)
+        if t > 0.01:
+            self.biomes[b].front(surf, cy, fr, t)
 
     # -- tiles
     def tile_solid(self, s, world, r, c, x, y) -> None:
         mask, var = edge_mask(world, r, c), h2(r, c) % 4
+        P, a, b, thr = self.row_look(r)
+        bi = b if thr and h2(r, c, 31) % 16 < thr else a  # in a blend, neighbours pick sides tile by tile
+        biome = self.biomes[bi]
 
         def paint(t):
-            t.fill(self.SOIL)
-            for k in range(7):
-                px, py = h2(var, k, 1) % 15, 3 + h2(var, k, 2) % 12
-                t.fill(self.SOIL_L if k % 2 else self.SOIL_D, (px, py, 2 if k % 3 == 0 else 1, 1))
+            t.fill(P.SOIL)
+            biome.body(t, P, var)
             if mask & 4:
-                t.fill(self.SOIL_D, (0, 0, 1, T))
+                t.fill(P.SOIL_D, (0, 0, 1, T))
             if mask & 8:
-                t.fill(self.SOIL_D, (T - 1, 0, 1, T))
+                t.fill(P.SOIL_D, (T - 1, 0, 1, T))
             if mask & 2:
-                t.fill(self.SOIL_D, (0, T - 2, T, 2))
+                t.fill(P.SOIL_D, (0, T - 2, T, 2))
                 for k in range(0, T, 3):
-                    t.fill(self.SOIL_D, (k + h2(var, k, 3) % 2, T - 3, 1, 1))
+                    t.fill(P.SOIL_D, (k + h2(var, k, 3) % 2, T - 3, 1, 1))
             if mask & 1:
-                t.fill(self.GRASS, (0, 0, T, 3))
-                t.fill(self.GRASS_L, (0, 0, T, 1))
-                for k in range(T):
-                    t.fill(self.GRASS_D, (k, 3, 1, 1 + h2(var, k, 4) % 2))
-                    if h2(var, k, 5) % 4 == 0:
-                        t.fill(self.GRASS, (k, 3, 1, 1))
+                biome.cap(t, P, var)
 
-        s.blit(self.cached(("solid", mask, var), T, T, paint), (x, y))
-        if mask & 1 and r > 0 and not world.grid[r - 1][c]:  # tufts, and now and then a flower
-            hv = h2(r, c, 9)
-            tx = x + 2 + hv % 11
-            s.fill(self.GRASS_L, (tx, y - 2, 1, 2))
-            s.fill(self.GRASS, (tx + 2, y - 1, 1, 1))
-            if hv % 6 == 0:
-                fx = x + 3 + (hv // 7) % 10
-                s.fill(self.GRASS, (fx, y - 3, 1, 3))
-                s.fill(((255, 236, 200), (244, 160, 170), (250, 210, 110))[hv % 3], (fx - 1, y - 5, 3, 2))
+        s.blit(self.cached(("solid", P.key, bi, mask, var), T, T, paint), (x, y))
+        if mask & 1 and r > 0 and not world.grid[r - 1][c]:
+            biome.deco_top(s, P, x, y, h2(r, c, 9), self._fr)
+        if mask & 2 and r + 1 < world.rows and not world.grid[r + 1][c]:
+            biome.deco_under(s, P, x, y + T, h2(r, c, 10), self._fr)
 
     def tile_spike(self, s, world, r, c, x, y) -> None:
-        s.fill(self.SOIL_D, (x, y + 11, T, 5))
+        s.fill(self.row_look(r)[0].SOIL_D, (x, y + 11, T, 5))
         for k in range(4):  # thorns: cream with a red tip
             bx = x + k * 4
             pygame.draw.polygon(s, (240, 224, 198), [(bx, y + 11), (bx + 2, y + 2), (bx + 4, y + 11)])
@@ -235,14 +194,16 @@ class CozyRenderer(StyledRenderer):
             s.fill(low, (x + 12, y + 2, 1, 1))
 
     def tile_thin(self, s, world, r, c, x, y) -> None:
-        self._plank(s, x, y, self.WOOD_L, self.WOOD, self.WOOD_D)
+        P = self.row_look(r)[0]
+        self._plank(s, x, y, P.WOOD_L, P.WOOD, P.WOOD_D)
 
     def tile_colour(self, s, world, r, c, x, y, pid) -> None:
         col = self.PLAYER[pid]
         self._plank(s, x, y, mix(col, WHITE, 0.4), col, dim(col, 0.6))
 
     def tile_spring(self, s, world, r, c, x, y, fr) -> None:
-        self._plank(s, x, y, self.WOOD_L, self.WOOD, self.WOOD_D)
+        P = self.row_look(r)[0]
+        self._plank(s, x, y, P.WOOD_L, P.WOOD, P.WOOD_D)
         red = self.WIRE["red"]  # a bouncy mushroom
         pygame.draw.ellipse(s, red, (x + 2, y - 7, 12, 9))
         s.fill(dim(red, 0.7), (x + 3, y - 1, 10, 1))
@@ -263,13 +224,15 @@ class CozyRenderer(StyledRenderer):
                 s.fill(self.CRUMBLE_SHADE, (x + k + 2, y + ONEWAY_H, 2, 1))
 
     def tile_grate(self, s, world, r, c, x, y) -> None:
+        P = self.row_look(r)[0]
+
         def paint(t):  # wicker lattice
             for k in range(-T, T, 5):
-                pygame.draw.line(t, self.WOOD_D, (k, 0), (k + T, T))
-                pygame.draw.line(t, self.WOOD, (k + T, 0), (k, T))
-            pygame.draw.rect(t, self.WOOD_D, (0, 0, T, T), 1)
+                pygame.draw.line(t, P.WOOD_D, (k, 0), (k + T, T))
+                pygame.draw.line(t, P.WOOD, (k + T, 0), (k, T))
+            pygame.draw.rect(t, P.WOOD_D, (0, 0, T, T), 1)
 
-        s.blit(self.cached("grate", T, T, paint), (x, y))
+        s.blit(self.cached(("grate", P.key), T, T, paint), (x, y))
 
     def draw_lock(self, s, x, y, fr) -> None:
         s.fill(self.WOOD, (x, y, T, T))
@@ -417,7 +380,12 @@ class CozyRenderer(StyledRenderer):
         # hood with a little point, face tucked inside
         pygame.draw.rect(s, col, (x + 1, y + bob, 10, 8), border_radius=3)
         s.fill(col, (x + 5 - f, y - 1 + bob, 2, 1))
-        s.fill(mix(col, WHITE, 0.35), (x + 3, y + bob, 5, 1))
+        s.fill(mix(col, self.RIM, 0.35), (x + 3, y + bob, 5, 1))
+        if self.RIM_K > 0.05:  # the biome's light catches the back of the hood and the shoulder
+            rim = mix(col, self.RIM, 0.42 * self.RIM_K)
+            bx = x + 1 if f > 0 else x + 10
+            s.fill(rim, (bx, y + 2 + bob, 1, 4))
+            s.fill(mix(dark, self.RIM, 0.3 * self.RIM_K), (bx + (1 if f > 0 else -1), y + 8 + bob, 1, 3))
         fx = x + (4 if f > 0 else 2)
         pygame.draw.rect(s, skin, (fx, y + 3 + bob, 6, 4), border_radius=1)
         s.fill(self.INK, (fx + (2 if f > 0 else 1), y + 4 + bob, 1, 2))

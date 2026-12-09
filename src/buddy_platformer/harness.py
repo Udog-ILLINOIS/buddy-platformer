@@ -7,6 +7,7 @@
   uv run python -m buddy_platformer.harness replay data/sessions/<ts> --gif out.gif
   uv run python -m buddy_platformer.harness shot --style cozy --frame 2700 --out docs/styles/cozy.png
   (autoplay, clips, replay and shot take --style classic|cozy|neon|paper)
+  uv run python -m buddy_platformer.harness shot --style cozy --rooms v3 --frame 0 --chunk 9 --out cliffs.png
 """
 from __future__ import annotations
 
@@ -196,7 +197,7 @@ def cmd_shot(a) -> None:
     from .world import Action, World
 
     pygame.init()
-    w = World(load_level(seed=a.seed))
+    w = World(load_level(seed=a.seed, rooms=a.rooms))
     bot = ScriptedBot(w)
     r = make_renderer(w, a.style, juice=not a.no_juice)
     r.intent = (1, bot)
@@ -209,6 +210,12 @@ def cmd_shot(a) -> None:
         if idx not in seen:
             seen.add(idx)
             hint = w.level.chunks[idx].get("hint") or ""
+    if a.chunk is not None:  # jump both characters to a chunk's start (to look at the art up there)
+        w.reset_chunk(a.chunk)
+        for _ in range(a.settle):
+            w.step([Action(), Action()])
+        r.follow(w, 0, snap=True)
+        hint = ""
     win = pygame.Surface((C.VIEW_W * C.SCALE, C.VIEW_H * C.SCALE))
     pygame.transform.scale(r.draw(w, 0), win.get_size(), win)
     draw_names(r, win, w, {0: "YOU", 1: "BUDDY"}, 0)
@@ -260,6 +267,9 @@ def main(argv=None) -> None:
     p.add_argument("--seed", type=int, default=0)
     p.add_argument("--frame", type=int, default=2700)
     p.add_argument("--out", default="shot.png")
+    p.add_argument("--rooms", choices=["v1", "v2", "v3", "solo"], default="v1")
+    p.add_argument("--chunk", type=int, help="after --frame frames, teleport to this chunk's start and shoot there")
+    p.add_argument("--settle", type=int, default=30, help="idle frames after the teleport")
     p.add_argument("--flash", default="")
     p.add_argument("--no-juice", action="store_true")
     from .render import STYLES
