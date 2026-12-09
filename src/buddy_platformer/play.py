@@ -74,7 +74,7 @@ def main() -> None:
 
     pygame.init()
     window = pygame.display.set_mode((C.VIEW_W * C.SCALE, C.VIEW_H * C.SCALE), pygame.SCALED | pygame.RESIZABLE)
-    pygame.display.set_caption("Buddy")
+    pygame.display.set_caption(f"Buddy  -  {args.watch_model}" if args.watch_model else "Buddy")
     clock = pygame.time.Clock()
 
     level = load_level(seed=args.seed, rooms=args.rooms)
