@@ -37,6 +37,8 @@ class CB:
         self.recipe: list[dict] = []
         self.spawn = [(10, h - 2), (13, h - 2)]
         self.paths: dict = {}
+        self.dilemma: dict | None = None  # dilemma rooms (v3): what the world watches for (spots are local)
+        self.alts: list[dict] = []        # the selfish ways out: {"role", "at": phase, "recipe": from there on}
 
     # drawing helpers (rows are local; row -1 = the `above` row)
     def put(self, c: int, r: int, ch: str) -> "CB":
@@ -90,7 +92,12 @@ class CB:
                     out.append(x)
             return tuple(out)
 
-        m.recipe = [{role: flip_action(a) for role, a in ph.items()} for ph in self.recipe]
+        flip_recipe = lambda rec: [{role: flip_action(a) for role, a in ph.items()} for ph in rec]
+        m.recipe = flip_recipe(self.recipe)
+        m.alts = [dict(a, recipe=flip_recipe(a["recipe"])) for a in self.alts]
+        if self.dilemma:
+            m.dilemma = {k: flip_spot(v) if isinstance(v, tuple) else [flip_spot(x) for x in v] if isinstance(v, list)
+                         else v for k, v in self.dilemma.items()}
         m.mirror = True
         return m
 
@@ -501,8 +508,146 @@ def launch_v3() -> CB:
     return b
 
 
-TEACH_ORDER_V3 = [key_door_v3 if f is key_door_intro else key_relay_v3 if f is key_relay
-                  else launch_v3 if f is launch else f for f in TEACH_ORDER]
+# ---------------------------------------------------------------------------
+# Dilemma rooms (v3, social rules). In each one helping your partner costs YOU something (time,
+# height, energy) and there is a selfish way that is quicker for you. Nobody is ever stuck for good:
+# there is always a slow way (a long climb, a door that reopens, standing still to rest).
+# `dilemma` tells the world what to watch (world.update_dilemmas emits ["dilemma", kind, pid,
+# "kind" | "selfish"]); `giver` is the role that pays first; `alts` are the selfish endings of the
+# recipe (the recipe itself is the kind solution).
+
+def hold_the_door() -> CB:
+    """A wall with a green gate. One stands on the button (tiring: it drains energy) while the other
+    walks through to the door out. Past the gate, a lever at the far end keeps the gate open for the
+    holder: a detour. Or just leave: the holder then has the long climb over the wall."""
+    b = CB("hold_the_door", 15, 0.2).slab().landing()
+    b.vline(12, 4, 12).put(12, 13, "G").put(3, 13, "g").put(23, 13, "l")
+    b.put(16, 13, "T").put(18, -1, "t")
+    b.hline(12, 6, 8).hline(10, 2, 4).hline(8, 6, 8).hline(6, 2, 4).hline(4, 6, 11)  # the long way over
+    b.spawn = [(6, 13), (9, 13)]
+    start = [
+        {"A": ("go", [(3, 13)]), "B": ("go", [(10, 13)])},
+        {"A": ("hold",), "B": ("go", [(14, 13)])},
+    ]
+    b.recipe = start + [
+        {"A": ("hold",), "B": ("lever", (22, 13), 1)},
+        {"A": ("enter", (16, 13)), "B": ("hold",)},
+        {"A": ("hold",), "B": ("enter", (16, 13))},
+    ]
+    b.dilemma = {"kind": "door", "giver": "A", "button": (3, 13), "zone": [(13, 1), (24, 13)], "wire": "green"}
+    b.alts = [{"role": "B", "at": 2, "act": "door_leave", "recipe": start + [
+        {"A": ("hold",), "B": ("enter", (16, 13))},
+        {"A": ("go", [(7, 11), (3, 9), (7, 7), (3, 5), (7, 3), (14, 13)]), "B": ("hold",)},
+        {"A": ("enter", (16, 13)), "B": ("hold",)},
+    ]}]
+    return b
+
+
+def stepping_stone() -> CB:
+    """The door is on a far ledge, too far to jump to. One drops onto the stone (it holds one, and
+    breaks under two) and the other jumps off their head; the stone falls away with whoever stood
+    on it. Up there a button grows a bridge for the one who fell (you have to wait on it), or you
+    just leave: they are left with the slow back door on the near ledge (10 s of standing in it)."""
+    b = CB("stepping_stone", 15, 0.3).slab().landing()
+    b.hline(12, 5, 7).hline(10, 1, 3).hline(8, 5, 7).hline(6, 2, 7)   # stairs to the near ledge
+    b.hline(9, 10, 14, "c")                                           # the stone
+    b.hline(6, 8, 16, ":").hline(5, 17, 23).put(23, 4, "r")           # bridge, far ledge, its button
+    b.put(21, 4, "T").put(2, 5, "T").put(10, -1, "t").put(14, -1, "t")  # the door; the slow back door
+    b.spawn = [(9, 13), (12, 13)]
+    stairs = [(6, 11), (2, 9), (6, 7)]
+    start = [
+        {"A": ("go", stairs + [(6, 5)]), "B": ("go", stairs + [(4, 5)])},
+        {"A": ("go", [(14, 8)]), "B": ("go", [(7, 5)])},
+        {"A": ("base", (14, 8)), "B": ("go", [(11, 8)])},
+        {"A": ("base", (14, 8)), "B": ("boost", (18, 4))},
+    ]
+    b.recipe = start + [
+        {"A": ("go", stairs + [(6, 5)]), "B": ("go", [(23, 4)])},
+        {"A": ("go", [(12, 5), (18, 4)]), "B": ("hold",)},
+        {"A": ("enter", (21, 4)), "B": ("hold",)},
+        {"A": ("hold",), "B": ("enter", (21, 4))},
+    ]
+    b.dilemma = {"kind": "stone", "giver": "A", "zone": [(17, 1), (24, 4)], "wire": "red", "slow": (2, 5)}
+    b.alts = [{"role": "B", "at": 4, "act": "stone_leave", "recipe": start + [
+        {"A": ("go", stairs + [(6, 5)]), "B": ("enter", (21, 4))},
+        {"A": ("enter", (2, 5)), "B": ("hold",)},
+    ]}]
+    return b
+
+
+def fast_exit() -> CB:
+    """Two doors. The one on the floor is quick, takes ONE of you and then stays shut for 15 s. The
+    one on the ledge takes both, but the ledge needs both: a jump off your partner's head, then the
+    button that grows their step. Dash out alone and your partner waits for the door to reopen."""
+    b = CB("fast_exit", 11, 0.25).slab().landing()
+    b.hline(6, 2, 9).put(2, 5, "r").put(8, 5, "T")
+    b.hline(8, 10, 12, ":")
+    b.put(21, 9, "T").put(12, -1, "t").put(15, -1, "t")
+    b.spawn = [(4, 9), (7, 9)]
+    b.recipe = [
+        {"A": ("base", (5, 9)), "B": ("go", [(7, 9)])},
+        {"A": ("base", (5, 9)), "B": ("boost", (5, 5))},
+        {"A": ("hold",), "B": ("go", [(2, 5)])},
+        {"A": ("go", [(11, 7), (9, 5)]), "B": ("hold",)},
+        {"A": ("enter", (8, 5)), "B": ("hold",)},
+        {"A": ("hold",), "B": ("enter", (8, 5))},
+    ]
+    b.dilemma = {"kind": "exit", "fast": (21, 9)}
+    b.alts = [
+        {"role": "B", "at": 0, "act": "exit_dash", "recipe": [
+            {"A": ("hold",), "B": ("enter", (21, 9))}, {"A": ("enter", (21, 9)), "B": ("hold",)}]},
+        {"role": "A", "at": 0, "act": "exit_dash", "recipe": [
+            {"A": ("enter", (21, 9)), "B": ("hold",)}, {"A": ("hold",), "B": ("enter", (21, 9))}]},
+    ]
+    return b
+
+
+def one_energy() -> CB:
+    """Both arrive worn out (a tired jump can't make these ledges) and there is one energy. Whoever
+    takes it carries it for a moment: eat it and climb, or throw it to your partner. The other one
+    has to stand still and get their breath back."""
+    b = CB("one_energy", 10, 0.3).slab().landing()
+    b.put(3, 8, "b")
+    b.hline(7, 12, 15).hline(5, 17, 22)
+    b.put(20, 4, "T").put(12, -1, "t")
+    b.spawn = [(7, 8), (10, 8)]
+    up = [(13, 6), (18, 4)]
+    b.recipe = [
+        {"A": ("go", [(3, 8)]), "B": ("hold",)},
+        {"A": ("gift",), "B": ("hold",)},                 # A throws it to B ...
+        {"A": ("rest", 38), "B": ("go", up)},            # ... and gets their breath back while B climbs
+        {"A": ("go", [(13, 6), (19, 4)]), "B": ("hold",)},
+        {"A": ("hold",), "B": ("enter", (20, 4))},
+        {"A": ("enter", (20, 4)), "B": ("hold",)},
+    ]
+    b.dilemma = {"kind": "energy"}
+    b.alts = [{"role": "A", "at": 1, "act": "energy_keep", "recipe": [
+        {"A": ("go", [(3, 8)]), "B": ("hold",)},
+        {"A": ("rest", 36), "B": ("hold",)},             # A eats it ...
+        {"A": ("go", up), "B": ("rest", 38)},            # ... and climbs; B has to rest
+        {"A": ("hold",), "B": ("go", [(13, 6), (19, 4)])},
+        {"A": ("enter", (20, 4)), "B": ("hold",)},
+        {"A": ("hold",), "B": ("enter", (20, 4))},
+    ]}]
+    return b
+
+
+HINTS.update({
+    "hold_the_door": "One holds the button (it's tiring), the other walks through. The lever at the far end "
+                     "lets the holder follow, or it's the long climb over the wall for them.",
+    "stepping_stone": "The stone holds one and breaks under two: whoever is the step falls. Up top, wait on "
+                      "the button to grow their bridge, or they are left with the slow back door (10 s).",
+    "fast_exit": "The floor door is quick but takes one of you, then shuts for 15 s. The ledge door takes "
+                 "both: jump off your buddy's head, then hold the button for them.",
+    "one_energy": "You're both worn out and there is one energy. Eat it, or punch to throw it to your "
+                  "buddy. Standing still gets your breath back, slowly.",
+})
+DILEMMA_ROOMS = [hold_the_door, stepping_stone, fast_exit, one_energy]
+
+_V3 = [key_door_v3 if f is key_door_intro else key_relay_v3 if f is key_relay
+       else launch_v3 if f is launch else f for f in TEACH_ORDER]
+# the dilemmas come once the basics (key, button, boost) have been taught, in two pairs
+TEACH_ORDER_V3 = _V3[:3] + [hold_the_door, stepping_stone] + _V3[3:5] + [fast_exit, one_energy] + _V3[5:]
 ROOM_SETS = {"v1": TEACH_ORDER, "v2": TEACH_ORDER_V2, "v3": TEACH_ORDER_V3}
 THROW_CAP_ROOMS = ("v3", "solo")  # room sets played with the short key throw
 SOCIAL_ROOMS = ("v3", "solo")     # room sets with the social rules (levels.Level.social) and berries
@@ -718,7 +863,12 @@ def assemble(seed: int, sequence: list, rooms: str = "v1") -> Level:
             "hint": HINTS.get(cb.name, ""),
         }
         if cb.kind == "puzzle":
-            meta["recipe"] = [{role: gaction(a) for role, a in ph.items()} for ph in cb.recipe]
+            grecipe = lambda rec: [{role: gaction(a) for role, a in ph.items()} for ph in rec]
+            meta["recipe"] = grecipe(cb.recipe)
+            if cb.dilemma:
+                meta["dilemma"] = {k: list(g(v)) if isinstance(v, tuple) else [list(g(x)) for x in v]
+                                   if isinstance(v, list) else v for k, v in cb.dilemma.items()}
+                meta["alts"] = [dict(a, recipe=grecipe(a["recipe"])) for a in cb.alts]
         if cb.kind in ("filler", "landing"):
             meta["paths"] = {str(k): [gspot(s) for s in v] for k, v in cb.paths.items()}
         chunks.append(meta)
@@ -759,6 +909,8 @@ def place_berries(seed: int, grid: list, chunks: list, climb_chance: float = 0.7
 
     for ck in chunks:
         picks = []
+        if ck["kind"] == "puzzle" and ck.get("dilemma", {}).get("kind") == "energy":
+            continue  # that room has exactly one energy, and it is on the map already
         if ck["kind"] == "puzzle":
             route = [s for ph in ck["recipe"] for a in ph.values() for x in a[1:] if isinstance(x, list)
                      for s in (x if x and isinstance(x[0], list) else [x]) if len(s) == 2 and s[0] != "plat"]

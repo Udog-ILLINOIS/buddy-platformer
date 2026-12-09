@@ -313,7 +313,9 @@ class Nav:
             if seq is None:  # no plan: shuffle toward the target for a bit, then try again
                 dx = target_x(w, t, p.id) - center_x(p)
                 d = (dx > 0) - (dx < 0)
-                if self.failures % 3:
+                if getattr(w, "social_rules", False) and p.energy < C.ENERGY_TIRED + C.ENERGY_JUMP:
+                    seq = [Action()] * 120  # too tired for that jump: stand still, it comes back
+                elif self.failures % 3:
                     seq = [Action()] * 15  # probably the partner is in the way: wait
                 else:  # shuffle a few pixels, staying on this surface
                     x0, x1 = surface_span(w, p.id, feet_row(p), int(center_x(p) // T))
@@ -337,6 +339,8 @@ SAY_YOURS = {
     "boost": "Jump off my head!",
     "launch": "Punch me across the gap!",
     "fly": "Hold still, I'll punch you across!",
+    "rest": "Stand still and get your breath back.",
+    "gift": "Throw me the energy! (punch)",
     "hold": "",
 }
 SAY_MINE = {
@@ -391,6 +395,27 @@ class RoleAction:
         k = self.kind
         if k == "hold":
             return Action()
+        if k == "rest":  # stand still until there is enough energy for what comes next
+            if p.energy >= self.args[0] or not w.social_rules:
+                self.finished = True
+            return Action()
+        if k == "gift":  # throw the spare energy I carry to the partner (a punch with nothing in reach)
+            if not p.carry:
+                self.finished = True  # thrown (or eaten: too late)
+                return Action()
+            dx = center_x(o) - center_x(p)
+            if abs(dx) < 2.5 * T and p.on_ground:  # too close: that would be a punch
+                x0, x1 = surface_span(w, p.id, feet_row(p), int(center_x(p) // T))
+                away = -1 if dx > 0 else 1
+                if x0 + 8 < center_x(p) + 4 * away < x1 - 8:
+                    return Action(left=away < 0, right=away > 0)
+                return Action()
+            want = 1 if dx > 0 else -1
+            if p.facing != want:
+                return Action(left=want < 0, right=want > 0)
+            if p.punch_cd == 0 and not p.prev_punch and p.on_ground and o.on_ground:
+                return Action(punch=True)
+            return Action()
         if k == "base":
             if not self.nav.done(w, p):
                 return self.nav.step(w, p, planner)
@@ -405,6 +430,9 @@ class RoleAction:
                 return self.nav.step(w, p, planner)
             if p.tele_lock:
                 self.finished = True
+            elif (p.on_ground and p.tele_charge == 0
+                  and not at_target(w, p, self.nav.targets[-1], exact=True, tol=6)):
+                self.nav = Nav([Target.of(self.args[0])])  # wandered off the door (a detour): go back in
             return Action()
         if k == "lever":
             levers = {s.id: s.on for s in w.switches if s.kind == "lever" and s.wire.startswith(f"{ctx['chunk']}:")}
@@ -575,6 +603,10 @@ class ScriptedBot:
         self.resets = 0
         self.spike_resets = getattr(world, "spike_resets", 0)
         self.log: list = []
+        self.alt: dict[int, list] = {}  # dilemma rooms: stage -> the recipe in use once somebody went selfish
+
+    def recipe(self) -> list:
+        return self.alt.get(self.stage) or self.w.level.chunks[self.stage]["recipe"]
 
     # roles -------------------------------------------------------------
     def assign_roles(self, recipe) -> dict[str, int]:
@@ -598,8 +630,7 @@ class ScriptedBot:
         return {"A": 0, "B": 1}
 
     def start_phase(self) -> None:
-        ck = self.w.level.chunks[self.stage]
-        ph = ck["recipe"][self.phase]
+        ph = self.recipe()[self.phase]
         self.actions = {}
         for role, spec in ph.items():
             pid = self.roles[role]
@@ -614,6 +645,7 @@ class ScriptedBot:
         self.up_frames = 0
         self.recipe_done = False
         self.phase = 0
+        self.alt.pop(self.stage, None)
         ck = self.w.level.chunks[self.stage]
         if self.verbose:
             import time
@@ -692,6 +724,7 @@ class ScriptedBot:
             return self._only_controlled(out)
         ctx = {"chunk": self.stage}
         self.follow_lead(ck)
+        self.follow_selfish(ck)
         for pid, ra in self.actions.items():
             out[pid] = ra.step(w, self.planner, ctx)
         acts = list(self.actions.values())
@@ -711,7 +744,7 @@ class ScriptedBot:
                 print(f"    retry phase {self.phase} of {ck['name']}")
             self.start_phase()
         elif all(a.finished or a.passive() for a in acts) and any(a.finished for a in acts):
-            if self.phase + 1 < len(ck["recipe"]):
+            if self.phase + 1 < len(self.recipe()):
                 self.phase += 1
                 self.start_phase()
             else:
@@ -738,6 +771,21 @@ class ScriptedBot:
             for pid, ra in self.actions.items():
                 if pid == h and not ra.passive():
                     ra.finished = True
+
+    def follow_selfish(self, ck) -> None:
+        """A dilemma room where somebody took the selfish way (the world saw it): finish the room
+        the slow way (the room's alternative ending for that role)."""
+        st = getattr(self.w, "dil", {}).get(self.stage)
+        if not st or st.get("selfish") is None or self.stage in self.alt:
+            return
+        role = next((r for r, i in self.roles.items() if i == st["selfish"]), None)
+        alt = next((a for a in ck.get("alts", ()) if a["role"] == role), None)
+        if alt is None:
+            return
+        self.alt[self.stage] = alt["recipe"]
+        self.phase = min(max(self.phase, alt["at"]), len(alt["recipe"]) - 1)
+        self.recipe_done = False
+        self.start_phase()
 
     def say(self) -> str:
         """What the pal would tell you right now (your part of the current step)."""

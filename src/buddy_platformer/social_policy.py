@@ -93,6 +93,8 @@ def make_net(arch, h=64):
 class SocialPolicy:
     """Plugs into PersonaBot.policy: chance(bot, act, teacher_p) -> p."""
 
+    acts = ACTS  # the opportunities it was trained on (anything else keeps the persona's own chance)
+
     def __init__(self, path):
         import torch
 

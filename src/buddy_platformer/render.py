@@ -608,7 +608,7 @@ class Renderer:
         x, y = rx, ry - cy
         pygame.draw.rect(s, self.SOLID_TOP, (x - 1, y - 2, rw + 2, rh + 2))
         pygame.draw.rect(s, self.DOOR_DARK, (x + 1, y, rw - 2, rh))
-        if tp.locked:
+        if tp.locked or (getattr(tp, "shut", 0) and end == tp.a):  # (a quick door that is shut for now)
             pygame.draw.rect(s, self.KEY_DARK, (x + 3, y + 13, 8, 7))
             pygame.draw.rect(s, self.KEY, (x + 4, y + 14, 6, 5))
             pygame.draw.rect(s, self.KEY_DARK, (x + 5, y + 9, 4, 5), 1)
@@ -785,7 +785,7 @@ class Renderer:
                 for p in world.players:
                     cx, cyy = p.x + p.w / 2, p.y + p.h / 2
                     if p.tele_charge and r[0] <= cx <= r[0] + r[2] and r[1] <= cyy <= r[1] + r[3]:
-                        charge = max(charge, p.tele_charge / C.TELEPORT_FRAMES)
+                        charge = max(charge, p.tele_charge / world.door_frames(tp, end))
                 self.draw_teleporter_end(s, tp, end, cy, fr, charge)
 
         for ch in getattr(world, "chutes", ()):

@@ -25,6 +25,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
 
 ACTS = ["steal", "shove", "stomp", "abandon", "berry_hog", "lift", "fetch", "pass", "wait"]
+DILEMMAS = ["door", "stone", "exit", "energy"]  # the dilemma rooms: choices counted as kind:selfish
 
 
 def run_tower(spec0: str, spec1: str, seed: int, rooms: int, room_budget: int, wall_limit: float = 900) -> dict:
@@ -71,6 +72,11 @@ def run_tower(spec0: str, spec1: str, seed: int, rooms: int, room_budget: int, w
             "cpu_s": round(time.process_time() - t0, 1)}
 
 
+def dil(rs, kind: str, seat: int) -> str:
+    n = [sum(r["counts"][seat].get(f"{kind}_{c}", 0) for r in rs) for c in ("kind", "selfish")]
+    return f"{n[0]}:{n[1]}"
+
+
 def _job(a):
     return run_tower(*a)
 
@@ -112,7 +118,8 @@ def main() -> None:
 
     print(f"{hi - lo + 1} v3 towers x {a.rooms} rooms per pair   (seat 0 = blue, seat 1 = orange)")
     head = (f"{'pair (blue + orange)':<38}{'cleared':>9}{'s/room':>8}{'worst':>7}{'R':>4}  "
-            + " ".join(f"{k[:6]:>7}" for k in ACTS) + f"{'berries':>10}{'treated: blue, orange':>24}")
+            + " ".join(f"{k[:6]:>7}" for k in ACTS) + f"{'berries':>10}{'treated: blue, orange':>24}"
+            + "   " + " ".join(f"{k:>11}" for k in DILEMMAS))
     print(head)
     for p0, p1 in pairs:
         rs = [r for r in rows if r["pair"] == f"{p0}+{p1}"]
@@ -127,9 +134,11 @@ def main() -> None:
         label = f"{p0.replace('persona:', '')} + {p1.replace('persona:', '')}"
         print(f"{label:<38}{f'{cleared}/{total}':>9}{secs:>8.1f}{max(r['worst_room_s'] for r in rs):>7.0f}"
               f"{sum(r['restarts'] for r in rs):>4}  " + " ".join(f"{c:>7}" for c in cells)
-              + f"{f'{berries[0]}/{berries[1]}':>10}{f'{treat[0]:+.2f}, {treat[1]:+.2f}':>24}")
+              + f"{f'{berries[0]}/{berries[1]}':>10}{f'{treat[0]:+.2f}, {treat[1]:+.2f}':>24}" + "   "
+              + " ".join(f"{'/'.join(dil(rs, k, i) for i in (0, 1)):>11}" for k in DILEMMAS))
     print("acts are blue's/orange's counts (how each treated the other); treated = final treatment of that "
           "character by the other, mean over towers, in [-1, 1]")
+    print("door / stone / exit / energy: the dilemma rooms, blue's/orange's choices as kind:selfish")
     dead = [r for r in rows if r["cleared"] < r["rooms"]]
     print("towers not finished:", len(dead))
     for r in dead:

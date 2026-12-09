@@ -19,6 +19,7 @@ Acts (the weight is added to the doer's score towards the other):
            pass       threw the key and the partner caught it
            gift       threw a spare energy and the partner caught it
            wait       stayed put (within 3 tiles) while the partner climbed up level with them
+  dilemma rooms (world.update_dilemmas): door / stone / exit / energy, each _kind or _selfish
 """
 from __future__ import annotations
 
@@ -32,6 +33,9 @@ WEIGHTS = {
     "lift": 1.5, "fetch": 2.0, "pass": 1.0, "wait": 0.75, "gift": 1.5, "hoard": -1.0,
     "boost": 0.0,  # a boost-jump the room's solution needs: counted, not scored
 }
+DILEMMAS = ("door", "stone", "exit", "energy")
+WEIGHTS.update({f"{d}_kind": 1.5 for d in DILEMMAS})
+WEIGHTS.update({f"{d}_selfish": -1.5 for d in DILEMMAS})
 SELFISH = tuple(k for k, v in WEIGHTS.items() if v < 0)
 KIND = tuple(k for k, v in WEIGHTS.items() if v > 0)
 HALF_LIFE = 90 * 60        # frames: a score halves every 90 s
@@ -114,7 +118,11 @@ class Kindness:
             elif k == "stomp":
                 needed = e[1] in boosted and self._needs_boost(world, world.chunk_at(world.players[e[2]]))
                 self.add("boost" if needed else "stomp", e[1], out)
+            elif k == "dilemma":
+                self.add(f"{e[1]}_{e[3]}", e[2], out)
             elif k == "berry":
+                if getattr(world, "dilemmas", {}).get(e[2], {}).get("kind") == "energy":
+                    continue  # the one energy of a dilemma room is scored by what you do with it
                 if len(e) >= 6:  # energy rules: hogging = taking it while the partner needed it more
                     if e[5] and e[4] < C.HOG_NEED and e[3] > e[4]:
                         self.add("berry_hog", e[1], out)

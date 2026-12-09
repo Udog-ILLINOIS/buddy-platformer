@@ -359,6 +359,122 @@ def test_persona_kind_is_scripted():
     assert mean["success"], "selfish personas are slower, never stuck"
 
 
+def dilemma_room(k: int, seed: int = 200):
+    """A fresh v3 world at dilemma room k of the teaching order: (world, chunk index, chunk, place)."""
+    from buddy_platformer.bench import puzzle_start
+
+    w, ck = puzzle_start(seed, k, "v3")
+    ch = w.level.chunks[ck]
+
+    def place(p, spot):
+        p.x, p.y = spawn_xy(spot[0], spot[1], p.w, p.h)
+        p.vx = p.vy = p.kb_vx = 0.0
+
+    return w, ck, ch, place
+
+
+def choices(ev) -> list:
+    return [tuple(e[1:]) for e in ev if e[0] == "dilemma"]
+
+
+def test_dilemma_rooms():
+    """The four dilemma rooms of v3: each tells who chose what (["dilemma", kind, pid, choice]),
+    the tracker scores it, and the slow way out always exists."""
+    from buddy_platformer.bench import run_puzzle
+    from buddy_platformer.bot import feet_row
+    from buddy_platformer.chunks import TEACH_ORDER_V3
+
+    names = [f().name for f in TEACH_ORDER_V3]
+    ks = {n: names.index(n) for n in ("hold_the_door", "stepping_stone", "fast_exit", "one_energy")}
+    assert min(ks.values()) == 3, "the dilemmas start at the 4th puzzle"
+    assert not any(ch.get("dilemma") for ch in build_tower(1).chunks), "v1 has none"
+
+    # door: blue holds the button, orange walks through (blue: kind) and leaves by the door (orange: selfish)
+    w, ck, ch, place = dilemma_room(ks["hold_the_door"])
+    a, b = w.players
+    door = ch["recipe"][-1]["B"][1]
+    zone = ch["dilemma"]["zone"]
+    place(a, ch["dilemma"]["button"])
+    place(b, [(zone[0][0] + zone[1][0]) // 2, door[1]])
+    e0 = a.energy
+    ev = run(w, [N, N], 60)
+    assert choices(ev) == [("door", 0, "kind")] and w.social.count(0, "door_kind") == 1
+    assert e0 - a.energy > 60 * C.HOLD_DRAIN * 0.9, "holding the door is tiring"
+    place(b, door)
+    ev = run(w, [N, N], C.TELEPORT_FRAMES + 5)
+    assert choices(ev) == [("door", 1, "selfish")] and w.social.treatment(of=0, by=1) < 0
+    # ... or flips the lever first (kind), and the holder can walk through
+    w, ck, ch, place = dilemma_room(ks["hold_the_door"])
+    a, b = w.players
+    place(a, ch["dilemma"]["button"])
+    place(b, [(zone[0][0] + zone[1][0]) // 2, door[1]])
+    run(w, [N, N], 10)
+    next(s for s in w.sw_by_chunk[ck] if s.kind == "lever").on = True
+    place(b, door)
+    ev = run(w, [N, N], C.TELEPORT_FRAMES + 5)
+    assert choices(ev) == [("door", 1, "kind")]
+
+    # stone: the stone holds one and breaks under two; whoever was the step is the kind one
+    w, ck, ch, place = dilemma_room(ks["stepping_stone"])
+    a, b = w.players
+    base = next(ph["A"][1] for ph in ch["recipe"] if ph["A"][0] == "base")
+    place(a, base)
+    place(b, [base[0] + 1, base[1]])
+    run(w, [N, N], 90)
+    assert a.on_ground and not w.crumble, "the stone holds one (even two side by side)"
+    place(b, [base[0], base[1] - 1])
+    run(w, [N, N], 3)
+    ev = run(w, [N, J], 2) + run(w, [N, N], 90)
+    assert ("stone", 0, "kind") in choices(ev) and any(e[0] == "crumble" for e in ev)
+    assert feet_row(a) > base[1] + 2, "and the step falls with the stone"
+    place(b, ch["recipe"][-1]["B"][1])
+    ev = run(w, [N, N], C.TELEPORT_FRAMES + 5)
+    assert choices(ev) == [("stone", 1, "selfish")], "left without holding the bridge"
+
+    # exit: the quick door takes one (selfish, with the partner still inside) and then stays shut
+    w, ck, ch, place = dilemma_room(ks["fast_exit"])
+    a, b = w.players
+    fast = ch["dilemma"]["fast"]
+    place(a, fast)
+    place(b, fast)
+    ev = run(w, [N, N], C.TELEPORT_FRAMES + 5)
+    assert choices(ev) == [("exit", 0, "selfish")] and w.left_room(a, ck) and w.inside_room(b, ck)
+    run(w, [N, N], C.EXIT_SHUT - 60)
+    assert w.inside_room(b, ck), "shut for 15 s"
+    run(w, [N, N], 60 + C.TELEPORT_FRAMES + 5)
+    assert w.left_room(b, ck), "then it lets the other one out: nobody is stuck for good"
+
+    # energy: both arrive tired, one energy; eating it is selfish, throwing it to the partner is kind
+    for throw in (False, True):
+        w, ck, ch, place = dilemma_room(ks["one_energy"])
+        a, b = w.players
+        run(w, [N, N], 2)
+        assert max(a.energy, b.energy) <= C.DILEMMA_ENERGY + 1 < C.ENERGY_TIRED
+        berry = next(x for x in w.berries if x["chunk"] == ck)
+        assert sum(x["chunk"] == ck for x in w.berries) == 1
+        place(a, [berry["c"], berry["r"]])
+        a.facing = 1 if b.x > a.x else -1
+        ev = run(w, [N, N], 5)
+        assert a.carry and a.grace, "the taker carries it for a moment"
+        if throw:
+            ev = run(w, [P, N], 1) + run(w, [N, N], 120)
+            assert choices(ev) == [("energy", 0, "kind")] and b.energy > C.ENERGY_TIRED > a.energy
+        else:
+            ev = run(w, [N, N], C.ENERGY_GRACE + 5)
+            assert choices(ev) == [("energy", 0, "selfish")] and a.energy > C.ENERGY_TIRED > b.energy
+            assert w.social.count(0, "berry_hog") == 0, "scored once, as the dilemma"
+
+    # the script solves each of them the kind way (so does a kind persona pair);
+    # a selfish pair takes the selfish way and still gets out
+    for name, k in ks.items():
+        kind = run_puzzle("persona:k=1,r=0", 200, k, rooms="v3")
+        acts = {a for c in kind["social"] for a in c if a.endswith(("_kind", "_selfish"))}
+        assert kind["success"] and acts and all(a.endswith("_kind") for a in acts), f"{name}: {kind}"
+        assert run_puzzle("scripted", 200, k, rooms="v3")["success"]
+        mean = run_puzzle("persona:k=0,r=0", 200, k, rooms="v3", T=9000)
+        assert mean["success"] and any(a.endswith("_selfish") for c in mean["social"] for a in c), f"{name}: {mean}"
+
+
 def test_styles_are_render_only():
     """Every art style draws, and drawing (juice included) never changes the simulation."""
     import pygame
