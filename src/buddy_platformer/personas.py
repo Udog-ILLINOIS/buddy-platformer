@@ -199,6 +199,8 @@ class PersonaBot:
         self.o_still = 0
         self.log: list = []        # [frame, act] for every manoeuvre started
         self.resting = False
+        self.clumsy = 0.0          # 0 = the script's clean play; 1 = often hesitates / slips (play only)
+        self.slip_until, self.slip_action, self.was_moving = 0, Action(), False
         self.policy = None         # a learned social policy (social_policy.SocialPolicy): its chance() replaces mine
         self.record = None         # called (bot, act, my p) at every opportunity (data for the policy)
 
@@ -240,6 +242,32 @@ class PersonaBot:
 
     # ------------------------------------------------------------------ main
     def act(self, state=None, me=None) -> Action:
+        a = self._act()
+        return self.fumble(a) if self.clumsy > 0 else a
+
+    def fumble(self, a: Action) -> Action:
+        """Clumsiness (play only): hesitates before setting off, sometimes mistimes a jump, now
+        and then wanders the wrong way for a moment. The plan re-tries after each slip."""
+        c, rng, f = self.clumsy, self.rng, self.w.frame
+        moving = a.left or a.right or a.jump
+        if self.slip_until > f:
+            return self.slip_action
+        if moving and not self.was_moving and rng.random() < 0.35 * c:
+            self.slip_until, self.slip_action = f + rng.randint(15, 50), Action()  # "uh..."
+            self.was_moving = False
+            return Action()
+        self.was_moving = moving
+        if a.jump and not self.me.prev_jump and self.me.on_ground and rng.random() < 0.2 * c:
+            d = rng.choice((-1, 1))  # a jump a few frames off
+            self.slip_until, self.slip_action = f + rng.randint(4, 9), Action(left=d < 0, right=d > 0)
+            return self.slip_action
+        if self.me.on_ground and rng.random() < 0.0025 * c:
+            d = rng.choice((-1, 1))
+            self.slip_until, self.slip_action = f + rng.randint(10, 25), Action(left=d < 0, right=d > 0)
+            return self.slip_action
+        return a
+
+    def _act(self) -> Action:
         w, p, o = self.w, self.me, self.other
         base = self.dir.act()[self.pid] or Action()
         self.o_still = self.o_still + 1 if (o.on_ground and abs(o.vx) < 0.1 and abs(o.kb_vx) < 0.1) else 0

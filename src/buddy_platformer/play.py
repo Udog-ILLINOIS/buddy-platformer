@@ -90,6 +90,7 @@ def main() -> None:
     ap.add_argument("--mirror-model", default="mirror_gru",
                     help="--buddy kind: the model of you it mirrors (data/models), or 'counts'")
     ap.add_argument("--mirror-gain", type=float, default=1.5, help="--buddy kind: >1 exaggerates the mirroring")
+    ap.add_argument("--clumsy", type=float, default=0.6, help="--buddy kind: 0 = clean script play, 1 = very clumsy")
     ap.add_argument("--meanness", type=float, default=0.0, help="--buddy kind: shift towards selfish (>0) or kind (<0)")
     ap.add_argument("--no-prior", action="store_true", help="buddy learns from your play only (no prior)")
     ap.add_argument("--watch", action="store_true", help="the bot plays both characters")
@@ -156,6 +157,7 @@ def main() -> None:
             mfile = MODELS / f"{args.mirror_model}.pkl"
             pred = GRUPredictor(mfile) if mfile.exists() and args.mirror_model != "counts" else CountsPredictor()
             b.policy = MirrorPolicy(pred, partner=human, gain=args.mirror_gain)
+            b.clumsy = args.clumsy
             b.name = "kind"
             return b
         if mode == "skill" and skill_file.exists():
