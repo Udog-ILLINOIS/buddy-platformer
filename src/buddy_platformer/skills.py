@@ -28,6 +28,9 @@ from .features import flat_features
 from .world import Action
 
 T = C.TILE
+import os
+
+ROOMS = os.environ.get("BUDDY_ROOMS", "v1")  # room set for data collection / DAgger (v1, v3)
 KINDS = ["go", "plat", "head", "stay", "grab", "throw", "catch", "lever", "push", "launch", "fly"]
 # (an explicit "door" kind was tried and dropped: no gain, and DAgger learned doors anyway)
 K = {k: i for i, k in enumerate(KINDS)}
@@ -293,7 +296,7 @@ def collect_bot(seed: int, stages: int = 30, every: int = 4, negatives: int = 24
     from .world import World
 
     rng = np.random.default_rng(rng_seed + seed)
-    lv = load_level(seed=seed)
+    lv = load_level(seed=seed, rooms=ROOMS)
     w = World(lv, seed=seed)
     space = SpotSpace(lv)
     bot = ScriptedBot(w)
@@ -563,7 +566,7 @@ def dagger_room(model_path, seed, k, beta=0.3, T=3600, every=4, negatives=24, ta
     from .bot import feet_row
 
     rng = np.random.default_rng(seed * 100 + k)
-    w, ck = puzzle_start(seed, k)
+    w, ck = puzzle_start(seed, k, ROOMS)
     make = load_chooser(model_path)
     learner = [SkillBuddy(w, make()), SkillBuddy(w, make())]
     oracle = OracleBuddy(w, ck)
@@ -631,7 +634,7 @@ def dagger_round(model_path, seeds, rnd, out: Path, beta=0.3, workers=8, puzzles
 
     jobs = []
     for seed in seeds:
-        lv = load_level(seed=seed)
+        lv = load_level(seed=seed, rooms=ROOMS)
         for k in puzzles:
             if lv.chunks[2 * k + 2]["name"] not in skip:
                 jobs.append((str(model_path), seed, k, beta))
@@ -693,7 +696,7 @@ def main():
     p.add_argument("--start", type=int, default=1, help="first round number (continue a run)")
     p.add_argument("--prev", default="", help="earlier rounds' data to keep, e.g. skill_dagger_skill_gru_r*.npz")
     a = ap.parse_args()
-    data = Path(__file__).resolve().parents[2] / "data" / "skill_bot.npz"
+    data = Path(__file__).resolve().parents[2] / "data" / ("skill_bot.npz" if ROOMS == "v1" else f"skill_bot_{ROOMS}.npz")
     if a.cmd == "dagger":
         from buddy_platformer.skills import SkillModel as SM
 
@@ -710,8 +713,9 @@ def main():
             if base.startswith("skill_") and base.split("_")[1] in ("gru", "transformer", "none"):
                 from .seqmodel import train as seq_train
 
-                np.savez_compressed(root / "skill_merged.npz", **d)
-                b = seq_train(base.split("_")[1], 40, data_path=root / "skill_merged.npz", out=MODELS / f"{name}.pkl")
+                merged = root / ("skill_merged.npz" if ROOMS == "v1" else f"skill_merged_{base}.npz")
+                np.savez_compressed(merged, **d)
+                b = seq_train(base.split("_")[1], 40, data_path=merged, out=MODELS / f"{name}.pkl")
                 print(f"  round {rnd}: {name} held-out top-1 {b['test_top1']:.3f}", flush=True)
             else:
                 m = SM(a.kind).fit(d)
