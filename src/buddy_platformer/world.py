@@ -83,6 +83,8 @@ class Player(Body):
     tele_charge: int = 0
     tele_lock: bool = False  # just arrived: must step out of the door first
     prev_y: float = 0.0
+    stomped: int = 0   # social rules: frames left squashed (no jumping, half walk speed)
+    berries: int = 0   # social rules: berries collected
 
 
 @dataclass
@@ -235,6 +237,23 @@ class World:
                 for c in (1, self.cols - 2):
                     if self.grid[r][c] in ("", ".") and self.grid[r + 1][c] == "#":
                         self.chutes.append({"chunk": ck, "at": (c, r), "to": tuple(ch["spawn"][0 if c == 1 else 1])})
+        # social rules (room sets v3 and solo): steal / stomp / lift / shove / berries / abandon / fetch
+        self.social_rules = bool(getattr(lv, "social", False))
+        self.berries: list[dict] = []          # static: {"id", "c", "r", "chunk"}
+        self.berry_rows: dict[int, list[int]] = {}
+        self.berry_taken: dict[int, int] = {}  # berry id -> who took it
+        self.launched: dict[int, list] = {}    # punched player -> [puncher, feet row at the punch, frame]
+        self.gap_frames = 0                    # frames one player has been a puzzle room above the other
+        self.social = None
+        if self.social_rules:
+            from .social import Kindness
+
+            self.social = Kindness()
+            for r, row in enumerate(lv.map):
+                for c, ch in enumerate(row):
+                    if ch == "b":
+                        self.berry_rows.setdefault(r, []).append(len(self.berries))
+                        self.berries.append({"id": len(self.berries), "c": c, "r": r, "chunk": self.chunk_of_row[r]})
         self.platforms = []
         for i, p in enumerate(lv.platforms):
             wire = p.get("wire")
@@ -286,6 +305,9 @@ class World:
         w.wires = {k: dict(v) for k, v in self.wires.items()}
         w.locks = {k: list(v) for k, v in self.locks.items()}
         w.crumble = dict(self.crumble)
+        w.berry_taken = dict(self.berry_taken)
+        w.launched = {k: list(v) for k, v in self.launched.items()}
+        w.social = None  # plans never count as social acts
         return w
 
     @property
@@ -310,9 +332,11 @@ class World:
             p.vx = p.vy = p.kb_vx = 0.0
             p.jump_rising = False
             p.tele_charge, p.tele_lock = 0, False
+            p.stomped = 0
             if p.holding:
                 self.items[int(p.holding[3:])].held_by = None
                 p.holding = None
+        self.launched = {}
         for b in self.boxes + self.items:
             if b.chunk == ck:
                 b.x, b.y = b.spawn
@@ -531,6 +555,10 @@ class World:
             p.jump_buffer = C.JUMP_BUFFER_FRAMES
         elif p.jump_buffer:
             p.jump_buffer -= 1
+        if p.stomped:  # squashed (social rules): no jumping, half walk speed
+            p.stomped -= 1
+            p.vx *= C.STOMP_SPEED
+            p.jump_buffer = 0
         if p.jump_buffer and p.coyote:
             boosted = p.support == f"player{1 - p.id}"
             heavy = C.KEY_JUMP_MULT if p.holding else 1.0
@@ -539,6 +567,8 @@ class World:
             p.jump_buffer = p.coyote = 0
             p.on_ground, p.support = False, None
             ev.append(["boost" if boosted else "jump", p.id])
+            if boosted and self.social_rules:
+                self.stomp(p, self.players[1 - p.id], ev)
         if p.jump_rising and not a.jump and p.vy < 0:
             p.vy *= C.JUMP_CUT
             p.jump_rising = False
@@ -568,11 +598,33 @@ class World:
                         if isinstance(t, Player):
                             t.jump_rising = False
                         ev.append(["punch_hit", p.id, t.key])
+                        if isinstance(t, Player) and self.social_rules:
+                            if t.holding:
+                                self.steal(p, t, ev)
+                            # where they land decides whether this was a lift or a shove
+                            self.launched[t.id] = [p.id, int((t.y + t.h - 1) // T), self.frame]
                 for s in self.switches:
                     if s.kind == "lever" and overlap(hb, s.rect()):
                         s.on = not s.on
                         ev.append(["lever", s.id, s.wire, s.on])
         p.prev_jump, p.prev_punch = a.jump, a.punch
+
+    def steal(self, thief: Player, victim: Player, ev: list) -> None:
+        """A punch knocks the key out of the partner's hands: it pops up, toward the thief."""
+        it = self.item(victim.holding)
+        it.held_by, victim.holding = None, None
+        it.kb_vx, it.vy = -thief.facing * C.STEAL_POP_X, -C.STEAL_POP_Y
+        it.on_ground, it.support, it.idle = False, None, 0
+        cd = list(it.no_pickup)
+        cd[victim.id] = C.STEAL_NO_GRAB
+        cd[thief.id] = C.STEAL_THIEF_WAIT
+        it.no_pickup = tuple(cd)
+        ev.append(["steal", thief.id, victim.id, it.key])
+
+    def stomp(self, stomper: Player, victim: Player, ev: list) -> None:
+        if victim.stomped == 0:
+            ev.append(["stomp", stomper.id, victim.id])
+        victim.stomped = C.STOMP_FRAMES
 
     def _launch_safe(self, p: Player, vy: float, kbx: float) -> bool:
         g = Body("ghost", -1, p.x, p.y, p.w, p.h, vy=vy, kb_vx=kbx)
@@ -708,7 +760,8 @@ class World:
                     ev.append(["item_home", it.key])
             flying = it.vy != 0 or it.kb_vx != 0
             if not flying:
-                it.no_pickup = tuple(min(v, C.PICKUP_COOLDOWN) for v in it.no_pickup)
+                cap = max(C.PICKUP_COOLDOWN, C.STEAL_NO_GRAB) if self.social_rules else C.PICKUP_COOLDOWN
+                it.no_pickup = tuple(min(v, cap) for v in it.no_pickup)
             for p in self.players:
                 # a flying key is easy to catch; a resting one must be touched (not through a floor)
                 reach = pad(p.rect(), C.CATCH_PAD) if flying else (p.x - 3, p.y - 2, p.w + 6, p.h + 4)
@@ -787,6 +840,42 @@ class World:
                 if p.holding:
                     self.update_items([])
                 ev.append(["chute", hit["chunk"], p.id])
+                o = self.players[1 - p.id]
+                top = self.level.chunks[hit["chunk"]]["top"]
+                if self.social_rules and self.chunk_at(o) == hit["chunk"] and o.y + o.h > (top + 1) * T + 1:
+                    ev.append(["fetch", p.id])  # went back down to the room the partner is in
+
+    def update_social(self, ev: list) -> None:
+        """Berries, lift / shove (where a punched partner lands) and abandon. Social rules only."""
+        for p in self.players:
+            for r in range(int(p.y // T), int((p.y + p.h - 1) // T) + 1):
+                for i in self.berry_rows.get(r, ()):
+                    b = self.berries[i]
+                    if i not in self.berry_taken and overlap(p.rect(), (b["c"] * T + 4, b["r"] * T + 3, 8, 8)):
+                        self.berry_taken[i] = p.id
+                        p.berries += 1
+                        ev.append(["berry", p.id, b["chunk"]])
+        for vid in list(self.launched):
+            by, row0, f0 = self.launched[vid]
+            v = self.players[vid]
+            if self.frame - f0 < 4:
+                continue
+            if v.on_ground:
+                rise = row0 - int((v.y + v.h - 1) // T)
+                if abs(rise) >= C.LAUNCH_ROWS:
+                    ev.append(["lift" if rise > 0 else "shove", by, vid])
+                del self.launched[vid]
+            elif self.frame - f0 > 600:
+                del self.launched[vid]
+        cks = [self.chunk_at(p) for p in self.players]
+        lo, hi = min(cks), max(cks)
+        if hi > lo and any(self.level.chunks[c]["kind"] == "puzzle" for c in range(lo, hi)):
+            self.gap_frames += 1
+            if self.gap_frames == C.ABANDON_FRAMES:
+                leaver = cks.index(hi)
+                ev.append(["abandon", leaver, 1 - leaver])
+        else:
+            self.gap_frames = 0
 
     # ------------------------------------------------------------------- step
     def step(self, actions: list[Action]) -> list:
@@ -833,10 +922,14 @@ class World:
             _, hit, spike = self.move_y(b, b.vy)
             if hit is not None:
                 landing = b.vy > 0
+                fall = b.vy
                 b.vy = 0.0
                 b.on_ground = landing
                 if isinstance(b, Player):
                     b.jump_rising = False
+                    if (landing and fall >= C.STOMP_VY and self.social_rules and hit == f"player{1 - b.id}"
+                            and b.id not in self.launched):  # (not when their own punch sent me flying)
+                        self.stomp(b, self.players[1 - b.id], ev)  # a hard landing on the partner's head
                 if landing and hit == "spring":
                     b.vy = -C.SPRING_VEL * (1.0 if isinstance(b, Player) else 0.7)
                     b.on_ground = False
@@ -858,6 +951,8 @@ class World:
             deltas[b.key] = (b.x - ox, b.y - oy)
 
         if spiked:  # spikes in a puzzle room cost a fixed restart (what R does), not a lucky launch
+            if spiked[0] in self.launched:  # punched onto the spikes
+                ev.append(["shove", self.launched[spiked[0]][0], spiked[0]])
             self.reset_chunk(spiked[1])
             self.spike_resets = getattr(self, "spike_resets", 0) + 1  # drivers watch this to start over
             ev.append(["spike_reset", spiked[0], spiked[1]])
@@ -886,12 +981,16 @@ class World:
             self.update_chutes(ev)
         self.update_switches(ev)
         self.update_crumble(ev)
+        if self.social_rules:
+            self.update_social(ev)
         for p in self.players:
             ck = self.chunk_at(p)
             if ck > self.max_chunk:
                 self.max_chunk = ck
                 ev.append(["chunk", p.id, ck])
             self.best_height = max(self.best_height, self.height_of(p))
+        if self.social is not None:  # reads the step, never changes it
+            ev.extend(self.social.update(self, ev))
         self.frame += 1
         return ev
 
@@ -906,7 +1005,7 @@ class World:
         r4 = lambda v: round(v, 4)
         lo, hi = self.active
         near = lambda ck: lo <= ck <= hi
-        return {
+        snap = {
             "frame": self.frame,
             "max_chunk": self.max_chunk,
             "best_height": self.best_height,
@@ -939,3 +1038,12 @@ class World:
             "active": [lo, hi],
             "crumble": [[r, c, v] for (r, c), v in sorted(self.crumble.items())],
         }
+        if self.social_rules:  # new keys only: everything above is unchanged
+            snap["berries"] = {"counts": [p.berries for p in self.players],
+                               "left": [[b["c"], b["r"]] for b in self.berries
+                                        if near(b["chunk"]) and b["id"] not in self.berry_taken]}
+            soc = self.social
+            snap["social"] = {"stomped": [p.stomped for p in self.players],
+                              "treatment": [r4(soc.treatment(of=i)) for i in (0, 1)] if soc else [0.0, 0.0],
+                              "score": [r4(v) for v in soc.score] if soc else [0.0, 0.0]}
+        return snap

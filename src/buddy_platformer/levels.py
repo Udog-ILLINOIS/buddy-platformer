@@ -15,6 +15,7 @@ Map legend (one char per 16x16 tile):
   T  teleporter entrance   D  locked entrance (needs the key)   t  exit
      (paired in order within a chunk; works both ways)
   1 2  player spawns   .  empty
+  b  berry (social levels only): no collision, picked up by touching it, never respawns
 Moving platforms and elevators are listed in `platforms` (absolute tiles).
 """
 from __future__ import annotations
@@ -32,6 +33,7 @@ class Level:
     platforms: list[dict] = field(default_factory=list)
     throw_cap: bool = False  # keys fly at most config.THROW_MAX_RISE up (room sets v3 and solo)
     chutes: bool = False     # one-way trapdoors back down into cleared puzzle rooms (room set v3)
+    social: bool = False     # steal / stomp / lift / shove / berries / kindness tracker (v3 and solo)
 
     @property
     def rows(self) -> int:
