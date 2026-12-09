@@ -460,11 +460,11 @@ ROOM_SETS = {"v1": TEACH_ORDER, "v2": TEACH_ORDER_V2}
 # ---------------------------------------------------------------------------
 # Procedural climbing chunks (Doodle-Jump-like).
 
-def filler(rng: random.Random, d: float, h: int, base_row: int, solid_below: str) -> CB:
+def filler(rng: random.Random, d: float, h: int, base_row: int, solid_below: str, lanes: bool = True) -> CB:
     """Climb from the surface at local row `base_row` to within 2 rows of the chunk top.
     d in [0, 1] = difficulty: fewer, narrower, rarer-static platforms, wider gaps."""
     b = CB("climb", h, d, kind="filler")
-    two_lanes = d >= 0.45 and rng.random() < 0.45
+    two_lanes = lanes and d >= 0.45 and rng.random() < 0.45
     lane_specs = [("B", 1, 12, 0), ("O", 13, 24, 1)] if two_lanes else [("-", 1, 24, None)]
     paths = {0: [], 1: []}
     used: set[tuple[int, int]] = set()
@@ -553,6 +553,8 @@ def start_chunk() -> CB:
 
 def build_tower(seed: int = 0, n_puzzles: int = 40, rooms: str = "v1") -> Level:
     """rooms: "v1" = the default tower, "v2" = the shorter rooms of TEACH_ORDER_V2."""
+    if rooms == "solo":
+        return build_solo(seed)
     teach = TEACH_ORDER if rooms == "v1" else ROOM_SETS[rooms]
     pool = ALL_PUZZLES if rooms == "v1" else teach
     rng = random.Random(seed)
@@ -580,6 +582,32 @@ def build_tower(seed: int = 0, n_puzzles: int = 40, rooms: str = "v1") -> Level:
                     f.g[h - 1][c] = "."
         sequence += [f, p]
 
+    return assemble(seed, sequence, rooms)
+
+
+def build_solo(seed: int, n: int = 400) -> Level:
+    """One-player endless climb: random climbs only (no puzzles, no two-colour lanes).
+    Difficulty ramps up over the first ~12 climbs, then wanders randomly between medium and hard."""
+    rng = random.Random(seed)
+    sequence: list[CB] = [start_chunk()]
+    for k in range(n):
+        d = min(1.0, 0.1 + k / 12) if k < 12 else rng.uniform(0.45, 1.0)
+        h = 11 + int(round(5 * d)) + rng.randint(0, 2)
+        base_row = h + 1
+        below = sequence[-1].rows()[-1].replace("-", "#")  # a landing's ledge counts as floor for spawns
+        sequence.append(filler(rng, d, h, base_row, below, lanes=False))
+        sequence.append(landing())  # a full-width ledge to rest on (thin: jump up through it)
+    return assemble(seed, sequence, "solo")
+
+
+def landing() -> CB:
+    b = CB("landing", 2, 0.0, kind="landing")
+    b.hline(1, 1, W - 2, "-")
+    b.spawn = [(W // 2 - 2, 0), (W // 2 + 2, 0)]
+    return b
+
+
+def assemble(seed: int, sequence: list, rooms: str = "v1") -> Level:
     total = sum(c.h for c in sequence) + 1
     grid = [["."] * W for _ in range(total)]
     grid[0] = ["#"] * W

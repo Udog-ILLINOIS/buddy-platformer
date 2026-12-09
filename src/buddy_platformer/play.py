@@ -55,8 +55,8 @@ MESSAGES = {
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--seed", type=int, default=0, help="which tower to build")
-    ap.add_argument("--rooms", choices=["v1", "v2"], default="v1",
-                    help="tower variant: v1 = the original rooms, v2 = the shorter rooms")
+    ap.add_argument("--rooms", choices=["v1", "v2", "solo"], default="v1",
+                    help="tower variant: v1 = the original rooms, v2 = the shorter rooms, solo = endless one-player climb")
     ap.add_argument("--buddy", choices=["skill", "goal", "learned", "idle", "scripted"], default="skill",
                     help="who takes over when the pal leaves")
     ap.add_argument("--pal", type=int, default=0, help="puzzles the green pal plays with you first")
