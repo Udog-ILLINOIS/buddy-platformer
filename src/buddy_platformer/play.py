@@ -78,6 +78,9 @@ def main() -> None:
     ap.add_argument("--sim-human", action="store_true", help=argparse.SUPPRESS)  # bot plays "you" (tests)
     args = ap.parse_args()
 
+    from . import bot as _bot
+
+    _bot.HUMAN_SURFACE_GO = True  # a person on the right ledge has done their part
     pygame.init()
     window = pygame.display.set_mode((C.VIEW_W * C.SCALE, C.VIEW_H * C.SCALE), pygame.SCALED | pygame.RESIZABLE)
     pygame.display.set_caption(f"Buddy  -  {args.watch_model}" if args.watch_model else "Buddy")
@@ -291,7 +294,8 @@ def main() -> None:
             names[1] = names[0]
         else:
             names = {human: "YOU", 1 - human: "PAL" if buddy.name == "pal" else "BUDDY"}
-        pal_says = (1 - human, buddy.bot.say()) if buddy.name == "pal" and not args.watch else None
+        pal_says = ((1 - human, buddy.bot.say()) if buddy.name == "pal" and not args.watch else
+                    (1 - human, buddy.dir.bot.say()) if buddy.name == "kind" and not args.watch else None)
         draw_names(renderer, window, world, names, human, pal_says)
 
         who = (f"{buddy.name}{f' v{model_version}' if buddy.name == 'learned' else ''}"

@@ -209,6 +209,11 @@ class Planner:
         return None
 
 
+# live play only (play.py sets it): a human's "go" counts anywhere on the target's ledge. Off in the
+# benchmarks, whose numbers were measured with the exact spot.
+HUMAN_SURFACE_GO = False
+
+
 @dataclass
 class Nav:
     """Goes through a list of targets; re-plans after every landing."""
@@ -371,6 +376,8 @@ class RoleAction:
         if lenient and self.nav is not None:
             if self.kind == "go":
                 self.nav.targets = self.nav.targets[-1:]  # people take their own route
+                if HUMAN_SURFACE_GO:  # a person on the right ledge is there (not 10 px from one tile)
+                    self.nav.exact_last = False
             self.nav.tol = 10
         self.levers0 = None
 
