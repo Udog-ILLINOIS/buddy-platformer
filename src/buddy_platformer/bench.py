@@ -138,6 +138,71 @@ def run_puzzle(name: str, seed: int, k: int, mode: str = "self", T: int = 5400, 
             "resets": resets, "throws": throws, "aimed": aimed, "wall_s": round(time.time() - t0, 1)}
 
 
+def run_climb(name: str, seed: int, task: str = "solo", T: int = 7200) -> dict:
+    """Movement check outside the puzzle rooms (the benchmark above never leaves them).
+    task "opening": both characters from the tower start; success = both reach the first puzzle room.
+    task "solo": the model drives blue alone up an endless solo tower (orange idle); score = climbs cleared."""
+    from .agents import IdleBuddy
+    from .levels import load_level
+    from .world import Action, World
+
+    from threadpoolctl import threadpool_limits
+
+    threadpool_limits(1)
+    t0 = time.time()
+    rooms = "solo" if task == "solo" else "v1"
+    w = World(load_level(seed=seed, rooms=rooms), seed=seed)
+    players = list(_players(name, w, 1, "self"))  # stage 1 = the first climb (the start has no route)
+    if task == "solo":
+        players[1] = IdleBuddy()
+    best = [0, 0]
+    drops = 0
+    low = [p.y for p in w.players]
+    f = 0
+    for f in range(T):
+        state = w.snapshot()
+        w.step([players[i].act(state, i) or Action() for i in (0, 1)])
+        for i, p in enumerate(w.players):
+            best[i] = max(best[i], w.chunk_at(p))
+            low[i] = min(low[i], p.y)
+            if p.y - low[i] > 16 * 6:
+                drops += i == 0 or task == "opening"
+                low[i] = p.y
+        if task == "opening" and min(best) >= 2:
+            break
+    climbs = best[0] // 2 if task == "solo" else None
+    return {"model": name, "task": task, "seed": seed, "success": task == "opening" and min(best) >= 2,
+            "climbs": climbs, "frames": f + 1, "falls": drops, "wall_s": round(time.time() - t0, 1)}
+
+
+def _climb_job(args):
+    return run_climb(*args)
+
+
+def cmd_climb(a):
+    from concurrent.futures import ProcessPoolExecutor
+
+    jobs = [(m, s, t, a.T) for m in a.models.split(",") for t in a.tasks.split(",") for s in _seeds(a.seeds)]
+    out = RESULTS / "climb.jsonl"
+    rows = []
+    with ProcessPoolExecutor(a.workers) as ex, open(out, "a") as fh:
+        for r in ex.map(_climb_job, jobs):
+            r["hash"] = model_hash(r["model"])
+            fh.write(json.dumps(r) + "\n")
+            fh.flush()
+            rows.append(r)
+    for m in a.models.split(","):
+        for t in a.tasks.split(","):
+            rs = [r for r in rows if r["model"] == m and r["task"] == t]
+            if t == "opening":
+                print(f"{m:22s} opening  {sum(r['success'] for r in rs)}/{len(rs)} reach the first puzzle,"
+                      f" mean {sum(r['frames'] for r in rs) / len(rs) / 60:.0f}s")
+            else:
+                c = sum(r["climbs"] for r in rs)
+                print(f"{m:22s} solo     {c / len(rs):.1f} climbs per {a.T / 3600:.0f} min,"
+                      f" {sum(r['falls'] for r in rs) / max(1, c):.2f} falls per climb")
+
+
 def model_hash(name: str) -> str:
     from .evaluate import MODELS
 
@@ -218,10 +283,16 @@ def main():
     p.add_argument("--workers", type=int, default=8)
     p.add_argument("--rooms", choices=["v1", "v2"], default="v1",
                    help="tower variant; v2 results go to data/results/bench_v2.jsonl")
+    p = sub.add_parser("climb")
+    p.add_argument("--models", default="scripted")
+    p.add_argument("--tasks", default="opening,solo")
+    p.add_argument("--seeds", default="200-205")
+    p.add_argument("--T", type=int, default=7200)
+    p.add_argument("--workers", type=int, default=8)
     p = sub.add_parser("report")
     p.add_argument("--rooms", choices=["v1", "v2"], default="v1")
     a = ap.parse_args()
-    {"run": cmd_run, "report": cmd_report}[a.cmd](a)
+    {"run": cmd_run, "report": cmd_report, "climb": cmd_climb}[a.cmd](a)
 
 
 if __name__ == "__main__":

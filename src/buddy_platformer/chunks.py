@@ -604,6 +604,7 @@ def landing() -> CB:
     b = CB("landing", 2, 0.0, kind="landing")
     b.hline(1, 1, W - 2, "-")
     b.spawn = [(W // 2 - 2, 0), (W // 2 + 2, 0)]
+    b.paths = {0: [(W // 2 - 2, 0)], 1: [(W // 2 + 2, 0)]}
     return b
 
 
@@ -667,7 +668,7 @@ def assemble(seed: int, sequence: list, rooms: str = "v1") -> Level:
         }
         if cb.kind == "puzzle":
             meta["recipe"] = [{role: gaction(a) for role, a in ph.items()} for ph in cb.recipe]
-        if cb.kind == "filler":
+        if cb.kind in ("filler", "landing"):
             meta["paths"] = {str(k): [gspot(s) for s in v] for k, v in cb.paths.items()}
         chunks.append(meta)
         bottom = top - 1

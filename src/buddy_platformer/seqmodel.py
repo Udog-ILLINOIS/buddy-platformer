@@ -206,6 +206,73 @@ def train(arch, epochs=12, seed=0, data_path=None, out=None):
     return blob
 
 
+def finetune(base, new_path, replay_path, out, freeze="none", epochs=8, lr=3e-4, replay=1.0, seed=0):
+    """Fine-tune a trained sequence model on new data (e.g. a player's own sessions).
+    freeze: "none" = every weight moves; "encoder" = the observation encoder and memory are frozen and
+    only the decoder (candidate encoder + scoring head) is retrained.
+    replay: per epoch, this many replayed old sequences per new one, so old skills are not forgotten.
+    The base model's input normalisation is kept, so the new model reads inputs exactly like the old one."""
+    import torch
+
+    torch.manual_seed(seed)
+    rng = np.random.default_rng(seed)
+    device = "mps" if torch.backends.mps.is_available() else "cpu"
+    blob = pickle.load(open(base, "rb"))
+    cm, cs, km, ks = blob["norm"]
+
+    def prep(path):
+        seqs = build_sequences(dict(np.load(path)))
+        for q in seqs:
+            q["ctx"] = (q["ctx"] - cm) / cs
+            q["cand"] = np.where(q["mask"][..., None], (q["cand"] - km) / ks, 0).astype(np.float32)
+        return seqs
+
+    new = prep(new_path)
+    old = prep(replay_path)
+    rng.shuffle(new)
+    n_val = max(1, len(new) // 7)
+    new_val, new_tr = new[:n_val], new[n_val:]
+    towers = sorted({q["seed"] for q in old if q["seed"] < 10000})
+    old_val = [q for q in old if q["seed"] in set(towers[-3:])]
+    old_tr = [q for q in old if q["seed"] not in set(towers[-3:])]
+    net = make_net(blob["arch"], *blob["dims"])
+    net.load_state_dict(blob["state"])
+    net = net.to(device)
+    if freeze == "encoder":
+        for mod in (net.inp, net.core):
+            if mod is not None:
+                for prm in mod.parameters():
+                    prm.requires_grad = False
+    params = [prm for prm in net.parameters() if prm.requires_grad]
+    opt = torch.optim.AdamW(params, lr=lr, weight_decay=1e-4)
+
+    def report(tag):
+        print(f"  {tag}: new-data top-1 {top1(net, new_val, torch, device):.3f}, "
+              f"old held-out top-1 {top1(net, old_val, torch, device):.3f}", flush=True)
+
+    report("before")
+    for ep in range(epochs):
+        k = min(len(old_tr), int(replay * len(new_tr)))
+        mix = new_tr + [old_tr[i] for i in rng.choice(len(old_tr), k, replace=False)]
+        order = rng.permutation(len(mix))
+        for i in range(0, len(order), 16):
+            idx = list(order[i:i + 16])
+            ctx, cand, mask, label, w = _batch(mix, idx, torch, device)
+            sc = net(ctx, cand, mask)
+            loss = torch.nn.functional.cross_entropy(sc.reshape(-1, sc.shape[-1]), label.reshape(-1), reduction="none")
+            loss = (loss * w.reshape(-1)).sum() / w.sum()
+            opt.zero_grad()
+            loss.backward()
+            torch.nn.utils.clip_grad_norm_(params, 1.0)
+            opt.step()
+        report(f"epoch {ep + 1}")
+    net = net.to("cpu").eval()
+    out_blob = dict(blob, state=net.state_dict(), test_top1=top1(net, old_val, torch, "cpu"),
+                    finetuned_on=str(new_path), freeze=freeze)
+    pickle.dump(out_blob, open(out, "wb"))
+    return out_blob
+
+
 # -- runtime ---------------------------------------------------------------------------
 class SeqScorer:
     """Keeps this room's history; scores candidates given everything seen so far."""
@@ -256,8 +323,23 @@ def main():
     p.add_argument("--epochs", type=int, default=12)
     p.add_argument("--seed", type=int, default=0)
     p.add_argument("--name", default=None)
+    f = sub.add_parser("finetune")
+    f.add_argument("--base", default="skill_gru_dag4")
+    f.add_argument("--new", default="data/skill_solo.npz")
+    f.add_argument("--replay-data", default="data/skill_merged.npz")
+    f.add_argument("--freeze", choices=["none", "encoder"], default="none")
+    f.add_argument("--epochs", type=int, default=8)
+    f.add_argument("--lr", type=float, default=3e-4)
+    f.add_argument("--replay", type=float, default=1.0)
+    f.add_argument("--name", required=True)
     a = ap.parse_args()
     from .evaluate import MODELS
+
+    if a.cmd == "finetune":
+        finetune(MODELS / f"{a.base}.pkl", a.new, a.replay_data, MODELS / f"{a.name}.pkl",
+                 a.freeze, a.epochs, a.lr, a.replay)
+        print(f"saved {a.name}.pkl")
+        return
 
     out = MODELS / f"{a.name or 'skill_' + a.arch}.pkl"
     b = train(a.arch, a.epochs, seed=a.seed, out=out)

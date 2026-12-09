@@ -475,6 +475,9 @@ class SkillBuddy:
         ctx = flat_features(state, self.space.smap, me)[:N_CTX]
         s = self.model.score(skill_features(self.space, w, state, me, cands, dyn, ctx, self.still))
         j = int(np.argmax(s))
+        if self.cur is not None and self.cur[0] in (K["go"], K["plat"], K["head"]) \
+                and not w.players[me].on_ground:
+            return  # never change where I'm going mid-jump: it cuts the jump short and I fall back
         if self.cur is not None:
             for i, c in enumerate(cands):
                 if self._same(c, self.cur):
