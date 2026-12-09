@@ -21,3 +21,11 @@ Each iteration: what changed, why, and the measured result. Results files live i
 - Benchmark (own designed test): partner personas k in {0,.25,.5,.75,1} x models, held-out towers.
   Metrics: rooms cleared and stalls by depth, buddy reciprocity (its kindness vs partner's), baseline vs GRU.
 - v3 base pipeline running: bot demos on v3 -> GRU -> 2 DAgger rounds -> bench (bench_v3.jsonl).
+
+## It-5: v3 base buddy (room set v3, throw cap, chutes)
+- Bot demos on v3 seeds 100–115 (104,823 decisions) → GRU `skill_gru_v3` (held-out top-1 0.682), then 2 DAgger rounds (beta 0.3).
+- Bench v3, seeds 200–205, success % (self / blue+bot / orange+bot):
+  - skill_gru_v3: 20 / 27 / 27
+  - skill_gru_v3_dag1: 53 / 55 / 60 ← "playable but not good" prior
+  - skill_gru_v3_dag2: 73 / 65 / 80
+- Results: `data/results/bench_v3.jsonl`.
