@@ -65,3 +65,14 @@ KEY_JUMP_MULT = 0.5
 TOSS_VX = 2.0       # an unaimed throw (no buddy in reach) is just a short toss
 TOSS_VY = 0.0
 BOX_STUCK_FRAMES = 180  # a box wedged against a wall (not on a button) goes back home
+
+# Social rules (level flag `social`: room sets v3 and solo). Nothing here ever blocks progress.
+STEAL_NO_GRAB = 30      # punched out of your hands: the victim can't re-grab the key for 0.5 s
+STEAL_THIEF_WAIT = 6    # the key pops up for a moment before the thief can catch it
+STEAL_POP_X = 0.5
+STEAL_POP_Y = 2.0
+STOMP_VY = 4.0          # landing on your partner's head at least this fast squashes them
+STOMP_FRAMES = 40       # squashed: no jumping, slow walking
+STOMP_SPEED = 0.5
+LAUNCH_ROWS = 2         # a punched partner landing this many rows higher = lift, lower = shove
+ABANDON_FRAMES = 600    # a puzzle room ahead of your partner for 10 s = abandon

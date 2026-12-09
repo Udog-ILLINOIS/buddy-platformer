@@ -497,6 +497,7 @@ TEACH_ORDER_V3 = [key_door_v3 if f is key_door_intro else key_relay_v3 if f is k
                   for f in TEACH_ORDER]
 ROOM_SETS = {"v1": TEACH_ORDER, "v2": TEACH_ORDER_V2, "v3": TEACH_ORDER_V3}
 THROW_CAP_ROOMS = ("v3", "solo")  # room sets played with the short key throw
+SOCIAL_ROOMS = ("v3", "solo")     # room sets with the social rules (levels.Level.social) and berries
 
 
 # ---------------------------------------------------------------------------
@@ -718,6 +719,59 @@ def assemble(seed: int, sequence: list, rooms: str = "v1") -> Level:
         for c, ch in enumerate(above):
             if ch != ".":
                 grid[r][c] = ch
+    social = rooms in SOCIAL_ROOMS
+    if social:
+        place_berries(seed, grid, chunks)
     return Level(name=f"tower_s{seed}" if rooms == "v1" else f"tower_{rooms}_s{seed}", seed=seed, map=["".join(r) for r in grid], chunks=chunks,
                  platforms=platforms, throw_cap=rooms in THROW_CAP_ROOMS,
-                 chutes=rooms == "v3")
+                 chutes=rooms == "v3", social=social)
+
+
+def place_berries(seed: int, grid: list, chunks: list, climb_chance: float = 0.4) -> None:
+    """Berries (map char b) for the social levels, the same for the same seed: two per puzzle room
+    (one over the floor, one over a ledge the solution visits) and now and then one in a climb, on a
+    platform off the main path. A berry floats a tile above head height (lower under a low ceiling)
+    over a spot you can stand on, a few tiles off the route, so taking it is a choice (a jump from
+    right under it), not an accident."""
+    rng = random.Random(f"berries:{seed}")
+    rows = len(grid)
+
+    def ok(c: int, r: int) -> bool:  # (c, r): a free standing spot on solid/thin ground, free above
+        return (2 <= c <= W - 3 and 1 <= r < rows - 1 and grid[r + 1][c] in "#-"
+                and grid[r][c] == "." and grid[r - 1][c] == ".")
+
+    def surface(c: int, r: int) -> list:  # the standing spots on the same ledge as (c, r)
+        out = [c] if ok(c, r) else []
+        for d in (-1, 1):
+            x = c + d
+            while ok(x, r):
+                out.append(x)
+                x += d
+        return out
+
+    for ck in chunks:
+        picks = []
+        if ck["kind"] == "puzzle":
+            route = [s for ph in ck["recipe"] for a in ph.values() for x in a[1:] if isinstance(x, list)
+                     for s in (x if x and isinstance(x[0], list) else [x]) if len(s) == 2 and s[0] != "plat"]
+            floor_r = ck["bottom"] - 1
+            busy = {r: [c for c, rr in route + ck["spawn"] if rr == r] for r in range(ck["top"], ck["bottom"] + 1)}
+            far = lambda c, r: min((abs(c - x) for x in busy.get(r, ())), default=9)
+            floor = [c for c in range(2, W - 2) if ok(c, floor_r) and far(c, floor_r) >= 4] or \
+                    [c for c in range(2, W - 2) if ok(c, floor_r) and far(c, floor_r) >= 3]
+            if floor:
+                picks.append((rng.choice(floor), floor_r))
+            ledges = sorted({(c, r) for sc, sr in route if ck["top"] < sr < floor_r
+                             for c in surface(int(sc), sr) for r in [sr] if far(c, r) >= 2})
+            if ledges:
+                picks.append(rng.choice(ledges))
+            elif len(floor) > 1:
+                picks.append((rng.choice([c for c in floor if c != picks[0][0]]), floor_r))
+        elif ck["kind"] == "filler" and rng.random() < climb_chance:
+            route = {(s[0], s[1]) for path in ck["paths"].values() for s in path if s[0] != "plat"}
+            spots = [(c, r) for r in range(ck["top"] + 2, ck["bottom"] - 1) for c in range(2, W - 2)
+                     if grid[r + 1][c] == "-" and ok(c, r) and all(rr != r or abs(c - rc) >= 1 for rc, rr in route)]
+            if spots:
+                picks.append(rng.choice(spots))
+        for c, r in picks:
+            grid[r - 2 if r >= 2 and grid[r - 2][c] == "." else r - 1][c] = "b"

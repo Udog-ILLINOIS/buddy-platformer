@@ -403,6 +403,13 @@ class RoleAction:
             levers = {s.id: s.on for s in w.switches if s.kind == "lever" and s.wire.startswith(f"{ctx['chunk']}:")}
             if self.levers0 is None:
                 self.levers0 = levers
+                # solving the room a second time (after a restart, or fetching a partner who fell
+                # back in): the lever is still flipped from the first time, so leave it alone
+                spot, facing = self.args[0], self.args[1]
+                if spot[0] != "plat" and any(s.kind == "lever" and s.on and s.ty == spot[1]
+                                             and s.tx == spot[0] + facing for s in w.switches):
+                    self.finished = True
+                    return Action()
             if levers != self.levers0:  # judged by what happened, not by what we pressed
                 self.finished = True
                 return Action()
@@ -456,6 +463,8 @@ class RoleAction:
                 return Action()
             key = next((it for it in w.items if it.active and it.chunk == ctx["chunk"] and it.held_by is None), None)
             if key is None:
+                if not any(it.active and it.chunk == ctx["chunk"] for it in w.items):
+                    self.finished = True  # the key was used up the first time this room was solved
                 return Action()
             col, row = (key.x + key.w / 2) // T, feet_row(key)
             if self.nav is None or self.nav.done(w, p) or self.nav.targets[-1].col != col:

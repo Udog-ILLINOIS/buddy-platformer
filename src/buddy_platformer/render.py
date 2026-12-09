@@ -144,6 +144,7 @@ class Renderer:
         self.shake_t = 0
         self.shake_amp = 0
         self.squash = {}         # player id -> (frames left, +1 landed / -1 jumped)
+        self.mood = {}           # player id -> (mood: +1 heart / -1 cloud / 0, frame it changed)
         self._prev = None
         self._ticked = None
         self._rng = random.Random(1234)  # private: never touches the sim's randomness
@@ -476,10 +477,13 @@ class Renderer:
         """Draw a character, squashed or stretched for a few frames after landing / jumping."""
         x, y = round(p.x), round(p.y) - cy
         sq = self.squash.get(p.id) if self.juice else None
-        if sq is None:
+        stomped = getattr(p, "stomped", 0)
+        if sq is None and not stomped:
             self.draw_person(s, p, x, y, frame)
             return
-        k = sq[0] / 7 * sq[1]  # +: squash (wide, short), -: stretch (thin, tall)
+        k = sq[0] / 7 * sq[1] if sq else 0.0  # +: squash (wide, short), -: stretch (thin, tall)
+        if stomped:  # stomped flat by the partner (social rules), springing back at the end
+            k = max(k, 1.6 * min(1.0, stomped / 8))
         sx, sy = 1 + 0.28 * k, 1 - 0.28 * k
         sp = self._sprite
         sp.fill((0, 0, 0, 0))
@@ -517,6 +521,55 @@ class Renderer:
         pygame.draw.rect(s, self.KEY, (x + 4, y + 2, 6, 2))
         pygame.draw.rect(s, self.KEY, (x + 7, y + 4, 1, 2))
         pygame.draw.rect(s, self.KEY, (x + 9, y + 4, 1, 2))
+
+    def draw_berry(self, s, x: int, y: int, frame: int) -> None:
+        """A berry floating just above head height (x, y = its tile's corner)."""
+        y += round(1.5 * math.sin(frame / 14 + x))
+        red, dark, leaf = (226, 62, 84), (150, 30, 58), (96, 190, 96)
+        pygame.draw.circle(s, dark, (x + 8, y + 8), 4)
+        pygame.draw.circle(s, red, (x + 8, y + 7), 3)
+        s.fill((255, 190, 200), (x + 6, y + 5, 1, 1))
+        s.fill(leaf, (x + 7, y + 2, 3, 2))
+        s.fill(leaf, (x + 9, y + 1, 1, 1))
+
+    def draw_mood(self, s, world, p, cy: int, frame: int) -> None:
+        """How this character has been treated by the other: a heart, a grumpy cloud, or nothing.
+        Pops for a moment whenever it changes."""
+        soc = getattr(world, "social", None)
+        if soc is None:
+            return
+        t = soc.treatment(of=p.id, by=1 - p.id)
+        mood = 1 if t >= 0.3 else -1 if t <= -0.3 else 0
+        old = self.mood.get(p.id, (0, -999))
+        if mood != old[0]:
+            old = self.mood[p.id] = (mood, frame)
+        age = frame - old[1]
+        if mood == 0 or age < 0:
+            return
+        pop = max(0, 8 - age) // 2  # grows out of the head for a few frames
+        x = round(p.x + p.w / 2)
+        y = round(p.y) - cy - 14 - (7 if p.holding else 0) - pop + round(math.sin(frame / 16 + p.id))
+        if y < -8 or y > C.VIEW_H:
+            return
+        big = 1 if age < 8 else 0
+        if mood > 0:
+            col, hi = (238, 70, 104), (255, 170, 190)
+            r = 2 + big
+            pygame.draw.circle(s, col, (x - r + 1, y), r)
+            pygame.draw.circle(s, col, (x + r - 1, y), r)
+            pygame.draw.polygon(s, col, [(x - 2 * r + 1, y + 1), (x + 2 * r - 1, y + 1), (x, y + 2 * r + 2)])
+            s.fill(hi, (x - r, y - 1, 1, 1))
+        else:
+            col, dark = (118, 122, 140), (70, 74, 92)
+            pygame.draw.circle(s, col, (x - 3, y + 1), 3 + big)
+            pygame.draw.circle(s, col, (x + 1, y - 1), 3 + big)
+            pygame.draw.circle(s, col, (x + 4, y + 1), 2 + big)
+            s.fill(col, (x - 4, y + 1, 9, 3))
+            s.fill(dark, (x - 3, y, 2, 1))   # frowning brows
+            s.fill(dark, (x + 1, y, 2, 1))
+            if (frame // 10) % 3 == 0:        # a little rain
+                s.fill((120, 170, 230), (x - 2, y + 5, 1, 2))
+                s.fill((120, 170, 230), (x + 2, y + 6, 1, 2))
 
     def draw_chute(self, s, ch, cy: int, frame: int) -> None:
         """A wooden trapdoor with a bobbing down-arrow: stand on it to drop back into the room below."""
@@ -721,6 +774,11 @@ class Renderer:
             if world.chute_open(ch):
                 self.draw_chute(s, ch, cy, fr)
 
+        taken = getattr(world, "berry_taken", {})
+        for b in getattr(world, "berries", ()):
+            if r0 <= b["r"] <= r1 and b["id"] not in taken:
+                self.draw_berry(s, b["c"] * T, b["r"] * T - cy, fr)
+
         for p in world.platforms:
             x, y = round(p.x), round(p.y) - cy
             if y < -T or y > C.VIEW_H + T:
@@ -747,6 +805,7 @@ class Renderer:
                 else:
                     pts = [(ax, C.VIEW_H - 3), (ax - 5, C.VIEW_H - 10), (ax + 5, C.VIEW_H - 10)]
                 self.draw_offscreen_arrow(s, p, pts)
+            self.draw_mood(s, world, p, cy, fr)
 
         for it in world.items:
             if it.active and -T < it.y - cy < C.VIEW_H + T:
@@ -808,12 +867,17 @@ class Renderer:
 
 def hud_info(world: World, human: int, buddy: str, text: str = "") -> dict:
     """What the HUD shows. `text` is the classic one-line version."""
-    return {
+    info = {
         "text": text,
         "chips": [("Height", f"{world.height_of(world.players[human]):.0f}"), ("Best", f"{world.best_height:.0f}"),
                   ("Section", str(world.max_chunk)), ("You", "blue" if human == 0 else "orange"), ("Buddy", buddy)],
         "keys": "Tab swap   B buddy   R restart",
     }
+    if getattr(world, "social_rules", False):  # each player's berries
+        mine, theirs = world.players[human].berries, world.players[1 - human].berries
+        info["chips"].append(("Berries", f"you {mine}  buddy {theirs}"))
+        info["text"] = f"{text}   Berries: you {mine}, buddy {theirs}"
+    return info
 
 
 def draw_names(r: Renderer, win, world: World, names: dict, human: int, bubble: tuple | None = None) -> None:

@@ -282,6 +282,79 @@ def test_render_and_snapshot():
     assert len(snap["switches"]) < 40, "snapshot should only hold nearby things"
 
 
+def social_mini(rows, social=True):
+    rows = [r.ljust(len(rows[0]), ".") for r in rows]
+    return World(Level("test", 0, rows, [{"name": "t", "kind": "puzzle", "top": 0, "bottom": len(rows) - 1,
+                                         "spawn": [[1, 1], [2, 1]]}], [], social=social))
+
+
+def test_social_rules():
+    """Steal, stomp, lift, berries and the kindness tracker (level flag `social`); off without it."""
+    room = ["#..........#", "#..........#", "#..........#", "#.12.K.....#", "############"]
+    for social in (True, False):
+        w = social_mini(room, social)
+        a, b = w.players
+        run(w, [N, R], 40)
+        assert b.holding, "orange walks into the key"
+        b.x = a.x + 14
+        run(w, [N, N], 3)
+        a.facing = 1
+        ev = run(w, [P, N], 1) + run(w, [N, N], 60)
+        if not social:
+            assert b.holding and not any(e[0] in ("steal", "social") for e in ev), "old rules: a punch never takes the key"
+            assert "berries" not in w.snapshot() and w.social is None
+            continue
+        assert ["steal", 0, 1, "key0"] in ev and a.holding == "key0" and not b.holding, "a punch steals the key"
+        assert w.social.treatment(of=1, by=0) < -0.3 and w.social.treatment(of=0, by=1) == 0
+        assert w.social.count(0, "steal") == 1
+        from buddy_platformer.social import Kindness
+
+        again = Kindness.from_dict(w.social.to_dict())
+        assert again.treatment(of=1, by=0) == w.social.treatment(of=1, by=0), "the tracker round-trips"
+    # boost-jumping off a head squashes the partner; the boost still works
+    w = social_mini(["#..........#"] * 5 + ["#.12....b..#", "############"])
+    a, b = w.players
+    a.x, a.y = spawn_xy(5, 5, a.w, a.h)
+    b.x, b.y = spawn_xy(5, 3, b.w, b.h)
+    run(w, [N, N], 40)
+    ev = run(w, [N, J], 3)
+    assert ["stomp", 1, 0] in ev and any(e[0] == "boost" for e in ev) and a.stomped
+    x0 = a.x
+    run(w, [Action(right=True, jump=True), N], 10)
+    assert a.on_ground and abs((a.x - x0) / 10 - C.RUN_SPEED * C.STOMP_SPEED) < 0.01, "squashed: slow, no jumping"
+    # a berry is taken by touching it, once; with the partner right there that is hogging
+    ev = run(w, [R, N], 80)
+    assert ["berry", 0, 0] in ev and a.berries == 1 and w.snapshot()["berries"] == {"counts": [1, 0], "left": []}
+    assert w.social.count(0, "berry_hog") == 1
+    # punched up onto a ledge = lift
+    w = social_mini(["#..........#", "#..........#", "#....----..#", "#..........#", "#..........#", "#.12.......#", "############"])
+    a, b = w.players
+    a.x, a.y = spawn_xy(3, 5, a.w, a.h)
+    b.x, b.y = spawn_xy(4, 5, b.w, b.h)
+    run(w, [N, N], 5)
+    a.facing = 1
+    ev = run(w, [P, N], 1) + run(w, [N, N], 120)
+    assert ["lift", 0, 1] in ev and w.social.treatment(of=1, by=0) > 0.3
+    # only the v3 and solo towers have the rules and berries
+    assert build_tower(1, rooms="v3").social and build_tower(1, rooms="solo").social
+    assert not build_tower(1).social and not build_tower(1, rooms="v2").social
+    assert not any("b" in row for row in build_tower(1).map)
+    lv = build_tower(1, rooms="v3")
+    assert lv.map == build_tower(1, rooms="v3").map and sum(row.count("b") for row in lv.map) >= 80
+
+
+def test_persona_kind_is_scripted():
+    """A persona pair with kindness 1 / reciprocity 0 plays exactly like the scripted bot;
+    a selfish pair still clears the room."""
+    from buddy_platformer.bench import run_puzzle
+
+    base = run_puzzle("scripted", 200, 0, rooms="v3")
+    kind = run_puzzle("persona:k=1,r=0", 200, 0, rooms="v3")
+    mean = run_puzzle("persona:k=0,r=0", 200, 0, rooms="v3")
+    assert base["success"] and kind["success"] and kind["frames"] == base["frames"]
+    assert mean["success"], "selfish personas are slower, never stuck"
+
+
 def test_styles_are_render_only():
     """Every art style draws, and drawing (juice included) never changes the simulation."""
     import pygame

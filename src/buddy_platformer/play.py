@@ -49,6 +49,9 @@ MESSAGES = {
     "pickup": "Got the key: too heavy to jump. Dotted line = punch throws it to your partner", "teleport": "Whoosh", "boost": None, "spring": None,
     "item_home": "The key went back home",
     "spike_reset": "Spikes! Section restarted",
+    # social rules (v3 / solo towers)
+    "steal": "Key snatched!", "stomp": "Squashed!", "shove": "Shoved off!", "lift": "Lifted up!",
+    "fetch": "Back down to fetch a buddy", "abandon": "Somebody got left behind...",
 }
 
 
