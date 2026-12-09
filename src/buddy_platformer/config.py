@@ -90,5 +90,7 @@ ENERGY_CARRY_AT = 75.0   # touch an energy with at least this much: you carry it
 ENERGY_AUTO_EAT = 50.0   # carrying one and dropping below this: you eat it
 HOG_NEED = 50.0          # taking an energy while the partner (same section) is below this and below you = hogging
 HOARD_FRAMES = 300       # carrying one for this long while the partner is tired = hoarding
+GIFT_RANGE = 12          # a spare thrown with the partner this close (tiles across / up-down) floats to them
+GIFT_RANGE_Y = 8
 DROP_FRAMES = 12         # down: fall through the thin platform you stand on
 ABANDON_FRAMES = 600    # a puzzle room ahead of your partner for 10 s = abandon

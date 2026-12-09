@@ -576,20 +576,33 @@ class World:
             ev.append(["eat", p.id, "gift" if gift_from is not None else "found"])
 
     def throw_energy(self, p: Player, ev: list) -> None:
+        """A spare energy is light: thrown towards a partner within reach it floats to them (it
+        homes in, through anything); with nobody in reach it is a short toss."""
         g = Item("energy", -1, p.x + p.w / 2 - 4, p.y - 9, 8, 8)
-        aim = self.aim_throw(p, g)
-        if aim is None:
-            g.kb_vx, g.vy = p.facing * C.TOSS_VX + p.vx * 0.5, -C.TOSS_VY
-        else:
-            g.kb_vx, g.vy = aim
+        o = self.players[1 - p.id]
+        homing = abs(o.x - p.x) <= C.GIFT_RANGE * T and abs(o.y - p.y) <= C.GIFT_RANGE_Y * T
+        g.kb_vx, g.vy = (0.0, -2.0) if homing else (p.facing * C.TOSS_VX + p.vx * 0.5, -C.TOSS_VY)
         p.carry, p.hoard = False, 0
-        self.sparks.append({"g": g, "by": p.id, "t": 0, "chunk": self.chunk_at(p)})
-        ev.append(["throw_energy", p.id, aim is not None])
+        self.sparks.append({"g": g, "by": p.id, "t": 0, "chunk": self.chunk_at(p), "home": homing})
+        ev.append(["throw_energy", p.id, homing])
 
     def update_sparks(self, ev: list) -> None:
         for s in list(self.sparks):
             g = s["g"]
             s["t"] += 1
+            if s.get("home"):  # float to the partner
+                o = self.players[1 - s["by"]]
+                dx, dy = (o.x + o.w / 2) - (g.x + 4), (o.y + 6) - (g.y + 4)
+                d = max(1.0, (dx * dx + dy * dy) ** 0.5)
+                sp = min(4.0, 1.0 + s["t"] * 0.15)
+                g.kb_vx, g.vy = 0.8 * g.kb_vx + 0.2 * sp * dx / d, 0.8 * g.vy + 0.2 * sp * dy / d
+                g.x += g.kb_vx
+                g.y += g.vy
+                if overlap(pad(o.rect(), C.CATCH_PAD), g.rect()) or s["t"] > 300:
+                    self.sparks.remove(s)
+                    ev.append(["gift", s["by"], o.id])
+                    self.take_energy(o, self.chunk_at(o), ev, gift_from=s["by"])
+                continue
             g.vy = min(g.vy + C.GRAVITY, C.MAX_FALL)
             _, hx = self.move_x(g, g.kb_vx, static_only=True, allow_push=False)
             _, hy, _ = self.move_y(g, g.vy, static_only=True)

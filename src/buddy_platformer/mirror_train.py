@@ -67,14 +67,16 @@ def collect_tower(seed: int, rooms: int = 10, rep: int = 0) -> dict:
 
     rng = random.Random(f"mirror:{seed}:{rep}")
     w = World(load_level(seed=seed, rooms="v3"), seed=seed)
+    from .mirror_persona import TraitChooser, attach
+
     bots = persona_pair(w, (0.5, 0.0), (0.5, 0.0), seed=seed + 7919 * rep)
+    tr = OpportunityTracker()
     pols = []
     for b in bots:
-        pol = TraitPolicy(rng.random(), rng, reciprocal=rng.choice([0.0, 0.0, 0.5, 1.0]))
-        b.policy = pol
+        pol = TraitChooser(rng.random(), rng, reciprocal=rng.choice([0.0, 0.0, 0.5, 1.0]))
+        attach(b, tr, pol, random.Random(f"opp:{seed}:{rep}:{b.pid}"))
         pols.append(pol)
     change = [rng.randrange(3, rooms) if rng.random() < 0.5 else None for _ in bots]
-    tr = OpportunityTracker()
     d = bots[0].dir
     cleared, t0 = 0, time.process_time()
     ks = [[p.k] for p in pols]

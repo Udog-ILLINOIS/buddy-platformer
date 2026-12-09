@@ -757,19 +757,15 @@ class PersonaBot:
             yield nav.step(w, p, self.planner)
 
     def m_gift(self):
-        """Throw my spare energy to the partner: step clear of them (a punch in reach is a punch),
-        face them, punch."""
+        """Throw my spare energy to the partner (it floats to them): punch facing away from them,
+        so the punch can't hit them."""
         w, p, o = self.w, self.me, self.other
-        for _ in range(120):
+        for _ in range(60):
             if not p.carry:
                 return
-            dx = center_x(o) - center_x(p)
-            if abs(dx) < 2.5 * T:
-                yield Action(left=dx > 0, right=dx < 0)  # back off a little
-                continue
-            face = 1 if dx > 0 else -1
-            if p.facing != face:
-                yield Action(left=face < 0, right=face > 0)
+            away = -1 if center_x(o) > center_x(p) else 1
+            if p.facing != away:
+                yield Action(left=away < 0, right=away > 0)
                 continue
             yield Action(punch=not p.prev_punch)
 

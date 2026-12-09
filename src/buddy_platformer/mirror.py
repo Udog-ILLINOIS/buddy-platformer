@@ -99,8 +99,8 @@ class OpportunityTracker:
                         self.open.pop(key, None)  # the need went away: no decision
             # -- gift: I carry a spare, my partner is low and close
             key = ("gift", pid, "carry")
-            if (p.carry and o.energy < C.ENERGY_AUTO_EAT and abs(cx(p) - cx(o)) <= 10 * T
-                    and abs(feet_row(p) - feet_row(o)) <= 4):
+            if (p.carry and o.energy < C.ENERGY_AUTO_EAT and abs(p.x - o.x) <= C.GIFT_RANGE * T
+                    and abs(p.y - o.y) <= C.GIFT_RANGE_Y * T):
                 if key not in self.open:
                     self.open[key] = {"t0": f}
             if key in self.open:
@@ -271,7 +271,8 @@ SAY_MIRROR = {
 
 
 class MirrorPolicy:
-    """PersonaBot.policy: my chance to take an opportunity = what my partner would do there."""
+    """The buddy's model of its partner: P(selfish) per category, from a predictor fed with the
+    partner's decisions (and its own, for the GRU). mirror_persona.MirrorChooser acts on it."""
 
     def __init__(self, predictor, partner: int, gain: float = 1.0):
         self.pred = predictor
@@ -289,19 +290,17 @@ class MirrorPolicy:
                 self.pred.observe(cat, s)
             self.seen += pid == self.partner
 
+    def p_selfish(self, cat) -> float:
+        ps = self.pred.p_selfish(cat)
+        return min(1.0, max(0.0, 0.5 + (ps - 0.5) * self.gain))
+
     def friendliness(self) -> float:
         cats = ("energy", "gift", "fetch", "wait")
-        return 1 - sum(self.pred.p_selfish(c) for c in cats) / len(cats)
+        return 1 - sum(self.p_selfish(c) for c in cats) / len(cats)
 
-    def chance(self, bot, act, teacher_p):
-        if act not in PERSONA_CAT:
-            return teacher_p
-        cat, take_is_selfish = PERSONA_CAT[act]
-        ps = self.pred.p_selfish(cat)
-        ps = min(1.0, max(0.0, 0.5 + (ps - 0.5) * self.gain))
-        p = ps if take_is_selfish else 1 - ps
-        if self.seen and (ps > 0.65 or ps < 0.35):
-            msg = SAY_MIRROR.get((cat, ps > 0.5))
+    def note(self, cat, selfish, frame):
+        """The buddy just decided: say why (once it has seen you choose)."""
+        if self.seen:
+            msg = SAY_MIRROR.get((cat, bool(selfish)))
             if msg:
-                self.say, self.say_t = msg, bot.w.frame
-        return p
+                self.say, self.say_t = msg, frame

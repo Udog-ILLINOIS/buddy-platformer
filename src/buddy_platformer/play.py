@@ -146,6 +146,10 @@ def main() -> None:
     social_file = MODELS / f"{args.social_model}.pkl"
     skill_file = MODELS / f"{args.skill_model}.pkl"
 
+    from .mirror import OpportunityTracker
+
+    tracker = OpportunityTracker()  # your choices (and buddy's) at every chance to help or take
+
     def make_buddy(mode):
         if mode == "kind":
             from .personas import Director, PersonaBot
@@ -156,7 +160,11 @@ def main() -> None:
                            director=Director(world, control=(1 - human,)))
             mfile = MODELS / f"{args.mirror_model}.pkl"
             pred = GRUPredictor(mfile) if mfile.exists() and args.mirror_model != "counts" else CountsPredictor()
-            b.policy = MirrorPolicy(pred, partner=human, gain=args.mirror_gain)
+            from .mirror_persona import MirrorChooser, attach
+
+            mp = MirrorPolicy(pred, partner=human, gain=args.mirror_gain)
+            attach(b, tracker, MirrorChooser(mp))
+            b.mirror = mp
             b.clumsy = args.clumsy
             b.name = "kind"
             return b
@@ -193,9 +201,6 @@ def main() -> None:
     last_train_frame, last_cleared = 0, 0
     model_version = 0
     renderer = make_renderer(world, args.style, juice=not args.no_juice)
-    from .mirror import OpportunityTracker
-
-    tracker = OpportunityTracker()  # your choices (and buddy's) at every chance to help or take
     renderer.follow(world, human, snap=True)
     debug = False
     flash, flash_t = "", 0
@@ -255,7 +260,7 @@ def main() -> None:
         decisions = tracker.update(world, events)
         if decisions:
             if buddy.name == "kind":
-                buddy.policy.feed(decisions)
+                buddy.mirror.feed(decisions)
             events = events + [["decision", d[1], d[2], d[3]] for d in decisions]
         if log:
             log.frame(state, actions, sources, human, events)
@@ -340,8 +345,8 @@ def main() -> None:
             names = {human: "YOU", 1 - human: "PAL" if buddy.name == "pal" else "BUDDY"}
         pal_says = ((1 - human, buddy.bot.say()) if buddy.name == "pal" and not args.watch else
                     (1 - human, buddy.dir.bot.say()) if buddy.name == "kind" and not args.watch else None)
-        if buddy.name == "kind" and buddy.policy.say and world.frame - buddy.policy.say_t < 200:
-            pal_says = (1 - human, buddy.policy.say)  # what it has learned from you, as it acts on it
+        if buddy.name == "kind" and buddy.mirror.say and world.frame - buddy.mirror.say_t < 200:
+            pal_says = (1 - human, buddy.mirror.say)  # what it has learned from you, as it acts on it
         draw_names(renderer, window, world, names, human, pal_says)
 
         who = (f"{buddy.name}{f' v{model_version}' if buddy.name == 'learned' else ''}"
@@ -352,7 +357,7 @@ def main() -> None:
                f"Buddy: {who} (B changes)   R: restart")
         info = hud_info(world, human, who, hud)
         if buddy.name == "kind":
-            fr = buddy.policy.friendliness()
+            fr = buddy.mirror.friendliness()
             info["chips"].append(("Buddy sees you as", f"{'friend' if fr >= 0.5 else 'rival'} {round(100 * fr)}%"))
         renderer.ui_hud(window, info)
         if hint_t:
