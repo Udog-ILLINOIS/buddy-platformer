@@ -223,6 +223,18 @@ class World:
         for ck, parts in sorted(tele_parts.items()):
             for (ac, ar, locked), (bc, br, _) in zip(parts["in"], parts["out"]):
                 self.teleporters.append(Teleporter(len(self.teleporters), ck, (ac, ar), (bc, br), locked))
+        # one-way trapdoors on top of each puzzle room's ceiling, by the side walls: once someone has
+        # climbed out, standing on one drops you back to the room's floor (to fetch a stuck partner).
+        # Kept out of snapshot(): the models never see them.
+        self.chutes = []
+        if getattr(lv, "chutes", False):
+            for ck, ch in enumerate(lv.chunks):
+                if ch["kind"] != "puzzle":
+                    continue
+                r = ch["top"]
+                for c in (1, self.cols - 2):
+                    if self.grid[r][c] in ("", ".") and self.grid[r + 1][c] == "#":
+                        self.chutes.append({"chunk": ck, "at": (c, r), "to": tuple(ch["spawn"][0 if c == 1 else 1])})
         self.platforms = []
         for i, p in enumerate(lv.platforms):
             wire = p.get("wire")
@@ -752,6 +764,30 @@ class World:
                     self.update_items([])
                 ev.append(["teleport", tp.id, p.id])
 
+    def chute_open(self, ch) -> bool:
+        return self.max_chunk > ch["chunk"]
+
+    def update_chutes(self, ev: list) -> None:
+        for p in self.players:
+            cx, cy = p.x + p.w / 2, p.y + p.h / 2
+            hit = None
+            for ch in self.chutes:
+                if self.chute_open(ch):
+                    r = Teleporter.door_rect(ch["at"])
+                    if r[0] <= cx <= r[0] + r[2] and r[1] <= cy <= r[1] + r[3] and p.on_ground:
+                        hit = ch
+            if hit is None:
+                p.chute_charge = 0
+                continue
+            p.chute_charge = getattr(p, "chute_charge", 0) + 1
+            if p.chute_charge >= C.TELEPORT_FRAMES:
+                p.x, p.y = spawn_xy(*hit["to"], p.w, p.h)
+                p.vx = p.vy = p.kb_vx = 0.0
+                p.chute_charge = 0
+                if p.holding:
+                    self.update_items([])
+                ev.append(["chute", hit["chunk"], p.id])
+
     # ------------------------------------------------------------------- step
     def step(self, actions: list[Action]) -> list:
         ev: list = []
@@ -846,6 +882,8 @@ class World:
         self.update_items(ev)
         self.update_locks(ev)
         self.update_teleporters(ev)
+        if self.chutes:
+            self.update_chutes(ev)
         self.update_switches(ev)
         self.update_crumble(ev)
         for p in self.players:

@@ -518,6 +518,20 @@ class Renderer:
         pygame.draw.rect(s, self.KEY, (x + 7, y + 4, 1, 2))
         pygame.draw.rect(s, self.KEY, (x + 9, y + 4, 1, 2))
 
+    def draw_chute(self, s, ch, cy: int, frame: int) -> None:
+        """A wooden trapdoor with a bobbing down-arrow: stand on it to drop back into the room below."""
+        c, r = ch["at"]
+        x, y = c * T, (r + 1) * T - cy
+        if y < -2 * T or y > C.VIEW_H + T:
+            return
+        wood, dark, glow = (150, 100, 60), (90, 58, 34), (255, 222, 140)
+        pygame.draw.rect(s, dark, (x + 1, y - 3, T - 2, 4))
+        pygame.draw.rect(s, wood, (x + 2, y - 2, T - 4, 2))
+        bob = int(2 * math.sin(frame / 12))
+        ax, ay = x + T // 2, y - 12 + bob
+        pygame.draw.polygon(s, glow, [(ax - 4, ay), (ax + 4, ay), (ax, ay + 5)])
+        pygame.draw.rect(s, glow, (ax - 1, ay - 5, 3, 5))
+
     def draw_teleporter_end(self, s, tp, end, cy: int, frame: int, charge: float) -> None:
         rx, ry, rw, rh = Teleporter.door_rect(end)
         x, y = rx, ry - cy
@@ -702,6 +716,10 @@ class Renderer:
                     if p.tele_charge and r[0] <= cx <= r[0] + r[2] and r[1] <= cyy <= r[1] + r[3]:
                         charge = max(charge, p.tele_charge / C.TELEPORT_FRAMES)
                 self.draw_teleporter_end(s, tp, end, cy, fr, charge)
+
+        for ch in getattr(world, "chutes", ()):
+            if world.chute_open(ch):
+                self.draw_chute(s, ch, cy, fr)
 
         for p in world.platforms:
             x, y = round(p.x), round(p.y) - cy

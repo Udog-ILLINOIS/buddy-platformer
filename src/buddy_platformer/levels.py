@@ -31,6 +31,7 @@ class Level:
     chunks: list[dict]
     platforms: list[dict] = field(default_factory=list)
     throw_cap: bool = False  # keys fly at most config.THROW_MAX_RISE up (room sets v3 and solo)
+    chutes: bool = False     # one-way trapdoors back down into cleared puzzle rooms (room set v3)
 
     @property
     def rows(self) -> int:

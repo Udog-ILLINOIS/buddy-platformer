@@ -719,4 +719,5 @@ def assemble(seed: int, sequence: list, rooms: str = "v1") -> Level:
             if ch != ".":
                 grid[r][c] = ch
     return Level(name=f"tower_s{seed}" if rooms == "v1" else f"tower_{rooms}_s{seed}", seed=seed, map=["".join(r) for r in grid], chunks=chunks,
-                 platforms=platforms, throw_cap=rooms in THROW_CAP_ROOMS)
+                 platforms=platforms, throw_cap=rooms in THROW_CAP_ROOMS,
+                 chutes=rooms == "v3")
