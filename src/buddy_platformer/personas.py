@@ -26,9 +26,12 @@ so reciprocity 0 is a fixed character and reciprocity 1 mirrors how it has been 
 A persona with kindness 1 and reciprocity 0 never rolls a selfish act and only helps when the
 partner is actually stuck, so next to a competent partner it plays exactly like the scripted bot.
 
-Never stuck: selfish acts stop after CALM seconds in a section (and after 4 per section), a
-displaced persona walks back to the spot it was holding, and the Director presses R (reset_chunk)
-when a section takes too long or when somebody is stranded in a room and nobody comes.
+Never stuck: selfish acts stop after CALM seconds in a section (and after 4 per section, and for
+good in a section that needed an R); berry detours are only taken if one jump gets me back, and
+every detour ends with a walk back to where it began ("return"); a persona that still can't get
+back presses R (reset_chunk) after 15 s without progress, and the Director presses R when a
+section takes too long (75 s in a room, 30 s in a climb) or somebody is stranded in a room and
+nobody comes for 25 s.
 
 `bot.social_act` is the persona's current social intention (for labelling):
   none | steal | shove | stomp | berry | abandon | lift | fetch | wait | return | stranded | tossback
@@ -44,7 +47,9 @@ from .world import Action, World, overlap
 T = C.TILE
 CALM = 30 * 60        # frames in one section after which a persona stops being selfish there
 RESET = 75 * 60       # frames in one section after which the Director presses R
+RESET_CLIMB = 30 * 60  # same for a climb (they take ~7 s)
 STRAND_R = 25 * 60    # stranded in a room with nobody coming: R after this long
+LOST_R = 15 * 60      # a persona that can't get back from its detour, and nothing moves on: R after this long
 ACTS_PER_STAGE = 4
 SOCIAL_ACTS = ("none", "steal", "shove", "stomp", "berry", "abandon", "lift", "fetch", "wait", "return",
                "stranded", "tossback")
@@ -75,7 +80,7 @@ class Director:
         self.epoch = 0             # bumps when a room is started over (manoeuvres abort)
         self.stage_seen = None
         self.stage_t = 0
-        self.calm_room = None      # a room that needed an R: no more selfishness in it
+        self.calm_room = None      # a section that needed an R: no more selfishness in it
         self.stranded = None       # {"pid", "room", "t"}: a player stuck in a room the other has left
         self.inside = [0, 0]
         self.best_y = [0.0, 0.0]
@@ -148,8 +153,9 @@ class Director:
                 self.stranded = None
         else:
             self.stranded, self.inside = None, [0, 0]
-        if self.auto_reset and self.stage_t > RESET and (self.stage_t - RESET) % 3600 == 1:
-            self.press_r(room if self.kind(room) == "puzzle" else S)
+        limit = RESET if self.kind(S) == "puzzle" else RESET_CLIMB
+        if self.auto_reset and self.stage_t > limit and (self.stage_t - limit) % 3600 == 1:
+            self.press_r(S)  # this section has taken far too long: start it over
 
 
 class PersonaBot:
@@ -166,6 +172,7 @@ class PersonaBot:
         self.man = None            # the running manoeuvre (a generator of Actions)
         self.man_sig = None
         self.home = None           # where I was (and what the script had me doing) when it started
+        self.lost = None           # (epoch, stage, frame): a detour I couldn't get back from
         self.cd: dict[str, int] = {}
         self.ready_at = 0
         self.acts_stage = (None, 0)
@@ -203,8 +210,7 @@ class PersonaBot:
     def selfish(self) -> float:
         """s = 1 - k_eff, or 0 once this section has gone on long enough."""
         d = self.dir
-        room = d.bot.stage if d.kind(d.bot.stage) == "puzzle" else None
-        if d.stage_t > CALM or (room is not None and room == d.calm_room):
+        if d.stage_t > CALM or d.bot.stage == d.calm_room:
             return 0.0
         if self.acts_stage[0] == d.bot.stage and self.acts_stage[1] >= ACTS_PER_STAGE:
             return 0.0
@@ -217,6 +223,7 @@ class PersonaBot:
         self.o_still = self.o_still + 1 if (o.on_ground and abs(o.vx) < 0.1 and abs(o.kb_vx) < 0.1) else 0
         sig = (self.dir.epoch, self.dir.bot.resets, getattr(w, "spike_resets", 0))
         if self.man is not None and sig != self.man_sig:
+            self.home = None
             self.stop()  # the room was started over under us
         if self.man is None and w.frame >= self.ready_at and p.on_ground and not p.stomped and w.frame % 4 == self.pid:
             name, gen = self.pick()
@@ -238,6 +245,15 @@ class PersonaBot:
                 self.stop(done=True)
                 if self.man is not None:  # walking back to where the script left me
                     return next(self.man, None) or Action()
+        if self.lost is not None and self.man is None:
+            # a detour left me somewhere the script can't use: if nothing moves on, restart the room
+            d, nav = self.dir, self.my_nav()
+            if self.lost[:3] != (d.epoch, d.bot.stage, d.bot.phase) or d.kind(d.bot.stage) != "puzzle":
+                self.lost = None  # things moved on: fine
+            elif d.auto_reset and (w.frame - self.lost[3] > LOST_R or (nav is not None and nav.failures >= 6)):
+                self.lost = None
+                d.press_r(d.bot.stage)
+                return Action()
         st = self.dir.stranded
         if st is not None and st["pid"] == self.pid:
             self.social_act = "stranded"
@@ -267,22 +283,36 @@ class PersonaBot:
         for nav in (bot.navs.get(self.pid), getattr((bot.actions or {}).get(self.pid), "nav", None)):
             if nav is not None:
                 nav.seq = []
-        # pick my part of the recipe up again: back to the spot if I was posted somewhere,
-        # otherwise start my current step over from wherever I am now
+        if done and name in ("berry", "shove", "lift") and self.home:
+            # a detour ends where it began: the script's plans for me still hold from there
+            self.man = self.m_return(self.home)
+            self.man_sig = (self.dir.epoch, bot.resets, getattr(self.w, "spike_resets", 0))
+            self.social_act = "return"
+        elif name in ("berry", "shove", "lift", "stomp", "return"):
+            self.resync()
+
+    def resync(self) -> None:
+        """Back from a detour (or it was cut short): pick my part of the recipe up again."""
+        w, p, bot = self.w, self.me, self.dir.bot
+        home, self.home = self.home, None
         ra = bot.actions.get(self.pid) if self.dir.in_recipe() else None
-        if done and name in ("berry", "shove", "lift", "stomp") and ra is not None and self.home:
-            if ra.finished or ra.kind in ("hold", "base", "lever", "throw", "catch", "launch", "fly"):
-                if name != "stomp":
-                    self.man = self.m_return((ra, self.home[1], self.home[2]))
-                    self.man_sig = (self.dir.epoch, bot.resets, getattr(self.w, "spike_resets", 0))
-                    self.social_act = "return"
-                    self.anchor = (ra, self.home[1], self.home[2]) if ra.kind == "hold" else None
-            elif ra is self.home[0]:
-                role = next((r for r, i in bot.roles.items() if i == self.pid), None)
-                spec = self.w.level.chunks[bot.stage]["recipe"][bot.phase].get(role)
-                if spec is not None:
-                    bot.actions[self.pid] = RoleAction(spec, self.pid, 1 - self.pid, lenient=False,
-                                                       partner_human=(1 - self.pid) not in bot.control)
+        if home is None or ra is None:
+            return
+        back = feet_row(p) == home[2] and abs(center_x(p) - home[1]) <= 8
+        if ra.kind == "hold":
+            self.anchor = (ra, home[1], home[2])
+        if back:
+            return
+        self.cd["return"] = w.frame + 240
+        if ra is home[0] and not ra.finished and ra.kind in ("go", "boost", "grab", "push", "enter"):
+            # couldn't get back: start my current step over from wherever I am now
+            role = next((r for r, i in bot.roles.items() if i == self.pid), None)
+            spec = w.level.chunks[bot.stage]["recipe"][bot.phase].get(role)
+            if spec is not None:
+                bot.actions[self.pid] = RoleAction(spec, self.pid, 1 - self.pid, lenient=False,
+                                                   partner_human=(1 - self.pid) not in bot.control)
+        # if that leaves me stuck, I'm the one who presses R (see act)
+        self.lost = (self.dir.epoch, bot.stage, bot.phase, w.frame)
 
     def roll(self, name: str, prob: float) -> bool:
         """One decision per opportunity: a refusal holds for a few seconds."""
@@ -351,7 +381,7 @@ class PersonaBot:
                 if tries < 0 or tries >= 3:
                     self.berries_seen.add(b["id"])  # not interested / out of reach
                 else:
-                    nav = self.hop(Target(col=b["c"], row=self.berry_stand(b)))
+                    nav = self.hop(Target(col=b["c"], row=self.berry_stand(b)), back=True)
                     if nav is not None:
                         self.berries_seen.add(b["id"])
                         return "berry", self.m_berry(b, nav)
@@ -366,9 +396,12 @@ class PersonaBot:
                     return "lift", self.m_punch(dr, want_rise=1)
         return None, None
 
-    def my_target(self):
+    def my_nav(self):
         bot = self.dir.bot
-        nav = getattr(bot.actions.get(self.pid), "nav", None) if self.dir.in_recipe() else bot.navs.get(self.pid)
+        return getattr(bot.actions.get(self.pid), "nav", None) if self.dir.in_recipe() else bot.navs.get(self.pid)
+
+    def my_target(self):
+        nav = self.my_nav()
         if nav is None or nav.idx >= len(nav.targets):
             return None
         return nav.targets[nav.idx]
@@ -449,9 +482,9 @@ class PersonaBot:
                 return r
         return b["r"] + 2
 
-    def hop(self, t: Target, exact: bool = True):
+    def hop(self, t: Target, exact: bool = True, back: bool = False):
         """A Nav to a target I can reach right now (same ledge, or one planned jump), else None:
-        a persona only goes for what is within easy reach."""
+        a persona only goes for what is within easy reach. back: and only if one jump gets me back."""
         w, p = self.w, self.me
         nav = Nav([t], exact_last=exact)
         if at_target(w, p, t):
@@ -459,6 +492,14 @@ class PersonaBot:
         seq = self.planner.plan(w, self.pid, t)
         if seq is None:
             return None
+        if back:
+            sim = w.clone()
+            for a in seq:
+                acts = [Action(), Action()]
+                acts[self.pid] = a
+                sim.step(acts)
+            if self.planner.plan(sim, self.pid, Target(col=(center_x(p) - T / 2) / T, row=feet_row(p))) is None:
+                return None
         nav.seq = list(seq)
         return nav
 
@@ -529,7 +570,11 @@ class PersonaBot:
             if not o.holding or (p.on_ground and feet_row(p) == feet_row(o)):
                 break
             if nav is None or (o.on_ground and nav.targets[0].row != feet_row(o)):
+                fails = nav.failures if nav is not None else 0
                 nav = Nav([Target(col=int(center_x(o) // T), row=feet_row(o))], exact_last=False)
+                nav.failures = fails
+            if nav.failures >= 3:
+                break  # can't get at them
             yield nav.step(w, p, self.planner)
         if o.holding:
             dr = 1 if center_x(o) > center_x(p) else -1
@@ -594,6 +639,8 @@ class PersonaBot:
                 return
             if nav.done(w, p):
                 break
+            if nav.failures >= 2:
+                return
             yield nav.step(w, p, self.planner)
         else:
             return
@@ -614,18 +661,17 @@ class PersonaBot:
         path = [t for t in path if t.row < feet_row(p)] or path[-1:]
         nav = Nav(path, exact_last=False, climb=True)
         while bot.stage == room and self.dir.stranded is None:
-            yield Action() if nav.done(w, p) else nav.step(w, p, self.planner)
+            yield Action() if nav.done(w, p) or nav.failures >= 4 else nav.step(w, p, self.planner)
 
-    def m_return(self, anchor):
+    def m_return(self, home):
+        """Back to where a detour began (or to the spot I was holding). home = (role action, x, row)."""
         w, p = self.w, self.me
-        ra, x, row = anchor
-        nav = Nav([Target(col=(x - T / 2) / T, row=row)], exact_last=True)
+        self.home = home
+        nav = Nav([Target(col=(home[1] - T / 2) / T, row=home[2])], exact_last=True)
         for _ in range(300):
-            if nav.done(w, p) or (self.dir.bot.actions or {}).get(self.pid) is not ra:
+            if nav.done(w, p) or nav.failures >= 2:
                 return
             yield nav.step(w, p, self.planner)
-        self.anchor = None  # can't get back there: where I am now will have to do
-        self.cd["return"] = w.frame + 240
 
     def m_fetch(self, room: int):
         """Walk to the nearest trapdoor on the room's roof and ride it down to the partner."""
@@ -634,7 +680,7 @@ class PersonaBot:
         ch = min(chutes, key=lambda ch: abs((ch["at"][0] + 0.5) * T - center_x(p)))
         nav = Nav([Target(col=ch["at"][0], row=ch["at"][1])], exact_last=True)
         for _ in range(20 * 60):
-            if d.stranded is None or d.inside_room(p, room):
+            if d.stranded is None or d.inside_room(p, room) or nav.failures >= 8:
                 return
             yield Action() if nav.done(w, p) else nav.step(w, p, self.planner)
 

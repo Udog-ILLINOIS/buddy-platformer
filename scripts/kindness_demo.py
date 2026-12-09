@@ -27,12 +27,12 @@ sys.path.insert(0, str(ROOT / "src"))
 ACTS = ["steal", "shove", "stomp", "abandon", "berry_hog", "lift", "fetch", "pass", "wait"]
 
 
-def run_tower(spec0: str, spec1: str, seed: int, rooms: int, room_budget: int) -> dict:
+def run_tower(spec0: str, spec1: str, seed: int, rooms: int, room_budget: int, wall_limit: float = 900) -> dict:
     from buddy_platformer.levels import load_level
     from buddy_platformer.personas import persona_pair
     from buddy_platformer.world import World
 
-    t0 = time.time()
+    t0 = time.process_time()
     w = World(load_level(seed=seed, rooms="v3"), seed=seed)
     bots = persona_pair(w, spec0, spec1, seed=seed)
     d = bots[0].dir
@@ -55,13 +55,20 @@ def run_tower(spec0: str, spec1: str, seed: int, rooms: int, room_budget: int) -
             worst, last = max(worst, w.frame - last), w.frame
         if len(cleared_at) >= rooms:
             break
+        if f % 600 == 0 and time.process_time() - t0 > wall_limit:
+            break  # (planning around a stall is slow: give up after --wall CPU seconds, report where)
     soc = w.social.summary()
     return {"pair": f"{spec0}+{spec1}", "seed": seed, "rooms": rooms, "cleared": len(cleared_at),
             "frames": w.frame, "room_frames": [b - a for a, b in zip([0] + cleared_at, cleared_at)],
             "worst_room_s": round(worst / 60, 1), "restarts": d.resets + d.bot.resets,
             "events": events, "counts": soc["counts"], "treatment": soc["treatment"],
             "berries": [p.berries for p in w.players], "intent_frames": intents,
-            "wall_s": round(time.time() - t0, 1)}
+            "stopped_at": None if len(cleared_at) >= rooms else {
+                "stage": d.bot.stage, "name": w.level.chunks[d.bot.stage]["name"], "phase": d.bot.phase,
+                "stage_s": round(d.stage_t / 60), "acts": [b.social_act for b in bots],
+                "roles": [(a.kind, a.finished) for a in (d.bot.actions or {}).values()],
+                "pos": [[round(p.x / 16, 1), int((p.y + p.h - 1) // 16), w.chunk_at(p)] for p in w.players]},
+            "cpu_s": round(time.process_time() - t0, 1)}
 
 
 def _job(a):
@@ -77,6 +84,7 @@ def main() -> None:
     ap.add_argument("--pairs", default="persona:k=1,r=1+persona:k=0;persona:k=1,r=1+persona:k=1;persona:k=0,r=1+persona:k=0,r=1",
                     help="extra seat0+seat1 pairs, separated by ;")
     ap.add_argument("--budget", type=int, default=150, help="seconds allowed per room before calling it a deadlock")
+    ap.add_argument("--wall", type=float, default=900, help="give up on a tower after this many CPU seconds")
     ap.add_argument("--workers", type=int, default=8)
     ap.add_argument("--out", default=str(ROOT / "data" / "results" / "kindness_demo.jsonl"))
     a = ap.parse_args()
@@ -85,16 +93,22 @@ def main() -> None:
     name = lambda k: f"persona:k={k:g},r={a.r:g}"
     pairs = [(name(k0), name(k1)) for i, k0 in enumerate(ks) for k1 in ks[i:]]
     pairs += [tuple(p.split("+", 1)) for p in a.pairs.split(";") if p]
-    jobs = [(p0, p1, s, a.rooms, a.budget * 60) for p0, p1 in pairs for s in range(lo, hi + 1)]
+    jobs = [(p0, p1, s, a.rooms, a.budget * 60, a.wall) for p0, p1 in pairs for s in range(lo, hi + 1)]
 
     from concurrent.futures import ProcessPoolExecutor
 
-    with ProcessPoolExecutor(a.workers) as ex:
-        rows = list(ex.map(_job, jobs))
+    from concurrent.futures import as_completed
+
     Path(a.out).parent.mkdir(parents=True, exist_ok=True)
-    with open(a.out, "a") as fh:
-        for r in rows:
+    rows = []
+    with ProcessPoolExecutor(a.workers) as ex, open(a.out, "a") as fh:
+        for fut in as_completed([ex.submit(_job, j) for j in jobs]):
+            r = fut.result()
+            rows.append(r)
             fh.write(json.dumps(r) + "\n")
+            fh.flush()
+            print(f"  {len(rows)}/{len(jobs)}  {r['pair']} seed {r['seed']}: {r['cleared']}/{r['rooms']} rooms, "
+                  f"{r['frames'] / 60:.0f} s of play ({r['cpu_s']:.0f} s cpu)", file=sys.stderr, flush=True)
 
     print(f"{hi - lo + 1} v3 towers x {a.rooms} rooms per pair   (seat 0 = blue, seat 1 = orange)")
     head = (f"{'pair (blue + orange)':<38}{'cleared':>9}{'s/room':>8}{'worst':>7}{'R':>4}  "
@@ -117,7 +131,9 @@ def main() -> None:
     print("acts are blue's/orange's counts (how each treated the other); treated = final treatment of that "
           "character by the other, mean over towers, in [-1, 1]")
     dead = [r for r in rows if r["cleared"] < r["rooms"]]
-    print("deadlocks:", len(dead), [(r["pair"], r["seed"], r["cleared"]) for r in dead] if dead else "")
+    print("towers not finished:", len(dead))
+    for r in dead:
+        print("  ", r["pair"], "seed", r["seed"], "cleared", r["cleared"], r["stopped_at"])
 
 
 if __name__ == "__main__":
