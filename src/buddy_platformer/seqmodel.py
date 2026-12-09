@@ -323,6 +323,7 @@ def main():
     p.add_argument("--epochs", type=int, default=12)
     p.add_argument("--seed", type=int, default=0)
     p.add_argument("--name", default=None)
+    p.add_argument("--data", default=None, help="training npz (default data/skill_bot.npz)")
     f = sub.add_parser("finetune")
     f.add_argument("--base", default="skill_gru_dag4")
     f.add_argument("--new", default="data/skill_solo.npz")
@@ -342,7 +343,7 @@ def main():
         return
 
     out = MODELS / f"{a.name or 'skill_' + a.arch}.pkl"
-    b = train(a.arch, a.epochs, seed=a.seed, out=out)
+    b = train(a.arch, a.epochs, seed=a.seed, data_path=a.data, out=out)
     print(f"saved {out.name}: held-out top-1 {b['test_top1']:.3f}")
 
 

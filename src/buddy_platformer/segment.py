@@ -38,6 +38,7 @@ T = C.TILE
 STOP_MIN = 12     # frames standing still = a stop (as goals.STOP_MIN)
 NEAR = 1.5        # tiles: stops this close on one floor, soon after each other, are one stop
 MERGE_GAP = 60
+CLIMB_EXIT = True  # climb frames are labelled with the climb's exit (as the bot's labels are)
 REACT = 30        # standing at the spot already: this many frames before the act belong to it
 MAXBACK = 600     # an act never claims more than 10 s before it happens
 GO_HORIZON = 1200  # a stop further ahead than this is not "where I'm going"
@@ -283,6 +284,22 @@ def label_run(tr: Track, me: int, a: int, b: int, end: str, levers, buttons, chu
                 continue
             move[k] = (K["go"], col, row) if kind == 0 else (K["plat"], ref, row) if kind == 1 else \
                 (K["head"], None, None)
+
+    if CLIMB_EXIT:
+        # In a climb the scripted bot's label is the climb's destination (the router finds the jumps),
+        # so label every human frame in a climb the same way: where I first set foot above this climb,
+        # not the ledge edge I pause on before each jump (that taught the model to shuffle tile by tile).
+        ej, ec = None, None
+        for k in range(a, b + 1):
+            ck = tr.pl[k][me][9]
+            if chunks[ck]["kind"] not in ("filler", "landing"):
+                continue
+            top = chunks[ck]["top"]
+            if ec != ck or ej is None or ej <= k:
+                ec = ck
+                ej = next((j for j in range(k + 1, b + 1) if tr.pl[j][me][2] and tr.row(j, me) < top), None)
+            if ej is not None and tr.row(ej, me) >= top - 2:
+                move[k] = (K["go"], tr.cx(ej, me), tr.row(ej, me))
 
     def approach(ka, lb):
         """Where the walk that ends in an act at ka began."""

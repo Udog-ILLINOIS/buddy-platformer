@@ -474,6 +474,27 @@ class SkillBuddy:
         cands, dyn = affordances(self.space, w, state, me)
         ctx = flat_features(state, self.space.smap, me)[:N_CTX]
         s = self.model.score(skill_features(self.space, w, state, me, cands, dyn, ctx, self.still))
+        # stuck watchdog: heading somewhere but not moving for 2.5 s -> that area is off the menu for 10 s
+        # (otherwise the model can pick an unreachable decoy ledge, or its neighbour tiles, forever)
+        p = w.players[me]
+        x, y = cx_of(p), _feet_row(p.y)
+        an = getattr(self, "anchor", None)
+        if an is None or abs(x - an[0]) > 1.5 or y != an[1]:
+            self.anchor = an = (x, y, w.frame)
+        if self.cur is not None and self.cur[0] == K["go"] and w.frame - an[2] >= 150 \
+                and (abs(self.cur[1] - x) > 1.5 or self.cur[2] != y):
+            self.unreach = {t: e for t, e in getattr(self, "unreach", {}).items() if e > w.frame}
+            for dc in range(-3, 4):
+                for dr in (-1, 0, 1):
+                    self.unreach[(int(self.cur[1]) + dc, self.cur[2] + dr)] = w.frame + 600
+            self.anchor = (x, y, w.frame)
+            self.cur = None
+        bad = {t for t, e in getattr(self, "unreach", {}).items() if e > w.frame}
+        if bad:
+            s = np.array(s, float)
+            for i, c in enumerate(cands):
+                if c[0] == K["go"] and (int(c[1]), c[2]) in bad:
+                    s[i] = -1e9
         j = int(np.argmax(s))
         if self.cur is not None and self.cur[0] in (K["go"], K["plat"], K["head"]) \
                 and not w.players[me].on_ground:
