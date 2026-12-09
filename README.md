@@ -28,9 +28,15 @@ DAgger corrections). R: restart the section. Esc: quit (the session is saved to
 | `--style` | look |
 |---|---|
 | `classic` | the original flat slate look (default) |
-| `cozy` | dusk in the treetops: grassy soil, planks, lanterns, hooded climbers, rounded cream panels |
+| `cozy` | dusk in the treetops: grassy soil, planks, lanterns, hooded climbers, rounded cream panels; the look changes as you climb (below) |
 | `neon` | arcade night: dark blocks with glowing edges, robots, bloom + scanlines, pixel-font HUD |
 | `paper` | a squared notebook page: ink outlines, pencil hatching, marker colours, sticky-note HUD |
+
+`cozy` shifts with altitude (`heights.py`): mushroom glade -> treetops at dusk -> misty cliffs with
+waterfalls -> cloud islands at sunset -> starry night with aurora and floating lanterns, then back and
+forth between dusk and night in endless towers. Palettes, tile decoration, backdrops and ambient
+particles blend over ~14 tiles. Screenshots: `docs/styles/cozy_heights/`, made with e.g.
+`harness shot --style cozy --rooms v3 --frame 0 --chunk 9`.
 
 Screenshots (same frame of the same autoplay): `docs/styles/<style>.png`. All art is drawn in
 code (`render.py` = classic + shared juice, `styles.py` = the others). Juice works in every style
@@ -63,4 +69,4 @@ on the spot the buddy is heading for.
   the bot's jump planner does the moving. Retrains in a child process while you play
 - `learn.py` the older per-frame key-press learner (a baseline)
 - `evaluate.py` trains every model on your logs and lets each play both characters
-- `render.py` (classic look, juice, HUD), `styles.py` (cozy / neon / paper), `play.py`, `logger.py`, `harness.py`, `simulate.py`
+- `render.py` (classic look, juice, HUD), `styles.py` (cozy / neon / paper), `heights.py` (cozy's biomes by altitude), `play.py`, `logger.py`, `harness.py`, `simulate.py`
