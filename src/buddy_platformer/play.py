@@ -56,6 +56,15 @@ MESSAGES = {
 }
 
 
+# your choices at opportunities (mirror.OpportunityTracker): buddy learns these
+DECISION_SAY = {
+    ("energy", 0): "You left that energy for buddy  (+)", ("energy", 1): "You took the energy buddy needed  (-)",
+    ("gift", 0): "You shared your spare  (+)", ("gift", 1): "You kept your spare while buddy was low  (-)",
+    ("fetch", 0): "You went back for buddy  (+)", ("fetch", 1): "You left buddy behind  (-)",
+    ("wait", 0): "You waited for buddy  (+)", ("wait", 1): "You climbed on without buddy  (-)",
+    ("steal", 1): "You stole the key  (-)",
+}
+
 # kindness feedback (social rules): who did what to whom, as it is scored
 SOCIAL_SAY = {
     "berry_hog": "took an energy the other needed more  (-)", "steal": "stole the key  (-)",
@@ -78,6 +87,9 @@ def main() -> None:
     ap.add_argument("--skill-model", default="skill_gru_dag4", help="model file in data/models for --buddy skill")
     ap.add_argument("--social-model", default="social_gru",
                     help="learned social policy in data/models for --buddy kind (treats you as you treat it)")
+    ap.add_argument("--mirror-model", default="mirror_gru",
+                    help="--buddy kind: the model of you it mirrors (data/models), or 'counts'")
+    ap.add_argument("--mirror-gain", type=float, default=1.5, help="--buddy kind: >1 exaggerates the mirroring")
     ap.add_argument("--meanness", type=float, default=0.0, help="--buddy kind: shift towards selfish (>0) or kind (<0)")
     ap.add_argument("--no-prior", action="store_true", help="buddy learns from your play only (no prior)")
     ap.add_argument("--watch", action="store_true", help="the bot plays both characters")
@@ -137,13 +149,13 @@ def main() -> None:
         if mode == "kind":
             from .personas import Director, PersonaBot
 
-            b = PersonaBot(world, 1 - human, kindness=0.5, reciprocity=1.0, seed=args.seed,
-                           director=Director(world, control=(1 - human,)))
-            if social_file.exists():
-                from .social_policy import SocialPolicy
+            from .mirror import CountsPredictor, GRUPredictor, MirrorPolicy
 
-                b.policy = SocialPolicy(social_file)
-                b.policy.bias = args.meanness
+            b = PersonaBot(world, 1 - human, kindness=0.5, reciprocity=0.0, seed=args.seed,
+                           director=Director(world, control=(1 - human,)))
+            mfile = MODELS / f"{args.mirror_model}.pkl"
+            pred = GRUPredictor(mfile) if mfile.exists() and args.mirror_model != "counts" else CountsPredictor()
+            b.policy = MirrorPolicy(pred, partner=human, gain=args.mirror_gain)
             b.name = "kind"
             return b
         if mode == "skill" and skill_file.exists():
@@ -179,6 +191,9 @@ def main() -> None:
     last_train_frame, last_cleared = 0, 0
     model_version = 0
     renderer = make_renderer(world, args.style, juice=not args.no_juice)
+    from .mirror import OpportunityTracker
+
+    tracker = OpportunityTracker()  # your choices (and buddy's) at every chance to help or take
     renderer.follow(world, human, snap=True)
     debug = False
     flash, flash_t = "", 0
@@ -235,6 +250,11 @@ def main() -> None:
             sources = [buddy.name, buddy.name]
             sources[human] = "human"
         events = world.step(actions)
+        decisions = tracker.update(world, events)
+        if decisions:
+            if buddy.name == "kind":
+                buddy.policy.feed(decisions)
+            events = events + [["decision", d[1], d[2], d[3]] for d in decisions]
         if log:
             log.frame(state, actions, sources, human, events)
         # pal: leaves once you've done --pal puzzles together (and you're between puzzles)
@@ -287,6 +307,8 @@ def main() -> None:
             elif ev[0] == "social" and SOCIAL_SAY.get(ev[1]):
                 who = "You" if ev[2] == human else "Buddy"
                 flash, flash_t = f"{who} {SOCIAL_SAY[ev[1]]}", 120
+            elif ev[0] == "decision" and ev[1] == human and DECISION_SAY.get((ev[2], ev[3])):
+                flash, flash_t = DECISION_SAY[(ev[2], ev[3])], 120
             elif ev[0] == "eat" and ev[2] != "gift":
                 flash, flash_t = ("Energy +1/3" if ev[1] == human else "Buddy ate an energy"), 60
             elif ev[0] == "carry":
@@ -316,6 +338,8 @@ def main() -> None:
             names = {human: "YOU", 1 - human: "PAL" if buddy.name == "pal" else "BUDDY"}
         pal_says = ((1 - human, buddy.bot.say()) if buddy.name == "pal" and not args.watch else
                     (1 - human, buddy.dir.bot.say()) if buddy.name == "kind" and not args.watch else None)
+        if buddy.name == "kind" and buddy.policy.say and world.frame - buddy.policy.say_t < 200:
+            pal_says = (1 - human, buddy.policy.say)  # what it has learned from you, as it acts on it
         draw_names(renderer, window, world, names, human, pal_says)
 
         who = (f"{buddy.name}{f' v{model_version}' if buddy.name == 'learned' else ''}"
@@ -324,7 +348,11 @@ def main() -> None:
         hud = (f"Height {world.height_of(world.players[human]):.0f}  (best {world.best_height:.0f})   "
                f"Section {world.max_chunk}   You: {'blue' if human == 0 else 'orange'} (Tab swaps)   "
                f"Buddy: {who} (B changes)   R: restart")
-        renderer.ui_hud(window, hud_info(world, human, who, hud))
+        info = hud_info(world, human, who, hud)
+        if buddy.name == "kind":
+            fr = buddy.policy.friendliness()
+            info["chips"].append(("Buddy sees you as", f"{'friend' if fr >= 0.5 else 'rival'} {round(100 * fr)}%"))
+        renderer.ui_hud(window, info)
         if hint_t:
             renderer.ui_hint(window, hint)
             hint_t -= 1
