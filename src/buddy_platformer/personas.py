@@ -183,6 +183,8 @@ class PersonaBot:
         self.abandoned_room = None
         self.o_still = 0
         self.log: list = []        # [frame, act] for every manoeuvre started
+        self.policy = None         # a learned social policy (social_policy.SocialPolicy): its chance() replaces mine
+        self.record = None         # called (bot, act, my p) at every opportunity (data for the policy)
 
     # the benchmark sets the section to start from
     @property
@@ -207,12 +209,16 @@ class PersonaBot:
         k = (1 - self.reciprocity) * self.kindness + self.reciprocity * (t + 1) / 2
         return min(1.0, max(0.0, k))
 
-    def selfish(self) -> float:
-        """s = 1 - k_eff, or 0 once this section has gone on long enough."""
+    def may_misbehave(self) -> bool:
+        """The never-stuck guards: no selfish acts once a section has gone on long enough."""
         d = self.dir
         if d.stage_t > CALM or d.bot.stage == d.calm_room:
-            return 0.0
-        if self.acts_stage[0] == d.bot.stage and self.acts_stage[1] >= ACTS_PER_STAGE:
+            return False
+        return not (self.acts_stage[0] == d.bot.stage and self.acts_stage[1] >= ACTS_PER_STAGE)
+
+    def selfish(self) -> float:
+        """s = 1 - k_eff, or 0 once this section has gone on long enough."""
+        if not self.may_misbehave():
             return 0.0
         return 1.0 - self.k_eff()
 
@@ -314,11 +320,19 @@ class PersonaBot:
         # if that leaves me stuck, I'm the one who presses R (see act)
         self.lost = (self.dir.epoch, bot.stage, bot.phase, w.frame)
 
+    def chance(self, name: str, prob: float) -> float:
+        """The probability of taking this opportunity: mine (from kindness), or the learned policy's."""
+        if self.record is not None:
+            self.record(self, name, prob)
+        if self.policy is not None:
+            return self.policy.chance(self, name, prob)
+        return prob
+
     def roll(self, name: str, prob: float) -> bool:
         """One decision per opportunity: a refusal holds for a few seconds."""
-        if prob <= 0 or self.w.frame < self.cd.get(name, 0):
+        if self.w.frame < self.cd.get(name, 0) or (prob <= 0 and self.policy is None):
             return False
-        if self.rng.random() < prob:
+        if self.rng.random() < self.chance(name, prob):
             return True
         self.cd[name] = self.w.frame + 240
         return False
@@ -336,7 +350,8 @@ class PersonaBot:
             if st["pid"] == self.pid:
                 return None, None
             if self.fetch_plan is None or self.fetch_plan[0] != self.strand_id():
-                self.fetch_plan = (self.strand_id(), self.rng.random() < k, 60 + int(240 * (1 - k)))
+                pf = self.chance("fetch", k)
+                self.fetch_plan = (self.strand_id(), self.rng.random() < pf, 60 + int(240 * (1 - pf)))
             _, will, delay = self.fetch_plan
             if will and st["t"] >= delay and d.chute_open(st["room"]) and not d.inside_room(p, st["room"]):
                 return "fetch", self.m_fetch(st["room"])
@@ -353,7 +368,7 @@ class PersonaBot:
             self.anchor = None
         s = self.selfish()
         busy = ra is not None and ra.kind in ("catch", "fly", "base") and not ra.finished
-        if s > 0 and not busy and not p.holding:
+        if (s > 0 or (self.policy is not None and self.may_misbehave())) and not busy and not p.holding:
             sp = s ** 1.5
             if (o.holding and o.on_ground and abs(center_x(o) - center_x(p)) <= 12 * T
                     and abs(feet_row(o) - feet_row(p)) <= 4 and self.roll("steal", sp)):
@@ -377,7 +392,8 @@ class PersonaBot:
                 near = abs(center_x(o) - (b["c"] + 0.5) * T) <= 4 * T and abs(o.y - b["r"] * T) <= 4 * T
                 tries = self.berry_want.get(b["id"])
                 if tries is None:  # one decision per berry
-                    tries = self.berry_want[b["id"]] = 0 if self.rng.random() < (sp if near else 0.6 * s) else -1
+                    pb = self.chance("berry", sp if near else 0.6 * s)
+                    tries = self.berry_want[b["id"]] = 0 if self.rng.random() < pb else -1
                 if tries < 0 or tries >= 3:
                     self.berries_seen.add(b["id"])  # not interested / out of reach
                 else:
@@ -387,7 +403,7 @@ class PersonaBot:
                         return "berry", self.m_berry(b, nav)
                     self.berry_want[b["id"]] = tries + 1
                     self.cd["berry_try"] = w.frame + 120
-        if k > 0 and not busy and not p.holding and d.kind(bot.stage) == "filler" and d.no_gain[o.id] >= 300:
+        if (k > 0 or self.policy is not None) and not busy and not p.holding and d.kind(bot.stage) == "filler" and d.no_gain[o.id] >= 300:
             nav = bot.navs.get(o.id)
             t = nav.targets[nav.idx] if nav is not None and nav.idx < len(nav.targets) else None
             if t is not None and t.plat is None and t.row <= feet_row(o) - 2 and w.frame >= self.cd.get("lift", 0):

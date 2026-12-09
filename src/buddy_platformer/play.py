@@ -60,10 +60,13 @@ def main() -> None:
     ap.add_argument("--seed", type=int, default=0, help="which tower to build")
     ap.add_argument("--rooms", choices=["v1", "v2", "v3", "solo"], default="v3",
                     help="tower variant: v1 = the original rooms, v2 = the shorter rooms, solo = endless one-player climb")
-    ap.add_argument("--buddy", choices=["skill", "goal", "learned", "idle", "scripted"], default="skill",
+    ap.add_argument("--buddy", choices=["kind", "skill", "goal", "learned", "idle", "scripted"], default="skill",
                     help="who takes over when the pal leaves")
     ap.add_argument("--pal", type=int, default=0, help="puzzles the green pal plays with you first")
     ap.add_argument("--skill-model", default="skill_gru_dag4", help="model file in data/models for --buddy skill")
+    ap.add_argument("--social-model", default="social_gru",
+                    help="learned social policy in data/models for --buddy kind (treats you as you treat it)")
+    ap.add_argument("--meanness", type=float, default=0.0, help="--buddy kind: shift towards selfish (>0) or kind (<0)")
     ap.add_argument("--no-prior", action="store_true", help="buddy learns from your play only (no prior)")
     ap.add_argument("--watch", action="store_true", help="the bot plays both characters")
     ap.add_argument("--watch-model", metavar="NAME",
@@ -111,10 +114,23 @@ def main() -> None:
         import pickle
 
         goal_model = GoalModel.from_blob(trainer.space, pickle.load(open(MODELS / "prior.pkl", "rb")))
-    modes = ["skill", "goal", "learned", "scripted", "idle"]
+    modes = ["kind", "skill", "goal", "learned", "scripted", "idle"]
+    social_file = MODELS / f"{args.social_model}.pkl"
     skill_file = MODELS / f"{args.skill_model}.pkl"
 
     def make_buddy(mode):
+        if mode == "kind":
+            from .personas import Director, PersonaBot
+
+            b = PersonaBot(world, 1 - human, kindness=0.5, reciprocity=1.0, seed=args.seed,
+                           director=Director(world, control=(1 - human,)))
+            if social_file.exists():
+                from .social_policy import SocialPolicy
+
+                b.policy = SocialPolicy(social_file)
+                b.policy.bias = args.meanness
+            b.name = "kind"
+            return b
         if mode == "skill" and skill_file.exists():
             from .skills import SkillBuddy, load_chooser
 
