@@ -960,8 +960,10 @@ class World:
                 continue
             if v.on_ground:
                 rise = row0 - int((v.y + v.h - 1) // T)
-                if abs(rise) >= C.LAUNCH_ROWS:
-                    ev.append(["lift" if rise > 0 else "shove", by, vid])
+                needs_launch = any(a[0] == "launch" for ph in self.level.chunks[self.chunk_at(v)].get("recipe", ())
+                                   for a in ph.values())
+                if abs(rise) >= C.LAUNCH_ROWS and not (rise < 0 and needs_launch):
+                    ev.append(["lift" if rise > 0 else "shove", by, vid])  # (a launch that falls short: no shove)
                 del self.launched[vid]
             elif self.frame - f0 > 600:
                 del self.launched[vid]

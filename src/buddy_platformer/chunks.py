@@ -493,8 +493,16 @@ def key_relay_v3() -> CB:
     return b
 
 
-TEACH_ORDER_V3 = [key_door_v3 if f is key_door_intro else key_relay_v3 if f is key_relay else f
-                  for f in TEACH_ORDER]
+def launch_v3() -> CB:
+    """launch with a wider landing: the far ledge reaches back to col 11, so a plain standing punch
+    lands you even if you don't steer (still 4 rows up: no jump makes it)."""
+    b = launch()
+    b.hline(6, 11, 14)
+    return b
+
+
+TEACH_ORDER_V3 = [key_door_v3 if f is key_door_intro else key_relay_v3 if f is key_relay
+                  else launch_v3 if f is launch else f for f in TEACH_ORDER]
 ROOM_SETS = {"v1": TEACH_ORDER, "v2": TEACH_ORDER_V2, "v3": TEACH_ORDER_V3}
 THROW_CAP_ROOMS = ("v3", "solo")  # room sets played with the short key throw
 SOCIAL_ROOMS = ("v3", "solo")     # room sets with the social rules (levels.Level.social) and berries

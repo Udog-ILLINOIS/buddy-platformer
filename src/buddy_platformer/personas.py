@@ -86,6 +86,7 @@ class Director:
         self.best_y = [0.0, 0.0]
         self.no_gain = [0, 0]      # frames since each player last gained height in this section
         self.resets = 0
+        self.idle = 0              # frames nobody has moved (playing with a person)
 
     def act(self) -> list:
         if self.frame != self.w.frame:
@@ -128,6 +129,17 @@ class Director:
     def watch(self) -> None:
         w, bot = self.w, self.bot
         S = bot.stage
+        # playing with a person: if nobody has moved for 5 s in a room, my side tries again (go back
+        # one step of the plan: back into position for the throw / launch / boost)
+        if len(bot.control) == 1 and self.in_recipe():
+            still = all(p.on_ground and abs(p.vx) < 0.1 for p in w.players)
+            self.idle = self.idle + 1 if still else 0
+            if self.idle >= 300 and bot.phase > 0:
+                self.idle = 0
+                bot.phase -= 1
+                bot.start_phase()
+        else:
+            self.idle = 0
         if S != self.stage_seen:
             self.stage_seen, self.stage_t = S, 0
             self.best_y = [p.y for p in w.players]
