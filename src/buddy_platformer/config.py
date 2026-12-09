@@ -75,4 +75,16 @@ STOMP_VY = 4.0          # landing on your partner's head at least this fast squa
 STOMP_FRAMES = 40       # squashed: no jumping, slow walking
 STOMP_SPEED = 0.5
 LAUNCH_ROWS = 2         # a punched partner landing this many rows higher = lift, lower = shove
+# energy (social rules): moving costs energy, berries refill it, standing still recharges slowly.
+# Tired (below ENERGY_TIRED): slower, and jumps too low for a 2-tile ledge.
+ENERGY_MAX = 100.0
+ENERGY_WALK = 0.04       # per frame walking on the ground
+ENERGY_JUMP = 3.5        # per jump
+ENERGY_REST = 0.12       # per frame standing still (after ENERGY_REST_AFTER frames)
+ENERGY_REST_AFTER = 30
+ENERGY_TIRED = 30.0
+TIRED_SPEED = 0.75
+TIRED_JUMP = 0.85        # apex 2.75 -> ~2 tiles
+BERRY_ENERGY = 45.0
+HOG_MARGIN = 10.0        # a berry taken with this much more energy than the partner (same section) = hogged
 ABANDON_FRAMES = 600    # a puzzle room ahead of your partner for 10 s = abandon

@@ -51,7 +51,7 @@ RESET_CLIMB = 30 * 60  # same for a climb (they take ~7 s)
 STRAND_R = 25 * 60    # stranded in a room with nobody coming: R after this long
 LOST_R = 15 * 60      # a persona that can't get back from its detour, and nothing moves on: R after this long
 ACTS_PER_STAGE = 4
-SOCIAL_ACTS = ("none", "steal", "shove", "stomp", "berry", "abandon", "lift", "fetch", "wait", "return",
+SOCIAL_ACTS = ("none", "eat", "rest", "steal", "shove", "stomp", "berry", "abandon", "lift", "fetch", "wait", "return",
                "stranded", "tossback")
 
 
@@ -183,6 +183,7 @@ class PersonaBot:
         self.abandoned_room = None
         self.o_still = 0
         self.log: list = []        # [frame, act] for every manoeuvre started
+        self.resting = False
         self.policy = None         # a learned social policy (social_policy.SocialPolicy): its chance() replaces mine
         self.record = None         # called (bot, act, my p) at every opportunity (data for the policy)
 
@@ -260,6 +261,13 @@ class PersonaBot:
                 self.lost = None
                 d.press_r(d.bot.stage)
                 return Action()
+        if w.social_rules and self.man is None and p.on_ground and not p.holding:
+            if p.energy < C.ENERGY_TIRED:
+                self.resting = True
+            if self.resting and p.energy < 60:
+                self.social_act = "rest"
+                return Action()  # out of breath: stand still and get it back
+            self.resting = False
         st = self.dir.stranded
         if st is not None and st["pid"] == self.pid:
             self.social_act = "stranded"
@@ -368,6 +376,15 @@ class PersonaBot:
             self.anchor = None
         s = self.selfish()
         busy = ra is not None and ra.kind in ("catch", "fly", "base") and not ra.finished
+        if (w.social_rules and p.energy < 50 and not busy and not p.holding
+                and p.energy <= o.energy + C.HOG_MARGIN and w.frame >= self.cd.get("berry_try", 0)):
+            b = self.berry_near()  # hungry, and not taking it from a hungrier partner: eat (no social weight)
+            if b is not None:
+                nav = self.hop(Target(col=b["c"], row=self.berry_stand(b)), back=True)
+                if nav is not None:
+                    self.berries_seen.add(b["id"])
+                    return "eat", self.m_berry(b, nav)
+                self.cd["berry_try"] = w.frame + 120
         if (s > 0 or (self.policy is not None and self.may_misbehave())) and not busy and not p.holding:
             sp = s ** 1.5
             if (o.holding and o.on_ground and abs(center_x(o) - center_x(p)) <= 12 * T
@@ -389,7 +406,10 @@ class PersonaBot:
                     return "stomp", self.m_stomp(t, nav)
             b = self.berry_near()
             if b is not None and w.frame >= self.cd.get("berry_try", 0):
-                near = abs(center_x(o) - (b["c"] + 0.5) * T) <= 4 * T and abs(o.y - b["r"] * T) <= 4 * T
+                if w.social_rules:  # energy rules: a hog is a berry taken from a partner who needs it more
+                    near = p.energy > o.energy + C.HOG_MARGIN
+                else:
+                    near = abs(center_x(o) - (b["c"] + 0.5) * T) <= 4 * T and abs(o.y - b["r"] * T) <= 4 * T
                 tries = self.berry_want.get(b["id"])
                 if tries is None:  # one decision per berry
                     pb = self.chance("berry", sp if near else 0.6 * s)

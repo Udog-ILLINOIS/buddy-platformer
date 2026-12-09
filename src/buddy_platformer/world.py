@@ -85,6 +85,8 @@ class Player(Body):
     prev_y: float = 0.0
     stomped: int = 0   # social rules: frames left squashed (no jumping, half walk speed)
     berries: int = 0   # social rules: berries collected
+    energy: float = 100.0  # social rules: see config ENERGY_*
+    rest: int = 0          # frames standing still (energy recharges after a moment)
 
 
 @dataclass
@@ -333,6 +335,7 @@ class World:
             p.jump_rising = False
             p.tele_charge, p.tele_lock = 0, False
             p.stomped = 0
+            p.energy = max(p.energy, C.ENERGY_TIRED + 20)  # a fresh start is never a tired one
             if p.holding:
                 self.items[int(p.holding[3:])].held_by = None
                 p.holding = None
@@ -549,6 +552,9 @@ class World:
         if move:
             p.facing = move
         p.vx = move * C.RUN_SPEED
+        tired = self.social_rules and p.energy < C.ENERGY_TIRED
+        if tired:
+            p.vx *= C.TIRED_SPEED
 
         p.coyote = C.COYOTE_FRAMES if p.on_ground else max(0, p.coyote - 1)
         if a.jump and not p.prev_jump:
@@ -562,7 +568,9 @@ class World:
         if p.jump_buffer and p.coyote:
             boosted = p.support == f"player{1 - p.id}"
             heavy = C.KEY_JUMP_MULT if p.holding else 1.0
-            p.vy = -C.JUMP_VEL * (C.BOOST_MULT if boosted else 1.0) * heavy
+            p.vy = -C.JUMP_VEL * (C.BOOST_MULT if boosted else (C.TIRED_JUMP if tired else 1.0)) * heavy
+            if self.social_rules:
+                p.energy = max(0.0, p.energy - C.ENERGY_JUMP)
             p.jump_rising = True
             p.jump_buffer = p.coyote = 0
             p.on_ground, p.support = False, None
@@ -848,13 +856,24 @@ class World:
     def update_social(self, ev: list) -> None:
         """Berries, lift / shove (where a punched partner lands) and abandon. Social rules only."""
         for p in self.players:
+            if p.on_ground and abs(p.vx) > 0.1:
+                p.energy, p.rest = max(0.0, p.energy - C.ENERGY_WALK), 0
+            elif p.on_ground and abs(p.kb_vx) < 0.1:
+                p.rest += 1
+                if p.rest > C.ENERGY_REST_AFTER:
+                    p.energy = min(C.ENERGY_MAX, p.energy + C.ENERGY_REST)
+            else:
+                p.rest = 0
             for r in range(int(p.y // T), int((p.y + p.h - 1) // T) + 1):
                 for i in self.berry_rows.get(r, ()):
                     b = self.berries[i]
                     if i not in self.berry_taken and overlap(p.rect(), (b["c"] * T + 4, b["r"] * T + 3, 8, 8)):
                         self.berry_taken[i] = p.id
                         p.berries += 1
-                        ev.append(["berry", p.id, b["chunk"]])
+                        o = self.players[1 - p.id]
+                        same = self.chunk_at(o) == b["chunk"] or self.chunk_at(o) == b["chunk"] - 1
+                        ev.append(["berry", p.id, b["chunk"], round(p.energy, 1), round(o.energy, 1), same])
+                        p.energy = min(C.ENERGY_MAX, p.energy + C.BERRY_ENERGY)
         for vid in list(self.launched):
             by, row0, f0 = self.launched[vid]
             v = self.players[vid]
@@ -1044,6 +1063,7 @@ class World:
                                         if near(b["chunk"]) and b["id"] not in self.berry_taken]}
             soc = self.social
             snap["social"] = {"stomped": [p.stomped for p in self.players],
+                              "energy": [r4(p.energy) for p in self.players],
                               "treatment": [r4(soc.treatment(of=i)) for i in (0, 1)] if soc else [0.0, 0.0],
                               "score": [r4(v) for v in soc.score] if soc else [0.0, 0.0]}
         return snap

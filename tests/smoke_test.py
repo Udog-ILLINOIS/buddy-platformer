@@ -322,10 +322,14 @@ def test_social_rules():
     x0 = a.x
     run(w, [Action(right=True, jump=True), N], 10)
     assert a.on_ground and abs((a.x - x0) / 10 - C.RUN_SPEED * C.STOMP_SPEED) < 0.01, "squashed: slow, no jumping"
-    # a berry is taken by touching it, once; with the partner right there that is hogging
+    # a berry is taken by touching it, once; taking it with more energy than the partner is hogging
+    a.energy, b.energy = 50.0, 20.0
     ev = run(w, [R, N], 80)
-    assert ["berry", 0, 0] in ev and a.berries == 1 and w.snapshot()["berries"] == {"counts": [1, 0], "left": []}
+    got = [e for e in ev if e[0] == "berry"]
+    assert len(got) == 1 and got[0][:3] == ["berry", 0, 0] and a.berries == 1
+    assert w.snapshot()["berries"] == {"counts": [1, 0], "left": []}
     assert w.social.count(0, "berry_hog") == 1
+    assert a.energy > 80, "a berry gives energy back"
     # punched up onto a ledge = lift
     w = social_mini(["#..........#", "#..........#", "#....----..#", "#..........#", "#..........#", "#.12.......#", "############"])
     a, b = w.players

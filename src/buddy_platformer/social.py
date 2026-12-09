@@ -12,7 +12,8 @@ Acts (the weight is added to the doer's score towards the other):
                       in a room whose solution has no boost; a boost the room asks for is neutral)
            shove      punched the partner off a ledge (they landed >= 2 rows lower)
            abandon    stayed a puzzle room ahead of the partner for 10 s
-           berry_hog  took a berry while the partner was within 4 tiles of it
+           berry_hog  took a berry while having more energy than the partner (who is in the
+                      same section or the climb below it): they needed it more
   kind     lift       punched the partner up to a ledge (they landed >= 2 rows higher)
            fetch      took a trapdoor back down to the room the partner is in
            pass       threw the key and the partner caught it
@@ -113,9 +114,13 @@ class Kindness:
                 needed = e[1] in boosted and self._needs_boost(world, world.chunk_at(world.players[e[2]]))
                 self.add("boost" if needed else "stomp", e[1], out)
             elif k == "berry":
-                a, b = world.players[e[1]], world.players[1 - e[1]]
-                if math.hypot(a.x - b.x, a.y - b.y) <= HOG_RANGE:
-                    self.add("berry_hog", e[1], out)
+                if len(e) >= 6:  # energy rules: hogging = taking it while the partner needed it more
+                    if e[5] and e[3] > e[4] + C.HOG_MARGIN:
+                        self.add("berry_hog", e[1], out)
+                else:
+                    a, b = world.players[e[1]], world.players[1 - e[1]]
+                    if math.hypot(a.x - b.x, a.y - b.y) <= HOG_RANGE:
+                        self.add("berry_hog", e[1], out)
             elif k == "throw":
                 self.throws[e[2]] = [e[1], world.frame]
             elif k == "pickup":

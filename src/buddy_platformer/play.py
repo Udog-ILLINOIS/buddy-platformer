@@ -55,6 +55,16 @@ MESSAGES = {
 }
 
 
+# kindness feedback (social rules): who did what to whom, as it is scored
+SOCIAL_SAY = {
+    "berry_hog": "hogged a berry: the other was more tired  (-)", "steal": "stole the key  (-)",
+    "stomp": "stomped on the other's head  (-)", "shove": "shoved the other off a ledge  (-)",
+    "abandon": "left the other behind  (-)", "lift": "lifted the other up  (+)",
+    "fetch": "came back down for the other  (+)", "pass": "passed the key  (+)",
+    "wait": "waited for the other  (+)",
+}
+
+
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--seed", type=int, default=0, help="which tower to build")
@@ -272,6 +282,11 @@ def main() -> None:
                 flash, flash_t = ("Door unlocked!" if ev[1] == "door" else "Lock opened!"), 90
             elif ev[0] == "lever":
                 flash, flash_t = "Click", 40
+            elif ev[0] == "social" and SOCIAL_SAY.get(ev[1]):
+                who = "You" if ev[2] == human else "Buddy"
+                flash, flash_t = f"{who} {SOCIAL_SAY[ev[1]]}", 120
+            elif ev[0] == "berry":
+                flash, flash_t = ("Berry: energy back" if ev[1] == human else "Buddy ate a berry"), 60
             elif MESSAGES.get(ev[0]):
                 flash, flash_t = MESSAGES[ev[0]], 90
         ck = world.level.chunks[world.chunk_at(world.players[human])]

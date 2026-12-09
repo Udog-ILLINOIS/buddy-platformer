@@ -571,6 +571,18 @@ class Renderer:
                 s.fill((120, 170, 230), (x - 2, y + 5, 1, 2))
                 s.fill((120, 170, 230), (x + 2, y + 6, 1, 2))
 
+    def draw_energy(self, s, world, p, cy: int) -> None:
+        """A small energy bar under the feet (social rules): green, amber, red when tired."""
+        if not getattr(world, "social_rules", False):
+            return
+        x, y = round(p.x + p.w / 2) - 7, round(p.y + p.h) - cy + 2
+        if y < 0 or y > C.VIEW_H:
+            return
+        e = max(0.0, min(1.0, p.energy / C.ENERGY_MAX))
+        col = (110, 200, 90) if p.energy >= 60 else (235, 180, 60) if p.energy >= C.ENERGY_TIRED else (220, 70, 60)
+        s.fill((30, 28, 36), (x - 1, y - 1, 16, 4))
+        s.fill(col, (x, y, round(14 * e), 2))
+
     def draw_chute(self, s, ch, cy: int, frame: int) -> None:
         """A wooden trapdoor with a bobbing down-arrow: stand on it to drop back into the room below."""
         c, r = ch["at"]
@@ -806,6 +818,7 @@ class Renderer:
                     pts = [(ax, C.VIEW_H - 3), (ax - 5, C.VIEW_H - 10), (ax + 5, C.VIEW_H - 10)]
                 self.draw_offscreen_arrow(s, p, pts)
             self.draw_mood(s, world, p, cy, fr)
+            self.draw_energy(s, world, p, cy)
 
         for it in world.items:
             if it.active and -T < it.y - cy < C.VIEW_H + T:
