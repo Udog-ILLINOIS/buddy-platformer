@@ -996,7 +996,10 @@ class World:
             elif p.on_ground and abs(p.kb_vx) < 0.1:
                 p.rest += 1
                 if p.rest > C.ENERGY_REST_AFTER:
-                    p.energy = min(C.ENERGY_MAX, p.energy + C.ENERGY_REST)
+                    ck = self.chunk_at(p)
+                    dl = self.level.chunks[ck].get("dilemma", {}) if 0 <= ck < len(self.level.chunks) else {}
+                    rate = C.ENERGY_REST_DILEMMA if dl.get("kind") == "energy" else C.ENERGY_REST
+                    p.energy = min(C.ENERGY_MAX, p.energy + rate)
             else:
                 p.rest = 0
             for r in range(int(p.y // T), int((p.y + p.h - 1) // T) + 1):

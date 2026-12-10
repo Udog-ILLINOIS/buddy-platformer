@@ -256,6 +256,13 @@ class PersonaBot:
     # ------------------------------------------------------------------ main
     def act(self, state=None, me=None) -> Action:
         a = self._act()
+        d = self.dir
+        if len(d.bot.control) == 1 and d.in_recipe() and self.man is None:
+            # with a person: a two-person step waits until they are in the room, and is done
+            # cleanly (no fumbling while they wait on me); clumsy only on my own
+            if self.w.chunk_at(self.other) < d.bot.stage:
+                return Action()
+            return a
         return self.fumble(a) if self.clumsy > 0 else a
 
     def fumble(self, a: Action) -> Action:
@@ -322,7 +329,7 @@ class PersonaBot:
         if w.social_rules and self.man is None and p.on_ground and not p.holding and not self.no_rest():
             if p.energy < C.ENERGY_TIRED:
                 self.resting = True
-            if self.resting and p.energy < 60:
+            if self.resting and p.energy < C.ENERGY_TIRED + 5:
                 self.social_act = "rest"
                 return Action()  # out of breath: stand still and get it back
             self.resting = False

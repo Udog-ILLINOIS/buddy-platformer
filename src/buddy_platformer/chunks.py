@@ -888,7 +888,7 @@ def assemble(seed: int, sequence: list, rooms: str = "v1") -> Level:
                  chutes=False, social=social)
 
 
-def place_berries(seed: int, grid: list, chunks: list, climb_chance: float = 0.75) -> None:
+def place_berries(seed: int, grid: list, chunks: list, climb_chance: float = 1.0) -> None:
     """Berries (map char b) for the social levels, the same for the same seed: two per puzzle room
     (one over the floor, one over a ledge the solution visits) and now and then one in a climb, on a
     platform off the main path. A berry floats a tile above head height (lower under a low ceiling)
@@ -924,18 +924,18 @@ def place_berries(seed: int, grid: list, chunks: list, climb_chance: float = 0.7
                     [c for c in range(2, W - 2) if ok(c, floor_r) and far(c, floor_r) >= 3]
             # four energies per room: two over the floor, two over ledges the solution visits
             if floor:
-                picks += [(c, floor_r) for c in rng.sample(floor, min(2, len(floor)))]
+                picks += [(c, floor_r) for c in rng.sample(floor, min(3, len(floor)))]
             ledges = sorted({(c, r) for sc, sr in route if ck["top"] < sr < floor_r
                              for c in surface(int(sc), sr) for r in [sr] if far(c, r) >= 2})
-            picks += rng.sample(ledges, min(2, len(ledges)))
-            if len(picks) < 4:
+            picks += rng.sample(ledges, min(3, len(ledges)))
+            if len(picks) < 6:
                 spare = [c for c in floor if (c, floor_r) not in picks]
-                picks += [(c, floor_r) for c in rng.sample(spare, min(4 - len(picks), len(spare)))]
+                picks += [(c, floor_r) for c in rng.sample(spare, min(6 - len(picks), len(spare)))]
         elif ck["kind"] == "filler" and rng.random() < climb_chance:
             route = {(s[0], s[1]) for path in ck["paths"].values() for s in path if s[0] != "plat"}
             spots = [(c, r) for r in range(ck["top"] + 2, ck["bottom"] - 1) for c in range(2, W - 2)
                      if grid[r + 1][c] == "-" and ok(c, r) and all(rr != r or abs(c - rc) >= 1 for rc, rr in route)]
             if spots:
-                picks.append(rng.choice(spots))
+                picks += rng.sample(spots, min(2, len(spots)))
         for c, r in picks:
             grid[r - 2 if r >= 2 and grid[r - 2][c] == "." else r - 1][c] = "b"

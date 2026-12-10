@@ -730,7 +730,7 @@ class ScriptedBot:
         acts = list(self.actions.values())
         if any(a.failed for a in acts):
             self.retries += 1
-            if self.retries % 3 == 0:  # what a person would do: press R and start the chunk over
+            if self.retries % 3 == 0 and len(self.control) == 2:  # what a person would do: press R and start the chunk over
                 w.reset_chunk(self.stage)
                 self.resets += 1
                 if self.verbose:

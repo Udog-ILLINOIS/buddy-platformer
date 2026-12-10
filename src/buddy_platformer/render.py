@@ -152,22 +152,14 @@ class Renderer:
         self._fonts = None
 
     def follow(self, world: World, pid: int, snap: bool = False) -> None:
-        """Keep your character in view; frame both characters when they're close."""
+        """Keep your character in view (centred, a bit low: the way up is above you)."""
         self.tick(world)
-        p, o = world.players[pid], world.players[1 - pid]
-        py, oy = p.y + p.h / 2, o.y + o.h / 2
-        ck = world.chunk_at(p)
-        meta = world.level.chunks[ck]
-        if meta["kind"] == "puzzle" and world.chunk_at(o) == ck:
-            # both inside a puzzle: frame the whole puzzle (exit at the top included)
-            focus = (meta["top"] * T + (meta["bottom"] + 1) * T) / 2 + 0.05 * C.VIEW_H
-        elif abs(py - oy) < C.VIEW_H * 0.6:
-            focus = (py + oy) / 2 * 0.5 + py * 0.5
-        else:
-            focus = py
-        target = focus - C.VIEW_H * 0.55
+        p = world.players[pid]
+        py = p.y + p.h / 2
+        # you, always (a little room above you: that's where you're going)
+        target = py - C.VIEW_H * 0.6
         target = max(0.0, min(target, self.world_h - C.VIEW_H))
-        self.cam_y = target if snap else self.cam_y + (target - self.cam_y) * 0.12
+        self.cam_y = target if snap else self.cam_y + (target - self.cam_y) * 0.2
 
     def to_screen(self, x: float, y: float):
         return x + self.ox, y - round(self.cam_y)

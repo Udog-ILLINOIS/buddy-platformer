@@ -257,6 +257,8 @@ def main() -> None:
                 actions[human] = sim.act()[human] or Action()
             else:
                 actions[human] = read_human(pygame.key.get_pressed())
+                if world.players[human].jump_rising:  # a tap is a full jump: no need to hold it
+                    actions[human].jump = True
             actions[1 - human] = buddy.act(state, 1 - human)
             sources = [buddy.name, buddy.name]
             sources[human] = "human"

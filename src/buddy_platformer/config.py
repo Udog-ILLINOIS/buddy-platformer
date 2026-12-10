@@ -80,8 +80,9 @@ LAUNCH_ROWS = 2         # a punched partner landing this many rows higher = lift
 ENERGY_MAX = 100.0
 ENERGY_WALK = 0.02       # per frame walking on the ground (~1.2 a second)
 ENERGY_JUMP = 5.0        # per jump (a jump costs ~4 s of running)
-ENERGY_REST = 0.08       # per frame standing still (after ENERGY_REST_AFTER frames)
-ENERGY_REST_AFTER = 30
+ENERGY_REST = 0.01        # very slow: energy comes from pickups, not from waiting
+ENERGY_REST_DILEMMA = 0.08  # the one-energy room, where resting is the puzzle       # per frame standing still (after ENERGY_REST_AFTER frames)
+ENERGY_REST_AFTER = 120
 ENERGY_TIRED = 30.0
 TIRED_SPEED = 0.75
 TIRED_JUMP = 0.85        # apex 2.75 -> ~2 tiles
