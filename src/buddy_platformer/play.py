@@ -73,6 +73,10 @@ SOCIAL_SAY = {
     "fetch": "came back down for the other  (+)", "pass": "passed the key  (+)",
     "wait": "waited for the other  (+)", "gift": "gave the other an energy  (+)",
     "hoard": "kept a spare while the other was tired  (-)",
+    "door_kind": "held / opened the door for the other  (+)", "door_selfish": "left the door holder behind  (-)",
+    "stone_kind": "was the stepping stone / held the bridge  (+)", "stone_selfish": "left the one who fell behind  (-)",
+    "exit_kind": "took the ledge door together  (+)", "exit_selfish": "took the quick door alone  (-)",
+    "energy_kind": "gave the other the only energy  (+)", "energy_selfish": "ate the only energy  (-)",
 }
 
 

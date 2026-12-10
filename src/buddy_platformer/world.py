@@ -90,6 +90,7 @@ class Player(Body):
     rest: int = 0          # frames standing still (energy recharges after a moment)
     carry: bool = False    # carrying a spare energy (social rules)
     hoard: int = 0         # frames carried while the partner is tired
+    grace: int = 0         # frames left before a dilemma room's energy is eaten (punch = throw it instead)
     drop: int = 0          # frames left falling through the thin platform at drop_top
     drop_top: float = 0.0
 
@@ -167,6 +168,7 @@ class Teleporter:
     a: tuple
     b: tuple
     locked: bool = False
+    shut: int = 0  # a dilemma room's quick door: frames until it lets someone through again
 
     @staticmethod
     def door_rect(end):
@@ -254,10 +256,14 @@ class World:
         self.social = None
         self.loose: list[dict] = []   # energies thrown and dropped: {"x", "y", "chunk"} (centre)
         self.sparks: list[dict] = []  # energies in flight: {"g": Item, "by", "t"}
+        # dilemma rooms (social rules): what to watch for in each, and what has happened there so far
+        self.dilemmas: dict[int, dict] = {}
+        self.dil: dict[int, dict] = {}
         if self.social_rules:
             from .social import Kindness
 
             self.social = Kindness()
+            self.dilemmas = {i: ch["dilemma"] for i, ch in enumerate(lv.chunks) if ch.get("dilemma")}
             for r, row in enumerate(lv.map):
                 for c, ch in enumerate(row):
                     if ch == "b":
@@ -318,6 +324,7 @@ class World:
         w.loose = [dict(g) for g in self.loose]
         w.sparks = [{**s, "g": copy.copy(s["g"])} for s in self.sparks]
         w.launched = {k: list(v) for k, v in self.launched.items()}
+        w.dil = copy.deepcopy(self.dil) if self.dil else {}
         w.social = None  # plans never count as social acts
         return w
 
@@ -349,6 +356,13 @@ class World:
                 self.items[int(p.holding[3:])].held_by = None
                 p.holding = None
         self.launched = {}
+        if ck in self.dilemmas:  # a dilemma room starts over too: its door, its one energy
+            self.dil.pop(ck, None)
+            for tp in self.teleporters:
+                if tp.chunk == ck:
+                    tp.shut = 0
+            if self.dilemmas[ck]["kind"] == "energy":
+                self._energy_fresh(ck, False)
         for b in self.boxes + self.items:
             if b.chunk == ck:
                 b.x, b.y = b.spawn
@@ -568,6 +582,17 @@ class World:
         if gift_from is None:
             p.berries += 1
             ev.append(["berry", p.id, chunk, round(p.energy, 1), round(o.energy, 1), same])
+        d = self.dilemmas.get(chunk)
+        if d is not None and d["kind"] == "energy" and gift_from is None and not p.carry and not p.holding:
+            # the room's one energy: yours for a moment, to eat or to throw (see _dil_energy)
+            st = self.dil.setdefault(chunk, {})
+            if st.get("thrown") not in (None, p.id) and not st.get("given"):
+                st["given"] = True  # the partner threw it and it fell short: still their gift
+                ev.append(["dilemma", "energy", st["thrown"], "kind"])
+            st["holder"] = p.id
+            p.carry, p.grace = True, C.ENERGY_GRACE
+            ev.append(["carry", p.id])
+            return
         if p.energy >= C.ENERGY_CARRY_AT and not p.carry and not p.holding:
             p.carry = True
             ev.append(["carry", p.id])
@@ -582,7 +607,7 @@ class World:
         o = self.players[1 - p.id]
         homing = abs(o.x - p.x) <= C.GIFT_RANGE * T and abs(o.y - p.y) <= C.GIFT_RANGE_Y * T
         g.kb_vx, g.vy = (0.0, -2.0) if homing else (p.facing * C.TOSS_VX + p.vx * 0.5, -C.TOSS_VY)
-        p.carry, p.hoard = False, 0
+        p.carry, p.hoard, p.grace = False, 0, 0
         self.sparks.append({"g": g, "by": p.id, "t": 0, "chunk": self.chunk_at(p), "home": homing})
         ev.append(["throw_energy", p.id, homing])
 
@@ -657,6 +682,7 @@ class World:
             ev.append(["boost" if boosted else "jump", p.id])
             if boosted and self.social_rules:
                 self.stomp(p, self.players[1 - p.id], ev)
+                self._stone_boost(p, self.players[1 - p.id], ev)
         if p.jump_rising and not a.jump and p.vy < 0:
             p.vy *= C.JUMP_CUT
             p.jump_rising = False
@@ -813,6 +839,19 @@ class World:
                 _, r, c = p.support.split(":")
                 key = (int(r), int(c))
                 if self.crumble.get(key, 0) == 0:
+                    d = self.dilemmas.get(self.chunk_of_row[key[0]])
+                    if d is not None and d["kind"] == "stone":
+                        # the stepping stone holds one and breaks under two, all of it at once
+                        if self.players[1 - p.id].support != p.key:
+                            continue
+                        c0 = c1 = key[1]
+                        while self.grid[key[0]][c0 - 1] == "c":
+                            c0 -= 1
+                        while self.grid[key[0]][c1 + 1] == "c":
+                            c1 += 1
+                        for c in range(c0, c1 + 1):
+                            self.crumble.setdefault((key[0], c), 1)
+                        continue
                     self.crumble[key] = 1
         for key in sorted(self.crumble):
             v = self.crumble[key]
@@ -899,14 +938,27 @@ class World:
                 continue
             if p.tele_lock:
                 continue
+            if tp.shut and other == tp.b:  # a quick door that has just taken someone (coming back works)
+                p.tele_charge = 0
+                continue
             p.tele_charge += 1
-            if p.tele_charge >= C.TELEPORT_FRAMES:
+            if p.tele_charge >= self.door_frames(tp, tp.a if other == tp.b else tp.b):
                 p.x, p.y = spawn_xy(*other, p.w, p.h)
                 p.vx = p.vy = p.kb_vx = 0.0
                 p.tele_charge, p.tele_lock = 0, True
+                d = self.dilemmas.get(tp.chunk)
+                if d is not None and d["kind"] == "exit" and other == tp.b and list(tp.a) == list(d["fast"]):
+                    tp.shut = C.EXIT_SHUT
                 if p.holding:
                     self.update_items([])
                 ev.append(["teleport", tp.id, p.id])
+
+    def door_frames(self, tp: Teleporter, end) -> int:
+        """Frames to stand in this end of a door before it takes you (a dilemma room's slow back door: long)."""
+        d = self.dilemmas.get(tp.chunk)
+        if d is not None and "slow" in d and end == tp.a and list(tp.a) == list(d["slow"]):
+            return C.SLOW_DOOR
+        return C.TELEPORT_FRAMES
 
     def chute_open(self, ch) -> bool:
         return self.max_chunk > ch["chunk"]
@@ -957,7 +1009,9 @@ class World:
                 if overlap(p.rect(), (g["x"] - 4, g["y"] - 4, 8, 8)):
                     self.loose.remove(g)
                     self.take_energy(p, g["chunk"], ev)
-            if p.carry and p.energy < C.ENERGY_AUTO_EAT:
+            if p.grace:
+                p.grace -= 1
+            if p.carry and p.energy < C.ENERGY_AUTO_EAT and not p.grace:
                 p.carry = False
                 p.energy = min(C.ENERGY_MAX, p.energy + C.BERRY_ENERGY)
                 ev.append(["eat", p.id, "carried"])
@@ -989,6 +1043,152 @@ class World:
                 ev.append(["abandon", leaver, 1 - leaver])
         else:
             self.gap_frames = 0
+
+    # --------------------------------------------------------------- dilemmas
+    # Dilemma rooms (chunks.py: hold_the_door, stepping_stone, fast_exit, one_energy; social rules
+    # only). Each emits ["dilemma", kind, pid, "kind" | "selfish"] when a player's choice is clear:
+    #   door    kind: held the button while the partner walked through / flipped the lever for the
+    #           holder (or was still there when they came through it);  selfish: left without it
+    #   stone   kind: was the step on the stone / held the bridge until the one who fell was across;
+    #           selfish: left while they were still on the wrong side (they have the slow back door)
+    #   exit    selfish: took the quick door with the partner still inside (or left by the ledge door
+    #           without growing the partner's step, so they had to use the quick one);
+    #           kind: both left by the ledge door
+    #   energy  kind: threw the room's energy to the partner (or left it to a partner who had less);
+    #           selfish: ate it while the partner was just as tired
+    # st["selfish"] = who took the selfish way (the scripted bot then takes the slow way out).
+    def inside_room(self, p: Player, ck: int) -> bool:
+        return self.chunk_at(p) == ck and p.y + p.h > (self.level.chunks[ck]["top"] + 1) * T + 1
+
+    def left_room(self, p: Player, ck: int) -> bool:
+        """Out of the top (falling out of the bottom is not leaving)."""
+        return self.chunk_at(p) > ck or (self.chunk_at(p) == ck and not self.inside_room(p, ck))
+
+    def _in_zone(self, p: Player, zone) -> bool:
+        (ca, ra), (cb, rb) = zone
+        c, r = int((p.x + p.w / 2) // T), int((p.y + p.h - 1) // T)
+        return p.on_ground and min(ca, cb) <= c <= max(ca, cb) and min(ra, rb) <= r <= max(ra, rb)
+
+    def _choice(self, ev: list, st: dict, kind: str, pid: int, choice: str) -> None:
+        ev.append(["dilemma", kind, pid, choice])
+        if choice == "selfish":
+            st["selfish"] = pid
+
+    def update_dilemmas(self, ev: list) -> None:
+        for ck in sorted({self.chunk_at(p) for p in self.players}):
+            d = self.dilemmas.get(ck)
+            if d is not None:
+                getattr(self, "_dil_" + d["kind"])(ck, d, self.dil.setdefault(ck, {}), ev)
+
+    def _favour(self, ck: int, d: dict, st: dict, ev: list) -> None:
+        """door / stone, after the giver has paid: did the taker let them follow?"""
+        if "giver" not in st or st.get("done"):
+            return
+        g, t = self.players[st["giver"]], self.players[st["taker"]]
+        wire = f"{ck}:{d['wire']}"
+        levers = [s for s in self.sw_by_chunk.get(ck, ()) if s.kind == "lever" and s.wire == wire]
+        helped = any(s.on for s in levers) if levers else self.wires[wire]["on"]
+        if self._in_zone(g, d["zone"]):
+            st["done"] = True
+            if helped:
+                self._choice(ev, st, d["kind"], t.id, "kind")
+        elif self.left_room(t, ck):
+            st["done"] = True
+            self._choice(ev, st, d["kind"], t.id, "kind" if helped and levers else "selfish")
+
+    def _dil_door(self, ck: int, d: dict, st: dict, ev: list) -> None:
+        bx, by = d["button"]
+        on = [overlap((bx * T, by * T + 12, T, 4), p.rect()) for p in self.players]
+        for p in self.players:
+            if on[p.id] and not st.get("done"):  # holding the door is tiring (while it is for someone)
+                p.energy, p.rest = max(0.0, p.energy - C.HOLD_DRAIN), 0
+        if "giver" not in st:
+            for p in self.players:
+                if on[1 - p.id] and self._in_zone(p, d["zone"]):
+                    st["giver"], st["taker"] = 1 - p.id, p.id
+                    self._choice(ev, st, "door", 1 - p.id, "kind")
+                    break
+        self._favour(ck, d, st, ev)
+
+    def _stone_boost(self, p: Player, o: Player, ev: list) -> None:
+        """p just jumped off o's head: if o stands on a stepping stone, o is the one who pays."""
+        if not str(o.support).startswith("crumble"):
+            return
+        ck = self.chunk_of_row[int(o.support.split(":")[1])]
+        d = self.dilemmas.get(ck)
+        if d is None or d["kind"] != "stone":
+            return
+        st = self.dil.setdefault(ck, {})
+        if not st.get("done") and st.get("giver") != o.id:
+            st["giver"], st["taker"] = o.id, p.id
+            self._choice(ev, st, "stone", o.id, "kind")
+
+    def _dil_stone(self, ck: int, d: dict, st: dict, ev: list) -> None:
+        self._favour(ck, d, st, ev)  # (who was the step: _stone_boost)
+
+    def _dil_exit(self, ck: int, d: dict, st: dict, ev: list) -> None:
+        for tp in self.teleporters:
+            if tp.chunk == ck and tp.shut:
+                tp.shut -= 1
+        for e in ev:
+            if e[0] != "teleport" or self.teleporters[e[1]].chunk != ck:
+                continue
+            p, o = self.players[e[2]], self.players[1 - e[2]]
+            if not self.left_room(p, ck):
+                continue  # came back down
+            if list(self.teleporters[e[1]].a) == list(d["fast"]):
+                if self.inside_room(o, ck) and not st.get("said"):
+                    st["said"] = True
+                    self._choice(ev, st, "exit", p.id, "selfish")
+                elif st.get("shared") == o.id and not st.get("said"):
+                    st["said"] = True  # the partner left by the ledge door and never grew my step
+                    self._choice(ev, st, "exit", o.id, "selfish")
+            elif st.get("shared") is None:
+                st["shared"] = p.id
+            elif st["shared"] != p.id and not st.get("said"):
+                st["said"] = True
+                self._choice(ev, st, "exit", o.id, "kind")
+                self._choice(ev, st, "exit", p.id, "kind")
+
+    def _energy_fresh(self, ck: int, every: bool) -> None:
+        """The energy room as it was: its one energy back, nothing loose, nobody carrying it
+        (`every`: nobody carrying any)."""
+        for b in self.berries:
+            if b["chunk"] == ck:
+                self.berry_taken.pop(b["id"], None)
+        self.loose = [g for g in self.loose if g["chunk"] != ck]
+        self.sparks = [s for s in self.sparks if s.get("chunk") != ck]
+        for p in self.players:
+            if p.grace or every:
+                p.carry, p.grace = False, 0
+
+    def _dil_energy(self, ck: int, d: dict, st: dict, ev: list) -> None:
+        if not st.get("seen"):
+            # it starts when both stand in the room: the climb took it out of both, whoever got here
+            # first; nobody brings a spare energy in, and the room's one energy is back in its place
+            if not all(self.inside_room(p, ck) and p.on_ground for p in self.players):
+                return
+            st["seen"] = True
+            st.pop("holder", None)
+            self._energy_fresh(ck, True)
+            for p in self.players:
+                p.energy = min(p.energy, C.DILEMMA_ENERGY)
+        for e in list(ev):
+            if e[0] == "throw_energy" and e[1] == st.get("holder"):
+                st["thrown"], st["holder"] = e[1], None
+            elif e[0] == "gift" and e[1] == st.get("thrown") and not st.get("given"):
+                st["given"] = True
+                self._choice(ev, st, "energy", e[1], "kind")
+            elif e[0] == "eat" and e[2] == "carried" and e[1] == st.get("holder"):
+                st["holder"] = None
+                if st.get("given"):
+                    continue
+                p, o = self.players[e[1]], self.players[1 - e[1]]
+                before = p.energy - C.BERRY_ENERGY
+                if o.energy < C.ENERGY_TIRED and o.energy <= before + 5:
+                    self._choice(ev, st, "energy", p.id, "selfish")
+                elif o.energy > before + 5:
+                    self._choice(ev, st, "energy", o.id, "kind")  # left it for the one who had less
 
     # ------------------------------------------------------------------- step
     def step(self, actions: list[Action]) -> list:
@@ -1096,6 +1296,8 @@ class World:
         self.update_crumble(ev)
         if self.social_rules:
             self.update_social(ev)
+            if self.dilemmas:
+                self.update_dilemmas(ev)
         for p in self.players:
             ck = self.chunk_at(p)
             if ck > self.max_chunk:

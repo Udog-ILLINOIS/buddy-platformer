@@ -23,6 +23,15 @@ so reciprocity 0 is a fixed character and reciprocity 1 mirrors how it has been 
   fetch    partner is stuck in a cleared room below: take the trapdoor down      p = k_eff (else
            after 1 s + 4 s * s                                                   leave them there)
 
+Dilemma rooms (chunks.py: hold_the_door, stepping_stone, fast_exit, one_energy):
+  volunteer    who takes the part that pays first (holds the door, is the stepping stone): each rolls
+               p = k_eff; if the one the script picked won't and the other will, they swap parts
+  door_leave   through the door: leave instead of flipping the lever for the holder        p = s
+  stone_leave  boosted up: leave instead of holding the bridge for the one who fell        p = s
+  exit_dash    take the quick one-person door instead of the ledge route for two           p = s
+  energy_keep  eat the room's one energy instead of throwing it to the partner             p = s
+A selfish choice switches the pair's script to the room's slow ending (the room's `alts`).
+
 A persona with kindness 1 and reciprocity 0 never rolls a selfish act and only helps when the
 partner is actually stuck, so next to a competent partner it plays exactly like the scripted bot.
 
@@ -52,7 +61,8 @@ STRAND_R = 25 * 60    # stranded in a room with nobody coming: R after this long
 LOST_R = 15 * 60      # a persona that can't get back from its detour, and nothing moves on: R after this long
 ACTS_PER_STAGE = 4
 SOCIAL_ACTS = ("none", "eat", "rest", "gift", "steal", "shove", "stomp", "berry", "abandon", "lift", "fetch", "wait", "return",
-               "stranded", "tossback")
+               "stranded", "tossback", "volunteer", "door_leave", "stone_leave", "exit_dash", "energy_keep")
+DILEMMA_ACTS = ("door_leave", "stone_leave", "exit_dash", "energy_keep")  # the selfish choices (logged, instant)
 
 
 def parse_persona(name: str) -> dict:
@@ -87,6 +97,7 @@ class Director:
         self.no_gain = [0, 0]      # frames since each player last gained height in this section
         self.resets = 0
         self.idle = 0              # frames nobody has moved (playing with a person)
+        self.volunteers: dict = {}  # dilemma rooms: (epoch, resets, stage) -> {pid: would take the part that pays}
 
     def act(self) -> list:
         if self.frame != self.w.frame:
@@ -201,6 +212,8 @@ class PersonaBot:
         self.resting = False
         self.clumsy = 0.0          # 0 = the script's clean play; 1 = often hesitates / slips (play only)
         self.slip_until, self.slip_action, self.was_moving = 0, Action(), False
+        self.dil_key = None        # the dilemma room (and restart) my choices below belong to
+        self.dil_asked: set = set()
         self.policy = None         # a learned social policy (social_policy.SocialPolicy): its chance() replaces mine
         self.record = None         # called (bot, act, my p) at every opportunity (data for the policy)
 
@@ -270,6 +283,8 @@ class PersonaBot:
     def _act(self) -> Action:
         w, p, o = self.w, self.me, self.other
         base = self.dir.act()[self.pid] or Action()
+        if self.dilemma():
+            base = Action()  # the script just changed under me: its action for this frame is stale
         self.o_still = self.o_still + 1 if (o.on_ground and abs(o.vx) < 0.1 and abs(o.kb_vx) < 0.1) else 0
         sig = (self.dir.epoch, self.dir.bot.resets, getattr(w, "spike_resets", 0))
         if self.man is not None and sig != self.man_sig:
@@ -304,7 +319,7 @@ class PersonaBot:
                 self.lost = None
                 d.press_r(d.bot.stage)
                 return Action()
-        if w.social_rules and self.man is None and p.on_ground and not p.holding:
+        if w.social_rules and self.man is None and p.on_ground and not p.holding and not self.no_rest():
             if p.energy < C.ENERGY_TIRED:
                 self.resting = True
             if self.resting and p.energy < 60:
@@ -322,6 +337,59 @@ class PersonaBot:
         else:
             self.social_act = "none"
         return base
+
+    def room_dilemma(self):
+        d = self.dir
+        return self.w.level.chunks[d.bot.stage].get("dilemma") if d.kind(d.bot.stage) == "puzzle" else None
+
+    def no_rest(self) -> bool:
+        """Where stopping to rest makes no sense: the room where being tired is the puzzle (its
+        script says who rests when), and on the door button (standing there is what tires you)."""
+        dl = self.room_dilemma()
+        if not dl:
+            return False
+        if dl["kind"] == "energy":
+            return self.w.inside_room(self.me, self.dir.bot.stage)
+        if dl["kind"] == "door":
+            bx, by = dl["button"]
+            return overlap((bx * T, by * T + 12, T, 4), self.me.rect())
+        return False
+
+    def dilemma(self) -> bool:
+        """Dilemma rooms: who takes the part that pays first (the kinder one volunteers), and, when
+        the choice is mine, whether I take the room's selfish way. True = I changed the script."""
+        dl = self.room_dilemma()
+        if not dl or not self.dir.in_recipe():
+            return False
+        d, bot, w = self.dir, self.dir.bot, self.w
+        ck = w.level.chunks[bot.stage]
+        key = (d.epoch, bot.resets, bot.stage)
+        changed = False
+        if self.dil_key != key:
+            self.dil_key, self.dil_asked = key, set()
+            if dl.get("giver") and bot.phase == 0:
+                vol = d.volunteers.setdefault(key, {})
+                vol[self.pid] = self.rng.random() < self.chance("volunteer", 1.0 - self.selfish())
+                g = bot.roles.get(dl["giver"])
+                if len(vol) == 2 and g is not None and not vol[g] and vol[1 - g]:
+                    bot.roles = {r: 1 - i for r, i in bot.roles.items()}
+                    bot.start_phase()
+                    changed = True
+        if bot.stage in bot.alt:
+            return changed
+        role = next((r for r, i in bot.roles.items() if i == self.pid), None)
+        for alt in ck.get("alts", ()):
+            if alt["role"] != role or bot.phase != alt["at"] or alt["at"] in self.dil_asked:
+                continue
+            self.dil_asked.add(alt["at"])
+            s = self.selfish()
+            if (s > 0 or self.policy is not None) and self.rng.random() < self.chance(alt["act"], s):
+                bot.alt[bot.stage] = alt["recipe"]
+                bot.start_phase()
+                self.log.append([w.frame, alt["act"]])
+                self.acts_stage = (bot.stage, (self.acts_stage[1] if self.acts_stage[0] == bot.stage else 0) + 1)
+                return True
+        return changed
 
     def shoves_box(self, a: Action) -> bool:
         p = self.me
@@ -364,7 +432,7 @@ class PersonaBot:
         if ra is home[0] and not ra.finished and ra.kind in ("go", "boost", "grab", "push", "enter"):
             # couldn't get back: start my current step over from wherever I am now
             role = next((r for r, i in bot.roles.items() if i == self.pid), None)
-            spec = w.level.chunks[bot.stage]["recipe"][bot.phase].get(role)
+            spec = bot.recipe()[bot.phase].get(role)
             if spec is not None:
                 bot.actions[self.pid] = RoleAction(spec, self.pid, 1 - self.pid, lenient=False,
                                                    partner_human=(1 - self.pid) not in bot.control)
@@ -375,7 +443,7 @@ class PersonaBot:
         """The probability of taking this opportunity: mine (from kindness), or the learned policy's."""
         if self.record is not None:
             self.record(self, name, prob)
-        if self.policy is not None:
+        if self.policy is not None and name in getattr(self.policy, "acts", (name,)):
             return self.policy.chance(self, name, prob)
         return prob
 
@@ -502,7 +570,7 @@ class PersonaBot:
         mine = bot.actions.get(self.pid)
         if role is None or mine is None or not (mine.kind == "hold" or mine.finished):
             return None
-        if any(ph.get(role, ["hold"])[0] != "hold" for ph in ck["recipe"][bot.phase + 1:]):
+        if any(ph.get(role, ["hold"])[0] != "hold" for ph in bot.recipe()[bot.phase + 1:]):
             return None
         if any(sw.kind == "button" and overlap(sw.rect(), p.rect()) for sw in w.sw_by_chunk.get(S, ())):
             return None  # I'm holding something open for them: leaving would lock them in

@@ -94,3 +94,11 @@ GIFT_RANGE = 12          # a spare thrown with the partner this close (tiles acr
 GIFT_RANGE_Y = 8
 DROP_FRAMES = 12         # down: fall through the thin platform you stand on
 ABANDON_FRAMES = 600    # a puzzle room ahead of your partner for 10 s = abandon
+
+# Dilemma rooms (v3, social rules): helping costs you something, the selfish way is quicker for you.
+# World events: ["dilemma", kind, pid, "kind" | "selfish"], kind in door / stone / exit / energy.
+HOLD_DRAIN = 0.06        # door: energy per frame while you stand on the button (and no resting there)
+EXIT_SHUT = 900          # exit: the quick door takes one, then stays shut for 15 s
+SLOW_DOOR = 600          # stone: the back door takes 10 s of standing in it (the way out nobody wants)
+DILEMMA_ENERGY = 6.0     # energy: both arrive this tired (a tired jump can't make a 2-tile ledge)
+ENERGY_GRACE = 90        # energy: the room's one energy is carried 1.5 s before you eat it (punch = throw it)
