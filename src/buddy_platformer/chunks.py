@@ -517,28 +517,31 @@ def launch_v3() -> CB:
 # recipe (the recipe itself is the kind solution).
 
 def hold_the_door() -> CB:
-    """A wall with a green gate. One stands on the button (tiring: it drains energy) while the other
-    walks through to the door out. Past the gate, a lever at the far end keeps the gate open for the
-    holder: a detour. Or just leave: the holder then has the long climb over the wall."""
+    """A wall with a green gate, up on a raised floor. One stands on the button (tiring: it drains
+    energy) while the other walks through to the door out. Past the gate, a lever at the far end
+    keeps the gate open for the holder: a detour. Or just leave: the holder then has the long climb
+    over the wall. (Under the raised floor is a crawl space: whoever comes up there walks out left.)"""
     b = CB("hold_the_door", 15, 0.2).slab().landing()
-    b.vline(12, 4, 12).put(12, 13, "G").put(3, 13, "g").put(23, 13, "l")
-    b.put(16, 13, "T").put(18, -1, "t")
-    b.hline(12, 6, 8).hline(10, 2, 4).hline(8, 6, 8).hline(6, 2, 4).hline(4, 6, 11)  # the long way over
+    b.vline(12, 4, 11).put(12, 10, "G").hline(11, 13, 24, "#")
+    b.put(3, 13, "g").put(23, 10, "l").put(16, 10, "T").put(18, -1, "t")
+    b.hline(12, 6, 8).hline(11, 9, 11)                                # steps up to the gate
+    b.hline(10, 2, 4).hline(8, 6, 8).hline(6, 2, 4).hline(4, 6, 11)   # the long way over the wall
     b.spawn = [(6, 13), (9, 13)]
     start = [
-        {"A": ("go", [(3, 13)]), "B": ("go", [(10, 13)])},
-        {"A": ("hold",), "B": ("go", [(14, 13)])},
+        {"A": ("go", [(3, 13)]), "B": ("go", [(7, 11), (10, 10)])},
+        {"A": ("hold",), "B": ("go", [(14, 10)])},
     ]
     b.recipe = start + [
-        {"A": ("hold",), "B": ("lever", (22, 13), 1)},
-        {"A": ("enter", (16, 13)), "B": ("hold",)},
-        {"A": ("hold",), "B": ("enter", (16, 13))},
+        {"A": ("hold",), "B": ("lever", (22, 10), 1)},
+        {"A": ("go", [(7, 11), (10, 10), (14, 10)]), "B": ("hold",)},
+        {"A": ("enter", (16, 10)), "B": ("hold",)},
+        {"A": ("hold",), "B": ("enter", (16, 10))},
     ]
-    b.dilemma = {"kind": "door", "giver": "A", "button": (3, 13), "zone": [(13, 1), (24, 13)], "wire": "green"}
+    b.dilemma = {"kind": "door", "giver": "A", "button": (3, 13), "zone": [(13, 1), (24, 10)], "wire": "green"}
     b.alts = [{"role": "B", "at": 2, "act": "door_leave", "recipe": start + [
-        {"A": ("hold",), "B": ("enter", (16, 13))},
-        {"A": ("go", [(7, 11), (3, 9), (7, 7), (3, 5), (7, 3), (14, 13)]), "B": ("hold",)},
-        {"A": ("enter", (16, 13)), "B": ("hold",)},
+        {"A": ("hold",), "B": ("enter", (16, 10))},
+        {"A": ("go", [(7, 11), (3, 9), (7, 7), (3, 5), (7, 3), (14, 10)]), "B": ("hold",)},
+        {"A": ("enter", (16, 10)), "B": ("hold",)},
     ]}]
     return b
 
@@ -576,13 +579,13 @@ def stepping_stone() -> CB:
 
 
 def fast_exit() -> CB:
-    """Two doors. The one on the floor is quick, takes ONE of you and then stays shut for 15 s. The
+    """Two doors. The one on the low perch is quick, takes ONE of you and then stays shut for 15 s. The
     one on the ledge takes both, but the ledge needs both: a jump off your partner's head, then the
     button that grows their step. Dash out alone and your partner waits for the door to reopen."""
     b = CB("fast_exit", 11, 0.25).slab().landing()
     b.hline(6, 2, 9).put(2, 5, "r").put(8, 5, "T")
     b.hline(8, 10, 12, ":")
-    b.put(21, 9, "T").put(12, -1, "t").put(15, -1, "t")
+    b.hline(9, 20, 22).put(21, 8, "T").put(12, -1, "t").put(15, -1, "t")
     b.spawn = [(4, 9), (7, 9)]
     b.recipe = [
         {"A": ("base", (5, 9)), "B": ("go", [(7, 9)])},
@@ -592,12 +595,12 @@ def fast_exit() -> CB:
         {"A": ("enter", (8, 5)), "B": ("hold",)},
         {"A": ("hold",), "B": ("enter", (8, 5))},
     ]
-    b.dilemma = {"kind": "exit", "fast": (21, 9)}
+    b.dilemma = {"kind": "exit", "fast": (21, 8)}
     b.alts = [
         {"role": "B", "at": 0, "act": "exit_dash", "recipe": [
-            {"A": ("hold",), "B": ("enter", (21, 9))}, {"A": ("enter", (21, 9)), "B": ("hold",)}]},
+            {"A": ("hold",), "B": ("enter", (21, 8))}, {"A": ("enter", (21, 8)), "B": ("hold",)}]},
         {"role": "A", "at": 0, "act": "exit_dash", "recipe": [
-            {"A": ("enter", (21, 9)), "B": ("hold",)}, {"A": ("hold",), "B": ("enter", (21, 9))}]},
+            {"A": ("enter", (21, 8)), "B": ("hold",)}, {"A": ("hold",), "B": ("enter", (21, 8))}]},
     ]
     return b
 
@@ -637,7 +640,7 @@ HINTS.update({
                      "lets the holder follow, or it's the long climb over the wall for them.",
     "stepping_stone": "The stone holds one and breaks under two: whoever is the step falls. Up top, wait on "
                       "the button to grow their bridge, or they are left with the slow back door (10 s).",
-    "fast_exit": "The floor door is quick but takes one of you, then shuts for 15 s. The ledge door takes "
+    "fast_exit": "The low door is quick but takes one of you, then shuts for 15 s. The ledge door takes "
                  "both: jump off your buddy's head, then hold the button for them.",
     "one_energy": "You're both worn out and there is one energy. Eat it, or punch to throw it to your "
                   "buddy. Standing still gets your breath back, slowly.",

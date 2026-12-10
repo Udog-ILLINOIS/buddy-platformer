@@ -362,14 +362,7 @@ class World:
                 if tp.chunk == ck:
                     tp.shut = 0
             if self.dilemmas[ck]["kind"] == "energy":
-                for b in self.berries:
-                    if b["chunk"] == ck:
-                        self.berry_taken.pop(b["id"], None)
-                self.loose = [g for g in self.loose if g["chunk"] != ck]
-                self.sparks = [s for s in self.sparks if s.get("chunk") != ck]
-                for p in self.players:
-                    if p.grace:
-                        p.carry, p.grace = False, 0
+                self._energy_fresh(ck, False)
         for b in self.boxes + self.items:
             if b.chunk == ck:
                 b.x, b.y = b.spawn
@@ -1094,7 +1087,7 @@ class World:
         bx, by = d["button"]
         on = [overlap((bx * T, by * T + 12, T, 4), p.rect()) for p in self.players]
         for p in self.players:
-            if on[p.id]:  # holding the door is tiring
+            if on[p.id] and not st.get("done"):  # holding the door is tiring (while it is for someone)
                 p.energy, p.rest = max(0.0, p.energy - C.HOLD_DRAIN), 0
         if "giver" not in st:
             for p in self.players:
@@ -1144,11 +1137,28 @@ class World:
                 self._choice(ev, st, "exit", o.id, "kind")
                 self._choice(ev, st, "exit", p.id, "kind")
 
-    def _dil_energy(self, ck: int, d: dict, st: dict, ev: list) -> None:
-        seen = st.setdefault("seen", [False, False])
+    def _energy_fresh(self, ck: int, every: bool) -> None:
+        """The energy room as it was: its one energy back, nothing loose, nobody carrying it
+        (`every`: nobody carrying any)."""
+        for b in self.berries:
+            if b["chunk"] == ck:
+                self.berry_taken.pop(b["id"], None)
+        self.loose = [g for g in self.loose if g["chunk"] != ck]
+        self.sparks = [s for s in self.sparks if s.get("chunk") != ck]
         for p in self.players:
-            if not seen[p.id] and self.inside_room(p, ck) and p.on_ground:
-                seen[p.id] = True  # the climb up here took it out of you
+            if p.grace or every:
+                p.carry, p.grace = False, 0
+
+    def _dil_energy(self, ck: int, d: dict, st: dict, ev: list) -> None:
+        if not st.get("seen"):
+            # it starts when both stand in the room: the climb took it out of both, whoever got here
+            # first; nobody brings a spare energy in, and the room's one energy is back in its place
+            if not all(self.inside_room(p, ck) and p.on_ground for p in self.players):
+                return
+            st["seen"] = True
+            st.pop("holder", None)
+            self._energy_fresh(ck, True)
+            for p in self.players:
                 p.energy = min(p.energy, C.DILEMMA_ENERGY)
         for e in list(ev):
             if e[0] == "throw_energy" and e[1] == st.get("holder"):

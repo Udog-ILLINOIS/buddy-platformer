@@ -312,7 +312,7 @@ class PersonaBot:
 
     def room_dilemma(self):
         d = self.dir
-        return self.w.level.chunks[d.bot.stage].get("dilemma") if d.in_recipe() else None
+        return self.w.level.chunks[d.bot.stage].get("dilemma") if d.kind(d.bot.stage) == "puzzle" else None
 
     def no_rest(self) -> bool:
         """Where stopping to rest makes no sense: the room where being tired is the puzzle (its
@@ -321,7 +321,7 @@ class PersonaBot:
         if not dl:
             return False
         if dl["kind"] == "energy":
-            return True
+            return self.w.inside_room(self.me, self.dir.bot.stage)
         if dl["kind"] == "door":
             bx, by = dl["button"]
             return overlap((bx * T, by * T + 12, T, 4), self.me.rect())
@@ -331,7 +331,7 @@ class PersonaBot:
         """Dilemma rooms: who takes the part that pays first (the kinder one volunteers), and, when
         the choice is mine, whether I take the room's selfish way. True = I changed the script."""
         dl = self.room_dilemma()
-        if not dl:
+        if not dl or not self.dir.in_recipe():
             return False
         d, bot, w = self.dir, self.dir.bot, self.w
         ck = w.level.chunks[bot.stage]
