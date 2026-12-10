@@ -183,8 +183,10 @@ def run_puzzle(name: str, seed: int, k: int, mode: str = "self", T: int = 5400, 
         if any(w.chunk_at(p) < ck for p in w.players):  # fell out the bottom: what R does
             w.reset_chunk(ck)
             resets += 1
-        above = all(feet_row(p) <= ch["top"] and p.on_ground and not str(p.support).startswith("plat")
-                    for p in w.players)
+        # (v1/v2: standing up there; social rooms: up there, landed or already climbing on,
+        # since tired players set off again at once)
+        above = all(feet_row(p) <= ch["top"] and (p.on_ground or rooms in ("v3", "solo"))
+                    and not str(p.support).startswith("plat") for p in w.players)
         up = up + 1 if above else 0
         if up >= 30:
             break

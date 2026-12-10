@@ -883,9 +883,24 @@ def assemble(seed: int, sequence: list, rooms: str = "v1") -> Level:
     social = rooms in SOCIAL_ROOMS
     if social:
         place_berries(seed, grid, chunks)
+        place_rocks(grid, chunks)
     return Level(name=f"tower_s{seed}" if rooms == "v1" else f"tower_{rooms}_s{seed}", seed=seed, map=["".join(r) for r in grid], chunks=chunks,
                  platforms=platforms, throw_cap=rooms in THROW_CAP_ROOMS,
                  chutes=False, social=social)
+
+
+def place_rocks(grid: list, chunks: list) -> None:
+    """A rock (o) on the floor by each side wall of a box room: a box can't be shoved into the
+    wall where nobody could get behind it again. People walk over it. Not where the box's
+    button is (it has to get there)."""
+    for ck in chunks:
+        rows = range(max(1, ck["top"] + 1), ck["bottom"])
+        if ck["kind"] != "puzzle" or not any("X" in grid[r] for r in rows):
+            continue
+        for r in rows:
+            for c in (1, W - 2):
+                if grid[r][c] == "." and grid[r + 1][c] in "#-" and grid[r + 1][c + (1 if c == 1 else -1)] in "#-":
+                    grid[r][c] = "o"
 
 
 def place_berries(seed: int, grid: list, chunks: list, climb_chance: float = 1.0) -> None:

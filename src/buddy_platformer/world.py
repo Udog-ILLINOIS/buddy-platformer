@@ -15,7 +15,7 @@ WIRE_CHARS = {
     "r": ("red", "button"), "R": ("red", "gate"), ":": ("red", "bridge"), "L": ("red", "lever"),
     "g": ("green", "button"), "G": ("green", "gate"), ";": ("green", "bridge"), "l": ("green", "lever"),
 }
-STATIC = set("#-BOScH^")
+STATIC = set("#-BOScH^o")
 PLAYER_ONLY = {"B": 0, "O": 1}  # colored platforms: only that player can stand on them
 
 
@@ -389,6 +389,8 @@ class World:
                     out.append(((c * T, r * T, T, T), "tile"))
                 elif ch == "^":
                     out.append(((c * T, r * T, T, T), "spike"))
+                elif ch == "o" and b.kind == "box":
+                    out.append(((c * T, r * T, T, T), "tile"))  # a rock: boxes stop, people step over
         for r in range(r0, r1 + 1):
             if r in self.special_rows:
                 for c in range(c0, c1 + 1):
@@ -528,6 +530,9 @@ class World:
         tx = o.x + o.w / 2 - (it.x + it.w / 2)
         if abs(tx) > C.THROW_AIM_RANGE or (tx * p.facing < -T and abs(tx) > 2 * T):
             return None
+        if getattr(self.level, "social", False) and (abs(tx) > C.THROW_STEP_X or
+                                                      abs(o.y - p.y) > C.THROW_STEP_Y):
+            return None  # one platform at a time: a partner further off gets a short toss
         target = o.rect()
         ty = (o.y + o.h / 2) - (it.y + it.h / 2)
         # try launch speeds from a nice lob outward; time the fall with the real gravity cap

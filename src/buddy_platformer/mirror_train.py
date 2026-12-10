@@ -32,6 +32,8 @@ ROOT = Path(__file__).resolve().parents[2]
 MODELS = ROOT / "data" / "models"
 DATA = ROOT / "data" / "mirror_decisions.pkl"
 D_IN = len(CATS) + 3
+F_DIM = 3 * len(CATS) + 6   # hand-made history features (logreg / mlp), see hand_features
+ARCHS = ("logreg", "mlp", "cnn", "gru")
 SELFISH_ACTS = ("berry", "steal", "abandon", "shove", "stomp")
 KIND_ACTS = ("gift", "fetch", "lift")
 ACT_CAT = {"berry": "energy", "steal": "steal", "abandon": "wait", "gift": "gift", "fetch": "fetch"}
@@ -118,6 +120,36 @@ def cmd_collect(a):
     print(f"{len(out)} towers, {n} decisions -> {a.out}")
 
 
+def hand_features(X: np.ndarray) -> np.ndarray:
+    """[L, D_IN] steps -> [L, F_DIM] features of everything BEFORE each step (causal): per
+    category the target's smoothed selfish rate and count and the partner's rate; overall rates;
+    recency-weighted averages of each player's choices; each player's last choice."""
+    C = len(CATS)
+    L = len(X)
+    F = np.zeros((L, F_DIM), np.float32)
+    n = np.zeros((2, C))      # [whose: 0 partner / 1 target, cat]
+    k = np.zeros((2, C))      # selfish counts
+    ema = np.zeros(2)
+    last = np.zeros(2)
+    for t in range(L):
+        rate = (k + 1) / (n + 2) - 0.5
+        F[t, :C] = rate[1]
+        F[t, C:2 * C] = np.log1p(n[1])
+        F[t, 2 * C:3 * C] = rate[0]
+        tot = (k.sum(1) + 1) / (n.sum(1) + 2) - 0.5
+        F[t, 3 * C:3 * C + 2] = tot[::-1]
+        F[t, 3 * C + 2:3 * C + 4] = ema[::-1]
+        F[t, 3 * C + 4:3 * C + 6] = last[::-1]
+        c = int(np.argmax(X[t, :C]))
+        s = X[t, C] > 0
+        wh = int(X[t, C + 1] > 0.5)
+        n[wh, c] += 1
+        k[wh, c] += s
+        ema[wh] = 0.7 * ema[wh] + 0.3 * (1.0 if s else -1.0)
+        last[wh] = 1.0 if s else -1.0
+    return F
+
+
 # -- sequences ----------------------------------------------------------------------------------
 def to_sequences(towers):
     """-> list of {X [L, D], cat [L], y [L], mask [L], seed}: one per (tower, target player)."""
@@ -138,36 +170,72 @@ def to_sequences(towers):
                 m.append(pid == target)
                 prev = f
             if sum(m) >= 2:
-                seqs.append({"X": np.asarray(X, np.float32), "cat": np.asarray(cat), "y": np.asarray(y, np.float32),
+                X = np.asarray(X, np.float32)
+                seqs.append({"X": np.concatenate([X, hand_features(X)], 1), "cat": np.asarray(cat), "y": np.asarray(y, np.float32),
                              "mask": np.asarray(m), "seed": tw["seed"]})
     return seqs
 
 
-def make_net(h=32):
+def make_net(h=32, arch="gru"):
+    """Predict P(selfish) per category BEFORE each step. Input x = [steps D_IN | hand features].
+    logreg: linear on the hand features (the simple baseline); mlp: one hidden layer on them;
+    cnn: causal 1D convolutions over the last ~10 steps; gru: the whole history."""
     import torch
     import torch.nn as nn
 
-    class Net(nn.Module):
+    C = len(CATS)
+
+    def shift(z):  # the state after step t predicts step t+1
+        return torch.cat([torch.zeros(z.shape[0], 1, z.shape[2]), z[:, :-1]], 1)
+
+    class GRUNet(nn.Module):
         def __init__(self):
             super().__init__()
             self.h = h
             self.inp = nn.Sequential(nn.Linear(D_IN, h), nn.Tanh())
             self.core = nn.GRU(h, h, batch_first=True)
-            self.head = nn.Linear(h, len(CATS))
+            self.head = nn.Linear(h, C)
 
-        def forward(self, x):  # [B, L, D] -> logits BEFORE each step [B, L, C]
-            z, _ = self.core(self.inp(x))
-            z0 = torch.zeros(z.shape[0], 1, z.shape[2])
-            zz = torch.cat([z0, z[:, :-1]], 1)
-            return self.head(zz)
+        def forward(self, x):
+            z, _ = self.core(self.inp(x[..., :D_IN]))
+            return self.head(shift(z))
 
-    return Net()
+    class CNNNet(nn.Module):
+        def __init__(self):
+            super().__init__()
+            self.inp = nn.Sequential(nn.Linear(D_IN, h), nn.Tanh())
+            self.c1 = nn.Conv1d(h, h, 3, dilation=1)
+            self.c2 = nn.Conv1d(h, h, 3, dilation=2)
+            self.c3 = nn.Conv1d(h, h, 3, dilation=4)  # receptive field 15 steps
+            self.head = nn.Linear(h, C)
+
+        def forward(self, x):
+            z = self.inp(x[..., :D_IN]).transpose(1, 2)  # [B, h, L]
+            for conv in (self.c1, self.c2, self.c3):
+                pad = (conv.kernel_size[0] - 1) * conv.dilation[0]
+                z = z + torch.relu(conv(nn.functional.pad(z, (pad, 0))))  # causal, residual
+            return self.head(shift(z.transpose(1, 2)))
+
+    class FeatNet(nn.Module):
+        def __init__(self, hidden):
+            super().__init__()
+            self.f = nn.Linear(F_DIM, C) if not hidden else nn.Sequential(
+                nn.Linear(F_DIM, h), nn.ReLU(), nn.Linear(h, C))
+
+        def forward(self, x):  # the features are already of the past only: no shift
+            return self.f(x[..., D_IN:])
+
+    if arch == "gru":
+        return GRUNet()
+    if arch == "cnn":
+        return CNNNet()
+    return FeatNet(hidden=arch == "mlp")
 
 
 def _pad(seqs):
     L = max(len(s["y"]) for s in seqs)
     B = len(seqs)
-    X = np.zeros((B, L, D_IN), np.float32)
+    X = np.zeros((B, L, D_IN + F_DIM), np.float32)
     cat = np.zeros((B, L), np.int64)
     y = np.zeros((B, L), np.float32)
     m = np.zeros((B, L), bool)
@@ -183,15 +251,16 @@ def split(seqs):
     return [s for s in seqs if s["seed"] not in test], [s for s in seqs if s["seed"] in test]
 
 
-def train(seqs, name="mirror_gru", epochs=40, h=32, seed=0, init=None, lr=3e-3, verbose=True):
+def train(seqs, name="mirror_gru", epochs=40, h=32, seed=0, init=None, lr=3e-3, verbose=True, arch="gru",
+          wd=0.0):
     import torch
 
     torch.manual_seed(seed)
     rng = np.random.default_rng(seed)
-    net = make_net(h)
+    net = make_net(h, arch)
     if init is not None:
         net.load_state_dict(pickle.load(open(init, "rb"))["state"])
-    opt = torch.optim.Adam(net.parameters(), lr=lr)
+    opt = torch.optim.Adam(net.parameters(), lr=lr, weight_decay=wd)
     for ep in range(epochs):
         net.train()
         for b in range(0, len(seqs), 32):
@@ -207,7 +276,15 @@ def train(seqs, name="mirror_gru", epochs=40, h=32, seed=0, init=None, lr=3e-3, 
         if verbose and (ep % 10 == 9):
             print(f"  ep {ep + 1}: train loss {loss.item():.3f}", file=sys.stderr, flush=True)
     net.eval()
-    pickle.dump({"h": h, "state": net.state_dict()}, open(MODELS / f"{name}.pkl", "wb"))
+    pickle.dump({"h": h, "arch": arch, "state": net.state_dict()}, open(MODELS / f"{name}.pkl", "wb"))
+    return net
+
+
+def load_net(path):
+    d = pickle.load(open(path, "rb"))
+    net = make_net(d["h"], d.get("arch", "gru"))
+    net.load_state_dict(d["state"])
+    net.eval()
     return net
 
 
@@ -220,24 +297,25 @@ def population_prior(seqs):
     return {c: (n[i, 1] + 1) / (n[i].sum() + 2) for i, c in enumerate(CATS)}
 
 
-def evaluate(seqs, prior, net=None):
-    """Held-out: mean log-loss and accuracy of each predictor at the target's decisions."""
+def evaluate(seqs, prior, nets=None):
+    """Held-out: mean log-loss and accuracy of each predictor at the target's decisions.
+    nets: {name: trained net} (logreg / mlp / cnn / gru)."""
     import torch
 
+    nets = nets or {}
     res = {}
-    for name in ("prior", "counts", "gru"):
+    for name in ("prior", "counts", *nets):
         ll, acc, n = 0.0, 0, 0
+        net = nets.get(name)
         for s in seqs:
-            if name == "gru":
-                if net is None:
-                    continue
+            if net is not None:
                 with torch.no_grad():
                     lg = net(torch.as_tensor(s["X"])[None])[0]
                 ps = torch.sigmoid(lg).numpy()
             pred = CountsPredictor(prior)
             for i, (c, y, m) in enumerate(zip(s["cat"], s["y"], s["mask"])):
                 if m:
-                    if name == "gru":
+                    if net is not None:
                         p = float(ps[i, c])
                     elif name == "prior":
                         p = prior[CATS[c]]
@@ -267,9 +345,10 @@ def main():
     t.add_argument("--data", default=str(DATA))
     t.add_argument("--name", default="mirror_gru")
     t.add_argument("--epochs", type=int, default=40)
+    t.add_argument("--archs", default="gru", help="comma list of logreg,mlp,cnn,gru (saved as mirror_<arch>)")
     e = sub.add_parser("eval")
     e.add_argument("--data", default=str(DATA))
-    e.add_argument("--name", default="mirror_gru")
+    e.add_argument("--archs", default="logreg,mlp,cnn,gru")
     a = ap.parse_args()
     if a.cmd == "collect":
         cmd_collect(a)
@@ -277,15 +356,17 @@ def main():
     seqs = to_sequences(pickle.load(open(a.data, "rb")))
     tr, te = split(seqs)
     prior = population_prior(tr)
+    nets = {}
     if a.cmd == "train":
-        net = train(tr, a.name, a.epochs)
+        for arch in a.archs.split(","):
+            name = a.name if arch == "gru" else f"mirror_{arch}"
+            nets[arch] = train(tr, name, a.epochs, arch=arch, wd=1e-4 if arch in ("mlp", "cnn") else 0.0)
     else:
-        import torch
-
-        net = make_net(pickle.load(open(MODELS / f"{a.name}.pkl", "rb"))["h"])
-        net.load_state_dict(pickle.load(open(MODELS / f"{a.name}.pkl", "rb"))["state"])
-        net.eval()
-    for k, v in evaluate(te, prior, net).items():
+        for arch in a.archs.split(","):
+            f = MODELS / f"mirror_{arch}.pkl"
+            if f.exists():
+                nets[arch] = load_net(f)
+    for k, v in evaluate(te, prior, nets).items():
         print(f"{k:<8} held-out log-loss {v['logloss']:.3f}  acc {v['acc']:.3f}  (n={v['n']})")
 
 

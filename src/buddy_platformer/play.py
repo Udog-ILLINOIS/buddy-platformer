@@ -296,6 +296,7 @@ def main() -> None:
             if log:
                 log.event(world.frame, "goal_model", version=trainer.version, choices=trainer.choices)
         renderer.tint = {1 - human: renderer.PAL} if buddy.name == "pal" else {}
+        renderer.bond = buddy.mirror.friendliness() if buddy.name == "kind" else None
         # flag the spot the partner is heading for (rendering only; reads the buddy, never steers it)
         if args.watch_model:
             renderer.intent = (1, model_players[1])

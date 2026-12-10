@@ -604,6 +604,70 @@ class ScriptedBot:
         self.spike_resets = getattr(world, "spike_resets", 0)
         self.log: list = []
         self.alt: dict[int, list] = {}  # dilemma rooms: stage -> the recipe in use once somebody went selfish
+        self.fuel: dict[int, dict] = {}     # pid -> a detour to eat an energy (tired, social rules)
+        self.fuel_cd: dict[int, int] = {}
+
+    FUEL_BUSY = ("base", "catch", "fly", "lever", "enter", "push", "throw", "rest", "gift", "hold")
+
+    def refuel(self, pid: int, a):
+        """Tired (and energy only comes back slowly): step off the plan to eat a nearby energy,
+        the way a person would. Not in the middle of a step the partner is counting on."""
+        w, p = self.w, self.w.players[pid]
+        if not getattr(w, "social_rules", False) or a is None:
+            return a
+        st = self.fuel.get(pid)
+        if st is not None and st.get("breath"):
+            if p.energy >= 20 or w.frame - st["t0"] > 1800:
+                del self.fuel[pid]
+                return a
+            return Action()  # spent, nothing to eat in reach: stand and get some breath back
+        if st is None:
+            ra = self.actions.get(pid) if self.actions else None
+            o = w.players[1 - pid]
+            if (p.energy >= C.ENERGY_TIRED or not p.on_ground or (o.energy < C.HOG_NEED and o.energy < p.energy) or p.holding or w.frame < self.fuel_cd.get(pid, 0)
+                    or (ra is not None and ra.kind in self.FUEL_BUSY and not ra.finished)):
+                return a
+            b = self._berry_near(p)
+            if b is None:
+                if p.energy < 8:
+                    self.fuel[pid] = {"breath": True, "t0": w.frame}
+                    return Action()
+                self.fuel_cd[pid] = w.frame + 180
+                return a
+            st = self.fuel[pid] = {"b": b, "nav": Nav([Target(col=b["c"], row=self._berry_stand(b, pid))]), "t": 0, "j": 0}
+        st["t"] += 1
+        nav = st["nav"]
+        if st["b"]["id"] in w.berry_taken or st["t"] > 420 or nav.failures >= 3:
+            del self.fuel[pid]
+            if st["b"]["id"] not in w.berry_taken:
+                self.fuel_cd[pid] = w.frame + 240
+            return a
+        if not nav.done(w, p):
+            return nav.step(w, p, self.planner)
+        st["j"] += 1
+        return Action(jump=st["j"] % 40 < 14)
+
+    def _berry_near(self, p):
+        w = self.w
+        row, col, ck = feet_row(p), center_x(p) / T, w.chunk_at(p)
+        best = None
+        down_ok = w.level.chunks[ck]["kind"] == "puzzle"  # a room has a floor; a climb drops you a section
+        for r in range(row - 5, row + (3 if down_ok else 0)):
+            for i in w.berry_rows.get(r, ()):
+                b = w.berries[i]
+                if (i in w.berry_taken or abs(b["c"] + 0.5 - col) > 8 or b["chunk"] != ck
+                        or (not down_ok and self._berry_stand(b, p.id) > row)):
+                    continue
+                d = abs(b["c"] + 0.5 - col) + 2 * abs(b["r"] - row)
+                if best is None or d < best[0]:
+                    best = (d, b)
+        return best[1] if best else None
+
+    def _berry_stand(self, b, pid) -> int:
+        for r in (b["r"] + 1, b["r"] + 2):
+            if standable(self.w, pid, r + 1, b["c"]):
+                return r
+        return b["r"] + 2
 
     def recipe(self) -> list:
         return self.alt.get(self.stage) or self.w.level.chunks[self.stage]["recipe"]
@@ -810,7 +874,7 @@ class ScriptedBot:
         return Action(left=d < 0, right=d > 0)
 
     def _only_controlled(self, out):
-        return [a if pid in self.control else None for pid, a in enumerate(out)]
+        return [self.refuel(pid, a) if pid in self.control else None for pid, a in enumerate(out)]
 
 
 def autoplay(world: World, max_frames: int = 60 * 60 * 10, stop_stage: int | None = None,

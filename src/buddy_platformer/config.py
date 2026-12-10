@@ -36,6 +36,7 @@ KEY_W, KEY_H = 10, 6
 THROW_VX = 3.2             # unaimed throw
 THROW_VY = 3.2
 THROW_AIM_RANGE = 22 * 16  # aim assist reaches a partner this far away
+THROW_STEP_X, THROW_STEP_Y = 12 * 16, 4 * 16  # social rooms: a key goes up one platform at a time
 THROW_MAX_RISE = 60        # px: a key flies at most ~3.75 tiles up (a jump reaches ~2.75)
 CATCH_PAD = 6              # generous catching
 PICKUP_COOLDOWN = 20       # thrower can't instantly re-grab what they threw
@@ -79,7 +80,7 @@ LAUNCH_ROWS = 2         # a punched partner landing this many rows higher = lift
 # Tired (below ENERGY_TIRED): slower, and jumps too low for a 2-tile ledge.
 ENERGY_MAX = 100.0
 ENERGY_WALK = 0.02       # per frame walking on the ground (~1.2 a second)
-ENERGY_JUMP = 5.0        # per jump (a jump costs ~4 s of running)
+ENERGY_JUMP = 4.0        # per jump (a jump costs ~4 s of running)
 ENERGY_REST = 0.01        # very slow: energy comes from pickups, not from waiting
 ENERGY_REST_DILEMMA = 0.08  # the one-energy room, where resting is the puzzle       # per frame standing still (after ENERGY_REST_AFTER frames)
 ENERGY_REST_AFTER = 120

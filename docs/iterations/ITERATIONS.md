@@ -29,3 +29,27 @@ Each iteration: what changed, why, and the measured result. Results files live i
   - skill_gru_v3_dag1: 53 / 55 / 60 ← "playable but not good" prior
   - skill_gru_v3_dag2: 73 / 65 / 80
 - Results: `data/results/bench_v3.jsonl`.
+
+## It-6 (Dec 9-10): energy, mirroring, dilemma rooms
+- Berries became energy: walking 0.02/frame, jump 4, very slow rest regen (0.01/frame after 2 s still;
+  the one-energy room keeps 0.08). One energy = +1/3; at 3/4+ you carry one; auto-eat below 1/2;
+  punch throws a spare that floats to a partner in reach. Down drops through thin platforms; trapdoors gone.
+- Mirror buddy: an opportunity tracker sees every chance either player has to help or take (energy, gift,
+  fetch, wait, steal, door, stone, exit, one-energy); the buddy predicts the player's P(selfish) per
+  category and answers each opportunity the same way. Personas with latent kindness (some changing
+  part-way, some reciprocal) give the training data. Signal check: kindness vs choice corr -0.22..-0.28.
+- Four dilemma rooms (hold the door, stepping stone, fast exit, one energy): each has a kind and a
+  selfish ending, scored +-1.5. Bot (scripted) bench v3 seeds 200-205: 84/84.
+- Fixed: chooser-driven personas had the dilemma rolls inverted (kind ones took the selfish ending).
+
+## It-7 (Dec 10): play feel from a session
+- From play: tap = full jump; camera stays on you; no timed room resets with a person (R only);
+  buddy waits until you are in a two-person room and never fumbles a step you are waiting on;
+  6 energies per room + 1-2 per climb; keys go up one platform at a time (aim reaches 12 x 4 tiles);
+  a rock by the walls of box rooms (boxes can't be wedged); moving platforms teal with a track,
+  crumbling platforms cracked stone; the mood heart only flashes; a thread between the players shows
+  how the buddy sees you (gold = friend, frayed grey = rival).
+- Bots refuel: tired, they step off the plan to eat an energy (never down a climb), or catch their breath.
+- Mirror predictors: logistic regression (hand features of the history) and an MLP as simple baselines,
+  a causal 1D CNN (last ~15 decisions) and the GRU (whole history); prior and counts as reference lines.
+- Research notes: `docs/buddy_interactions.md`.

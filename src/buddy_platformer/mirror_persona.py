@@ -26,6 +26,21 @@ T = C.TILE
 HANDLED = ("berry", "gift", "fetch", "abandon", "steal")  # the persona's own rolls for these are off
 
 
+DIL_CAT = {"door_leave": "door", "stone_leave": "stone", "exit_dash": "exit", "energy_keep": "dilemma_energy"}
+
+
+def dil_chance(chooser, bot, act):
+    """The dilemma rooms' own rolls: a selfish ending is p(selfish) of that room's category;
+    volunteering for the part that pays is the kind side of it. None: not a dilemma roll."""
+    if act in DIL_CAT:
+        return chooser.p_selfish(DIL_CAT[act], bot)
+    if act == "volunteer":
+        dl = bot.room_dilemma() or {}
+        k = dl.get("kind", "door")
+        return 1 - chooser.p_selfish("dilemma_energy" if k == "energy" else k, bot)
+    return None
+
+
 class TraitChooser:
     """A personality: latent kindness k, per category P(selfish) = clip(1 - k + noise)."""
 
@@ -44,6 +59,9 @@ class TraitChooser:
     def chance(self, bot, act, teacher_p):
         if act in HANDLED:
             return 0.0
+        d = dil_chance(self, bot, act)
+        if d is not None:
+            return d
         if act in ("shove", "stomp"):
             return 0.5 * (1 - self.k)
         return self.k
@@ -61,6 +79,9 @@ class MirrorChooser:
     def chance(self, bot, act, teacher_p):
         if act in HANDLED:
             return 0.0
+        d = dil_chance(self, bot, act)
+        if d is not None:
+            return d
         if act in ("shove", "stomp"):
             return 0.5 * self.policy.p_selfish("steal")
         return 1 - self.policy.p_selfish("gift")

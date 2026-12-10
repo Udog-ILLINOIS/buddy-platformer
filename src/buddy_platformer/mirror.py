@@ -219,39 +219,39 @@ def seq_features(hist, cat, frame):
 
 
 class GRUPredictor:
-    """Online: feeds each observed decision into the GRU; predicts P(selfish) for any category."""
+    """Online: any trained sequence model (mirror_train.make_net: logreg / mlp / cnn / gru) fed
+    with each observed decision; predicts P(selfish) for any category. Decisions are rare, so it
+    simply re-reads the whole history each time."""
 
     def __init__(self, path):
-        import pickle
-
         import torch
 
-        from .mirror_train import make_net
+        from .mirror_train import load_net
 
-        blob = pickle.load(open(path, "rb"))
-        self.net = make_net(blob.get("h", 32))
-        self.net.load_state_dict(blob["state"])
-        self.net.eval()
+        self.net = load_net(path)
         self.torch = torch
-        self.h = None
+        self.steps: list = []
         self.prev = 0
-        with torch.no_grad():
-            self.logits = self.net.head(torch.zeros(1, self.net.h))[0]
+        self._update()
+
+    def _update(self):
+        import numpy as np
+
+        from .mirror_train import D_IN, hand_features
+
+        X = np.asarray(self.steps + [[0.0] * D_IN], np.float32)  # a blank step: "what comes next"
+        x = np.concatenate([X, hand_features(X)], 1)
+        with self.torch.no_grad():
+            self.logits = self.net(self.torch.as_tensor(x)[None])[0, -1]
 
     def observe(self, cat, selfish, frame=None, theirs=True):
         """theirs: a decision of the player being predicted (else: of the one predicting)."""
-        torch = self.torch
-        import numpy as np
-
         frame = self.prev if frame is None else frame
         oh = [0.0] * len(CATS)
         oh[CAT_INDEX[cat]] = 1.0
-        x = np.asarray([oh + [1.0 if selfish else -1.0, float(theirs), math.log1p(max(0, frame - self.prev) / 60)]],
-                       np.float32)
+        self.steps.append(oh + [1.0 if selfish else -1.0, float(theirs), math.log1p(max(0, frame - self.prev) / 60)])
         self.prev = frame
-        with torch.no_grad():
-            z, self.h = self.net.core(self.net.inp(torch.as_tensor(x)[None]), self.h)
-            self.logits = self.net.head(z[0, -1])
+        self._update()
 
     def p_selfish(self, cat):
         return float(self.torch.sigmoid(self.logits[CAT_INDEX[cat]]))

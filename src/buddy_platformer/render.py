@@ -139,6 +139,7 @@ class Renderer:
         # juice state (render side only)
         self.juice = juice
         self.intent = None       # (player id, buddy object): whose target to flag
+        self.bond = None         # 0..1: how the buddy sees you (mirror); drawn as a thread between you
         self.hitstop = 0         # frames the play loop should hold the picture (see take_hitstop)
         self.parts: list = []    # particles: [x, y, vx, vy, life, life0, colour, size, gravity, kind]
         self.shake_t = 0
@@ -388,6 +389,30 @@ class Renderer:
         wave = (fr // 8) % 2
         pygame.draw.polygon(s, col, [(x + 1, y - 10), (x + 6, y - 8 + wave), (x + 1, y - 6)])
 
+    def draw_bond(self, s, world, cy: int, fr: int) -> None:
+        """A thread between the two of you when close: warm and whole when the buddy sees you as a
+        friend, thin and frayed (gaps) when as a rival. It is the mirror's opinion, made visible."""
+        a, b = world.players
+        ax, ay = a.x + a.w / 2, a.y + a.h / 2 - 2 - cy
+        bx, by = b.x + b.w / 2, b.y + b.h / 2 - 2 - cy
+        d = math.hypot(bx - ax, by - ay)
+        if d < 10 or d > 11 * T:
+            return
+        f = min(1.0, max(0.0, self.bond))
+        warm, cold = (255, 206, 110), (176, 192, 226)
+        col = tuple(round(c0 + (c1 - c0) * f) for c0, c1 in zip(cold, warm))
+        sag = min(7.0, 2 + d * 0.04)
+        n = max(6, int(d // 3))
+        gap = 0 if f >= 0.6 else (1 if f >= 0.4 else 3)  # frays as it cools
+        thick = 2 if f >= 0.75 else 1
+        for k in range(n + 1):
+            if gap and (k % (gap + 2)) >= 2:
+                continue
+            t = k / n
+            x = ax + (bx - ax) * t
+            y = ay + (by - ay) * t + sag * 4 * t * (1 - t) + (math.sin(fr / 20 + t * 6) if f < 0.4 else 0)
+            s.fill(col, (round(x), round(y), thick, thick))
+
     def draw_intent_dot(self, s, x, y, col) -> None:
         pygame.draw.rect(s, col, (x, y, 1, 1))
 
@@ -542,7 +567,7 @@ class Renderer:
         if mood != old[0]:
             old = self.mood[p.id] = (mood, frame)
         age = frame - old[1]
-        if mood == 0 or age < 0:
+        if mood == 0 or age < 0 or age > 150:
             return
         pop = max(0, 8 - age) // 2  # grows out of the head for a few frames
         x = round(p.x + p.w / 2)
@@ -654,6 +679,12 @@ class Renderer:
             if k > 0.6:
                 pygame.draw.rect(s, dim(self.CRUMBLE, 0.4), (x, y, T, ONEWAY_H + 1), 1)
 
+    def tile_rock(self, s, x, y) -> None:
+        """A low rock on the floor: boxes stop at it (you can step over it)."""
+        pygame.draw.ellipse(s, (96, 92, 98), (x + 2, y + 10, 12, 7))
+        pygame.draw.ellipse(s, (138, 134, 140), (x + 3, y + 10, 9, 5))
+        s.fill((176, 172, 178), (x + 5, y + 11, 3, 1))
+
     def tile_grate(self, s, world, r, c, x, y) -> None:
         pygame.draw.rect(s, dim(self.SOLID, 0.8), (x, y, T, T), 1)
         for k in range(2, T, 4):
@@ -752,6 +783,8 @@ class Renderer:
                     self.tile_crumble(s, world, r, c, x, y, world.crumble.get((r, c), 0), fr)
                 elif ch == "H":
                     self.tile_grate(s, world, r, c, x, y)
+                elif ch == "o":
+                    self.tile_rock(s, x, y)
         for (c, r) in world.lock_at:
             if r0 <= r <= r1:
                 self.draw_lock(s, c * T, r * T - cy, fr)
@@ -811,6 +844,8 @@ class Renderer:
 
         if self.juice and self.intent:
             self.draw_intent(s, world, cy, fr)
+        if self.bond is not None:
+            self.draw_bond(s, world, cy, fr)
 
         for p in world.players:
             self.place_person(s, p, cy, fr)

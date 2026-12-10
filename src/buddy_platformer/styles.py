@@ -213,15 +213,25 @@ class CozyRenderer(StyledRenderer):
         s.fill(mix(red, WHITE, 0.4), (x + 5, y - 7, 4, 1))
 
     def tile_crumble(self, s, world, r, c, x, y, v, fr) -> None:
+        """Crumbling: grey-pink cracked stone (not wood), shakes and flashes before it goes."""
+        st, st_d, st_l = (186, 150, 160), (112, 78, 92), (226, 200, 206)
         if v >= 0:
             jit = (fr % 4 < 2) * (1 if v > 0 else 0)
-            self._plank(s, x + jit, y, mix(self.CRUMBLE, WHITE, 0.3), self.CRUMBLE, self.CRUMBLE_SHADE, seam=False)
-            pygame.draw.line(s, self.CRUMBLE_SHADE, (x + jit + 4, y), (x + jit + 6, y + 3))
-            pygame.draw.line(s, self.CRUMBLE_SHADE, (x + jit + 11, y + 1), (x + jit + 10, y + 4))
+            if v > 0 and fr % 6 < 3:
+                st = st_l
+            xx = x + jit
+            s.fill(st_d, (xx, y, T, ONEWAY_H + 1))
+            s.fill(st, (xx, y, T, ONEWAY_H))
+            s.fill(st_l, (xx + 1, y, T - 2, 1))
+            for a, b in ((3, 0), (4, 1), (5, 2), (4, 3)):  # a zigzag crack
+                s.fill(st_d, (xx + a, y + b, 1, 1))
+            for a, b in ((11, 0), (10, 1), (11, 2), (12, 3)):
+                s.fill(st_d, (xx + a, y + b, 1, 1))
+            s.fill(st_d, (xx + 7, y + ONEWAY_H, 2, 1))  # chips falling off the bottom
         elif 1 - (-v) / C.CRUMBLE_RESPAWN > 0.6:
             for k in range(0, T, 4):
-                s.fill(self.CRUMBLE_SHADE, (x + k, y, 2, 1))
-                s.fill(self.CRUMBLE_SHADE, (x + k + 2, y + ONEWAY_H, 2, 1))
+                s.fill(st_d, (x + k, y, 2, 1))
+                s.fill(st_d, (x + k + 2, y + ONEWAY_H, 2, 1))
 
     def tile_grate(self, s, world, r, c, x, y) -> None:
         P = self.row_look(r)[0]
@@ -314,11 +324,29 @@ class CozyRenderer(StyledRenderer):
             n = max(1, int(math.hypot(bx - ax, by - ay) // 5))
             for k in range(n + 1):
                 s.fill(dim(col, 0.7), (round(ax + (bx - ax) * k / n), round(ay + (by - ay) * k / n), 1, 2))
+        else:  # a free mover: teal metal on a dotted track, arrows the way it is going
+            col = (92, 196, 206)
+            x0, y0 = round(p.x0), round(p.y0) - cy
+            ax, ay = x0 + p.w // 2, y0 + p.h // 2
+            bx, by = ax + round(p.path_dx), ay + round(p.path_dy)
+            n = max(1, int(math.hypot(bx - ax, by - ay) // 6))
+            for k in range(n + 1):
+                s.fill(dim(col, 0.55), (round(ax + (bx - ax) * k / n), round(ay + (by - ay) * k / n), 2, 2))
         pygame.draw.rect(s, dim(col, 0.62), (x, y, p.w, p.h), border_radius=2)
         pygame.draw.rect(s, col, (x, y, p.w, p.h - 2), border_radius=2)
         s.fill(mix(col, WHITE, 0.45), (x + 2, y, p.w - 4, 1))
-        for k in range(8, p.w - 4, 12):
-            s.fill(dim(col, 0.62), (x + k, y + 1, 1, p.h - 3))
+        if p.wire is None:
+            d = (1 if p.dx > 0 else -1) if abs(p.dx) > abs(p.dy) else 0
+            for k in range(6, p.w - 4, 10):
+                if d:
+                    s.fill(WHITE, (x + k + (1 if d > 0 else 0), y + 1, 1, 1))
+                    s.fill(WHITE, (x + k + (0 if d > 0 else 1), y + 2, 1, 1))
+                    s.fill(WHITE, (x + k + (1 if d > 0 else 0), y + 3, 1, 1))
+                else:
+                    s.fill(dim(col, 0.62), (x + k, y + 1, 2, 2))  # rivets
+        else:
+            for k in range(8, p.w - 4, 12):
+                s.fill(dim(col, 0.62), (x + k, y + 1, 1, p.h - 3))
 
     def draw_box(self, s, b, x, y) -> None:
         s.fill(self.WOOD, (x, y, b.w, b.h))
