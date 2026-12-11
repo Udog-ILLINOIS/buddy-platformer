@@ -9,3 +9,12 @@ __pycache__/
 .DS_Store
 .venv
 .claude/
+# the models the benchmark suite needs (small; trained on scripted bots, nothing personal)
+!data/models/
+data/models/*
+!data/models/skill_gru_v3.pkl
+!data/models/skill_gru_v3_dag1.pkl
+!data/models/skill_gru_v3_dag2.pkl
+!data/models/mirror_*.pkl
+data/models/mirror_gru7.pkl
+data/models/suite_tmp_*.pkl
