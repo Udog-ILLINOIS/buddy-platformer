@@ -987,6 +987,8 @@ class Renderer:
         if k > st["slot"]:
             if st["slot"] >= 0 or h < 5:  # (not when a shot or a reset drops you in mid-tower)
                 sub = f"climbs here: {info['quirk']}" if info.get("quirk") else ""
+                if st["slot"] < 0:
+                    sub = "the tower starts here: climb it together"
                 st["banner"] = (info["zone"], sub, fr, "zone")
             st["slot"] = k
         hund = int(info["best"] // 100)

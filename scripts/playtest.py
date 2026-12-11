@@ -161,7 +161,7 @@ def main():
     ap.add_argument("--k", default="0.9", help="persona kindness (comma list)")
     ap.add_argument("--rooms-high", type=int, default=30, help="puzzle rooms to climb")
     ap.add_argument("--stall", type=int, default=150, help="seconds of game time without progress = stall")
-    ap.add_argument("--workers", type=int, default=6)
+    ap.add_argument("--workers", type=int, default=2)
     ap.add_argument("--shots", action="store_true")
     ap.add_argument("--out", default="")
     a = ap.parse_args()

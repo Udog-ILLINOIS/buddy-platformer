@@ -18,10 +18,33 @@ your partner's head, punching your partner across gaps).
     uv run buddy-play --rooms v2         # the shorter v2 rooms (clips in docs/rooms_v2/); harness.py and
                                          # bench.py take --rooms v2 too
 
-A/D or arrows: move. W/Up/Space: jump. J or X: punch (throws what you hold).
+    scripts/play_buddy.sh [seed]         # the mirroring buddy on the v4 play tower (the default rooms)
+
+A/D or arrows: move. W/Up/Space: jump. J or X: punch (throws what you hold). E: wave (the
+buddy waves back if it likes you, turns its back if it sees you as a rival).
 Tab: swap characters (the buddy drives the other one; your takeover frames are the
 DAgger corrections). R: restart the section. Esc: quit (the session is saved to
 `data/sessions/<time>/`: every frame's full state + actions, PNGs, examples, model).
+
+## The v4 play tower (`--rooms v4`, the default for play)
+
+The v3 rooms and rules (v3 itself is unchanged: the benchmarks use it), plus:
+- 150 rooms high (~4,500 tiles): after the teaching order every room comes out of a shuffled bag,
+  never the same room twice in a row; one new room, `spring_gate` (hold the button so the gate
+  over the mushroom spring opens; the bouncer grows a bridge back down).
+- Seven biomes by height (`zones.py`, art in `heights.py`): mushroom glade, treetop village, misty
+  cliffs, cloud islands, sky ruins, starry night, beyond the sky. Above the first pass (~250 tiles)
+  the tower goes on in laps: the sky biomes reshuffled, each lap in a season (golden with falling
+  leaves, frosted with snow, blossom with petals). A banner names each new biome; every 100 m
+  gets a banner and confetti.
+- Each biome's climbs have a quirk (climbs only; puzzle rooms keep the normal rules): springy
+  mushrooms (glade), gusts that push you mid-air with streaks warning ~1.5 s before (cliffs), drifting
+  platforms (clouds), crumbling stones (ruins), light gravity (stars, beyond the sky). The scripted
+  bot plans by simulating, so it handles them too.
+- The climbers have a little life (`life.py`, rendering only): a heart or an anger mark when the
+  other one helps or wrongs them, a sweat drop when tired, blinking, looking at you, sitting down
+  and dozing off while waiting, waving from up ahead, a high five when you come out of a room
+  together (or a snub, arms crossed, if the buddy sees you as a rival), humming when it likes you.
 
 ## Styles
 

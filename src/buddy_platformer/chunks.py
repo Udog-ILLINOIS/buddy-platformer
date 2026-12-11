@@ -651,8 +651,38 @@ _V3 = [key_door_v3 if f is key_door_intro else key_relay_v3 if f is key_relay
        else launch_v3 if f is launch else f for f in TEACH_ORDER]
 # the dilemmas come once the basics (key, button, boost) have been taught, in two pairs
 TEACH_ORDER_V3 = _V3[:3] + [hold_the_door, stepping_stone] + _V3[3:5] + [fast_exit, one_energy] + _V3[5:]
+# ---------------------------------------------------------------------------
+# v4-only rooms (not in v3: its benchmarks stay as they are). Plain co-op rooms, no dilemma.
+
+def spring_gate() -> CB:
+    """A mushroom spring under a red gate. One holds the button so the gate opens and the other
+    bounces up to the high ledge; up there a lever grows the green bridge for the one below."""
+    b = CB("spring_gate", 15, 0.2).slab().landing()
+    b.put(19, 14, "S")                                   # the spring, in the floor
+    b.hline(10, 18, 20, "R")                             # the gate over it ...
+    b.vline(17, 10, 11).vline(21, 10, 11)                # ... boxed in, so nobody bounces round it
+    b.hline(8, 21, 24).put(24, 7, "l").put(21, 7, "T").put(19, -1, "t")
+    b.put(3, 13, "r")
+    b.hline(12, 3, 5).hline(10, 6, 8).hline(8, 9, 20, ";")  # steps far from the shaft, then the bridge
+    b.spawn = [(8, 13), (11, 13)]
+    b.recipe = [
+        {"A": ("go", [(3, 13)]), "B": ("go", [(14, 13)])},
+        {"A": ("hold",), "B": ("go", [(23, 7)])},        # over the spring: up through the open gate
+        {"A": ("hold",), "B": ("lever", (23, 7), 1)},
+        {"A": ("go", [(4, 11), (7, 9), (13, 7), (22, 7)]), "B": ("hold",)},
+        {"A": ("enter", (21, 7)), "B": ("hold",)},
+        {"A": ("hold",), "B": ("enter", (21, 7))},
+    ]
+    return b
+
+
+HINTS.update({
+    "spring_gate": "Hold the red button so the gate opens: the other bounces up on the mushroom. "
+                   "Up top, the lever grows a bridge back down.",
+})
+
 # v4 (the play tower, build_v4): the v3 rooms and teaching order, endless, biome quirks in the climbs
-TEACH_ORDER_V4 = list(TEACH_ORDER_V3)
+TEACH_ORDER_V4 = TEACH_ORDER_V3[:5] + [spring_gate] + TEACH_ORDER_V3[5:]
 ROOMS_V4 = list(TEACH_ORDER_V4)
 ROOM_SETS = {"v1": TEACH_ORDER, "v2": TEACH_ORDER_V2, "v3": TEACH_ORDER_V3, "v4": TEACH_ORDER_V4}
 THROW_CAP_ROOMS = ("v3", "v4", "solo")  # room sets played with the short key throw
