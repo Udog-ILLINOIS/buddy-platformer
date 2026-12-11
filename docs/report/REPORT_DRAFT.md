@@ -221,6 +221,21 @@ Spot level: four takeover rounds grew data from about 98k to 166k choices with n
 Spot level: `prior_you` = bot prior plus the player's choices at weight 5. Skill level: `segment.py` produces
 `skill_human.npz` in the training format. **Not yet benchmarked.**
 
+### 4.7 Mirroring: predicting the partner's social choices (`mirror.py`, `mirror_train.py`)
+
+Buddy is not an opponent: it wants to reach the top too, but it treats you the way you treat it. An
+*opportunity tracker* (`mirror.py`) watches for every moment either character could help or take: a nearby
+energy the partner needs, a gift, fetching, waiting, stealing a key, and the four dilemma rooms (hold the door,
+stepping stone, fast exit, one energy), each with a kind and a selfish ending. Every decision becomes a step
+(category, who chose, kind/selfish). A predictor reads the human's history and outputs P(selfish) per category;
+the buddy answers its own next opportunity in that category with that probability (`MirrorPolicy`).
+
+Predictors, simplest first: **prior** (global rate), **counts** (smoothed per-category rate of this player);
+**logistic regression** and an **MLP** on hand features of the history (per-category rates and counts, overall
+rates, an EMA, the last choice of each player); a **causal 1D CNN** (dilations 1, 2, 4: the last ~15 decisions);
+a **GRU** over the whole history. Training data: persona pairs with a latent kindness *k* (some reciprocal, some
+changing part-way) play whole towers; the model predicts each persona's next choice. Held-out: whole towers.
+
 ---
 
 ## 5. Experiments
@@ -355,6 +370,14 @@ final number. No learned model clears `launch` in self-play yet (it needs both c
 punch the other at the right moment).
 
 ### 6.6 Personalisation (Q6): not yet answered
+
+### 6.7 Mirroring predictors
+
+Held-out next-choice prediction (log-loss, accuracy; lower log-loss is better). **[TODO: it-8 numbers.]** The
+first run (it-7, 3,913 decisions, 577 held out) had mislabeled one-energy choices (Section 3 bug, fixed): prior
+0.575 / 68.5%, counts 0.564 / 68.3%, logreg 0.548 / 73.8%, MLP 0.522 / 71.8%, CNN 0.668 / 66.2%, GRU 0.540 / 68.6%.
+Learned models beat the count baseline; the CNN overfits at this data size. **[TODO]** buddy kindness vs the
+partner's kindness *k* in play (the mirror should track *k*; a fixed persona should not).
 
 ---
 

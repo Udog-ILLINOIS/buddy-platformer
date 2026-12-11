@@ -53,3 +53,12 @@ Each iteration: what changed, why, and the measured result. Results files live i
 - Mirror predictors: logistic regression (hand features of the history) and an MLP as simple baselines,
   a causal 1D CNN (last ~15 decisions) and the GRU (whole history); prior and counts as reference lines.
 - Research notes: `docs/buddy_interactions.md`.
+
+## It-8 (Dec 11): scoring fix, predictor comparison
+- First comparison (it-7 data, 90 towers, 3,913 decisions, 577 held out), log-loss / acc:
+  prior 0.575 / .685, counts 0.564 / .683, logreg 0.548 / .738, MLP 0.522 / .718, CNN 0.668 / .662, GRU 0.540 / .686.
+- A smoke test caught a scoring bug: in the one-energy room, eating it was credited as the *partner's*
+  kindness whenever the eater was 5+ lower (always true: both enter at 6, the fetcher spends more), so a
+  fully selfish pair logged energy_kind. Now: eating it while the partner is still tired = selfish.
+- Those it-7 one-energy labels were wrong: re-collecting (it-8) and retraining all four.
+- play / play_buddy.sh default to the best predictor (MLP so far).
