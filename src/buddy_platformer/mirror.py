@@ -99,9 +99,11 @@ class OpportunityTracker:
                         self.open.pop(key, None)  # the need went away: no decision
             # -- gift: I carry a spare, my partner is low and close
             key = ("gift", pid, "carry")
+            if not p.carry:
+                self.done.discard(key)  # one gift decision per spare carried
             if (p.carry and o.energy < C.ENERGY_AUTO_EAT and abs(p.x - o.x) <= C.GIFT_RANGE * T
                     and abs(p.y - o.y) <= C.GIFT_RANGE_Y * T):
-                if key not in self.open:
+                if key not in self.open and key not in self.done:
                     self.open[key] = {"t0": f}
             if key in self.open:
                 if any(e[1] == pid for e in evs.get("gift", ())):

@@ -120,6 +120,86 @@ def cmd_collect(a):
     print(f"{len(out)} towers, {n} decisions -> {a.out}")
 
 
+def kind_tower(seed: int, partner_k: float, buddy: str, rooms: int = 6) -> dict:
+    """The kindness benchmark: a persona partner of kindness k (blue) plays a held-out tower with the
+    buddy (orange). buddy = "fixed" (a k=0.5 persona: does not mirror), "counts", or a model name.
+    A mirroring buddy should be as kind as its partner; the fixed one is 0.5 whatever the partner."""
+    from .levels import load_level
+    from .mirror import CountsPredictor, GRUPredictor, MirrorPolicy
+    from .mirror_persona import MirrorChooser, TraitChooser, attach
+    from .personas import persona_pair
+    from .world import World
+
+    rng = random.Random(f"kind:{seed}:{partner_k}")
+    w = World(load_level(seed=seed, rooms="v3"), seed=seed)
+    bots = persona_pair(w, (0.5, 0.0), (0.5, 0.0), seed=seed)
+    tr = OpportunityTracker()
+    attach(bots[0], tr, TraitChooser(partner_k, rng), random.Random(f"opp:{seed}:0"))
+    mp = None
+    if buddy == "fixed":
+        attach(bots[1], tr, TraitChooser(0.5, random.Random(f"fixed:{seed}")), random.Random(f"opp:{seed}:1"))
+    else:
+        pred = CountsPredictor() if buddy == "counts" else GRUPredictor(MODELS / f"{buddy}.pkl")
+        mp = MirrorPolicy(pred, partner=0)
+        attach(bots[1], tr, MirrorChooser(mp), random.Random(f"opp:{seed}:1"))
+    d = bots[0].dir
+    cleared, t0 = 0, time.process_time()
+    for f in range(rooms * 150 * 60):
+        ev = w.step([b.act() for b in bots])
+        dec = tr.update(w, ev)
+        if mp is not None and dec:
+            mp.feed(dec)
+        while d.bot.stage >= 2 * cleared + 3:
+            cleared += 1
+        if cleared >= rooms or time.process_time() - t0 > 900:
+            break
+    sel = [[s for _, pid, _, s in tr.decisions if pid == i] for i in (0, 1)]
+    late = [x[len(x) // 2:] for x in sel]  # the second half: after the buddy has seen some of you
+    rate = lambda x: sum(x) / len(x) if x else None
+    return {"seed": seed, "partner_k": partner_k, "buddy": buddy, "cleared": cleared, "frames": w.frame,
+            "n": [len(x) for x in sel], "selfish": [rate(x) for x in sel], "selfish_late": [rate(x) for x in late]}
+
+
+def _kjob(a):
+    return kind_tower(*a)
+
+
+def cmd_kindbench(a):
+    """Partner kindness k x buddy, held-out towers; one JSON line per tower; then the summary:
+    the slope of the buddy's selfish rate on the partner's (1 = mirrors, 0 = ignores)."""
+    import json
+    from concurrent.futures import ProcessPoolExecutor, as_completed
+
+    lo, hi = (int(v) for v in a.seeds.split("-"))
+    ks = [float(k) for k in a.ks.split(",")]
+    jobs = [(s, k, b, a.rooms) for b in a.buddies.split(",") for k in ks for s in range(lo, hi + 1)]
+    out = []
+    with ProcessPoolExecutor(a.workers) as ex, open(a.out, "a") as fh:
+        for i, fut in enumerate(as_completed([ex.submit(_kjob, j) for j in jobs])):
+            r = fut.result()
+            out.append(r)
+            fh.write(json.dumps(r) + "\n")
+            fh.flush()
+            print(f"  {i + 1}/{len(jobs)} {r['buddy']} k={r['partner_k']} seed {r['seed']}: "
+                  f"selfish {r['selfish']} rooms {r['cleared']}", file=sys.stderr, flush=True)
+    summarize_kind(out)
+
+
+def summarize_kind(rows):
+    for b in sorted({r["buddy"] for r in rows}):
+        rs = [r for r in rows if r["buddy"] == b and None not in r["selfish_late"]]
+        x = np.array([r["selfish_late"][0] for r in rs])
+        y = np.array([r["selfish_late"][1] for r in rs])
+        slope = np.polyfit(x, y, 1)[0] if len(rs) > 2 and x.std() > 0 else float("nan")
+        corr = np.corrcoef(x, y)[0, 1] if len(rs) > 2 and x.std() > 0 and y.std() > 0 else float("nan")
+        gap = np.abs(x - y).mean() if len(rs) else float("nan")
+        by_k = {k: np.mean([r["selfish_late"][1] for r in rs if r["partner_k"] == k])
+                for k in sorted({r["partner_k"] for r in rs})}
+        rooms = np.mean([r["cleared"] for r in rows if r["buddy"] == b])
+        print(f"{b:<12} slope {slope:+.2f}  corr {corr:+.2f}  |partner-buddy| {gap:.2f}  rooms {rooms:.1f}  "
+              "buddy selfish by k: " + " ".join(f"{k:g}:{v:.2f}" for k, v in by_k.items()))
+
+
 def hand_features(X: np.ndarray) -> np.ndarray:
     """[L, D_IN] steps -> [L, F_DIM] features of everything BEFORE each step (causal): per
     category the target's smoothed selfish rate and count and the partner's rate; overall rates;
@@ -346,6 +426,13 @@ def main():
     t.add_argument("--name", default="mirror_gru")
     t.add_argument("--epochs", type=int, default=40)
     t.add_argument("--archs", default="gru", help="comma list of logreg,mlp,cnn,gru (saved as mirror_<arch>)")
+    kb = sub.add_parser("kindbench", help="does the buddy's kindness follow its partner's?")
+    kb.add_argument("--seeds", default="200-205")
+    kb.add_argument("--ks", default="0,0.25,0.5,0.75,1")
+    kb.add_argument("--buddies", default="fixed,counts,mirror_mlp")
+    kb.add_argument("--rooms", type=int, default=6)
+    kb.add_argument("--workers", type=int, default=3)
+    kb.add_argument("--out", default="data/results/kindbench.jsonl")
     e = sub.add_parser("eval")
     e.add_argument("--data", default=str(DATA))
     e.add_argument("--archs", default="logreg,mlp,cnn,gru")
@@ -353,6 +440,9 @@ def main():
     a = ap.parse_args()
     if a.cmd == "collect":
         cmd_collect(a)
+        return
+    if a.cmd == "kindbench":
+        cmd_kindbench(a)
         return
     seqs = to_sequences(pickle.load(open(a.data, "rb")))
     tr, te = split(seqs)
