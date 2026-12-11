@@ -349,6 +349,7 @@ def main():
     e = sub.add_parser("eval")
     e.add_argument("--data", default=str(DATA))
     e.add_argument("--archs", default="logreg,mlp,cnn,gru")
+    e.add_argument("--name", default="mirror_gru", help="the GRU's model name (others: mirror_<arch>)")
     a = ap.parse_args()
     if a.cmd == "collect":
         cmd_collect(a)
@@ -363,7 +364,7 @@ def main():
             nets[arch] = train(tr, name, a.epochs, arch=arch, wd=1e-4 if arch in ("mlp", "cnn") else 0.0)
     else:
         for arch in a.archs.split(","):
-            f = MODELS / f"mirror_{arch}.pkl"
+            f = MODELS / f"{a.name if arch == 'gru' else 'mirror_' + arch}.pkl"
             if f.exists():
                 nets[arch] = load_net(f)
     for k, v in evaluate(te, prior, nets).items():

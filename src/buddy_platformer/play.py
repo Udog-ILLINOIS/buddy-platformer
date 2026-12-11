@@ -91,7 +91,7 @@ def main() -> None:
     ap.add_argument("--skill-model", default="skill_gru_dag4", help="model file in data/models for --buddy skill")
     ap.add_argument("--social-model", default="social_gru",
                     help="learned social policy in data/models for --buddy kind (treats you as you treat it)")
-    ap.add_argument("--mirror-model", default="mirror_gru",
+    ap.add_argument("--mirror-model", default="mirror_mlp",
                     help="--buddy kind: the model of you it mirrors (data/models), or 'counts'")
     ap.add_argument("--mirror-gain", type=float, default=1.5, help="--buddy kind: >1 exaggerates the mirroring")
     ap.add_argument("--clumsy", type=float, default=0.6, help="--buddy kind: 0 = clean script play, 1 = very clumsy")

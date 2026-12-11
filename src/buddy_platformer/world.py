@@ -1191,12 +1191,11 @@ class World:
                 st["holder"] = None
                 if st.get("given"):
                     continue
-                p, o = self.players[e[1]], self.players[1 - e[1]]
-                before = p.energy - C.BERRY_ENERGY
-                if o.energy < C.ENERGY_TIRED and o.energy <= before + 5:
-                    self._choice(ev, st, "energy", p.id, "selfish")
-                elif o.energy > before + 5:
-                    self._choice(ev, st, "energy", o.id, "kind")  # left it for the one who had less
+                # both came in equally worn out (whoever fetched it spent a little more getting it):
+                # eating it while the partner is still tired is the selfish ending; once they have
+                # got their breath back there was no dilemma left
+                if self.players[1 - e[1]].energy < C.ENERGY_TIRED:
+                    self._choice(ev, st, "energy", e[1], "selfish")
 
     # ------------------------------------------------------------------- step
     def step(self, actions: list[Action]) -> list:
