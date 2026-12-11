@@ -378,8 +378,16 @@ class CozyRenderer(StyledRenderer):
         f = p.facing
         pose, step, bob = self.pose(p, frame)
         scarf = (255, 232, 150) if p.id == 0 else (255, 246, 226)
+        g = self.life.gesture(p.id, frame)
+        g, gt = g if g else (None, 0)
+        if g == "sit":  # sat down to wait: lower, boots out in front
+            y += 3
+            bob = 0
+            s.fill(boot, (x + (6 if f > 0 else 1), y + 11, 5, 2))
         # boots
-        if pose == "jump":
+        if g == "sit":
+            pass
+        elif pose == "jump":
             s.fill(boot, (x + 3, y + 12, 2, 3))
             s.fill(boot, (x + 7, y + 13, 2, 3))
         elif pose == "walk":
@@ -390,9 +398,19 @@ class CozyRenderer(StyledRenderer):
             s.fill(boot, (x + 3, y + 13, 2, 3))
             s.fill(boot, (x + 7, y + 13, 2, 3))
         # tunic
-        pygame.draw.rect(s, dark, (x + 2, y + 7 + bob, 8, 6 - bob), border_radius=1)
+        pygame.draw.rect(s, dark, (x + 2, y + 7 + bob, 8, 6 - bob - (2 if g == "sit" else 0)), border_radius=1)
         # arms and mittens
-        if p.punch_timer:
+        if g in ("five", "wave") and not p.holding and not p.punch_timer:
+            ax = x + 9 if f > 0 else x + 1  # one arm up (toward the other one for a high five)
+            wig = ((frame // 8) % 2) * (1 if f > 0 else -1) if g == "wave" else 0
+            s.fill(dark, (ax + wig, y + 1, 2, 7))
+            s.fill(skin, (ax + wig + (1 if f > 0 else -1), y - 1, 2, 3))
+            s.fill(dark, (x + (1 if f > 0 else 9), y + 8 + bob, 2, 3))
+        elif g == "snub" and not p.holding and not p.punch_timer:  # arms crossed
+            s.fill(dim(dark, 0.85), (x + 2, y + 9 + bob, 8, 2))
+            s.fill(skin, (x + 2, y + 9 + bob, 1, 2))
+            s.fill(skin, (x + 9, y + 9 + bob, 1, 2))
+        elif p.punch_timer:
             ax = x + 9 if f > 0 else x - 3
             s.fill(dark, (ax, y + 8, 6, 2))
             s.fill(skin, (ax + (4 if f > 0 else -1), y + 7, 3, 4))
@@ -416,8 +434,15 @@ class CozyRenderer(StyledRenderer):
             s.fill(mix(dark, self.RIM, 0.3 * self.RIM_K), (bx + (1 if f > 0 else -1), y + 8 + bob, 1, 3))
         fx = x + (4 if f > 0 else 2)
         pygame.draw.rect(s, skin, (fx, y + 3 + bob, 6, 4), border_radius=1)
-        s.fill(self.INK, (fx + (2 if f > 0 else 1), y + 4 + bob, 1, 2))
-        s.fill(self.INK, (fx + (4 if f > 0 else 3), y + 4 + bob, 1, 2))
+        if self.life.blink(p.id, frame) or self.life.still[p.id] > 900:  # blinking (or dozing)
+            s.fill(self.INK, (fx + (2 if f > 0 else 1), y + 5 + bob, 1, 1))
+            s.fill(self.INK, (fx + (4 if f > 0 else 3), y + 5 + bob, 1, 1))
+        elif g == "five" and gt < 30:  # happy eyes: little arcs
+            for ex in (fx + (2 if f > 0 else 1), fx + (4 if f > 0 else 3)):
+                s.fill(self.INK, (ex, y + 4 + bob, 1, 1))
+        else:
+            s.fill(self.INK, (fx + (2 if f > 0 else 1), y + 4 + bob, 1, 2))
+            s.fill(self.INK, (fx + (4 if f > 0 else 3), y + 4 + bob, 1, 2))
         s.fill((244, 160, 150), (fx + (4 if f > 0 else 0), y + 6 + bob, 2, 1))
         # scarf, tail streaming behind
         s.fill(scarf, (x + 2, y + 7 + bob, 8, 1))
@@ -493,6 +518,10 @@ class CozyRenderer(StyledRenderer):
         win.blit(a, (x + 11, y + 6))
         win.blit(b, (x + 17 + a.get_width(), y + 10))
         win.blit(z, (x + 11, y + 30))
+        if info.get("quirk"):  # this climb's quirk, under the panel
+            q = info["quirk"]
+            win.blit(small.render(f"~ {q}", True, self.INK), (x + 12, y + 57))
+            win.blit(small.render(f"~ {q}", True, (255, 236, 190)), (x + 11, y + 56))
         x += w + 8
         if info.get("energy"):  # both energy bars, with a spark for a carried spare
             labels = [small.render(t, True, self.LABEL) for t in ("you", "buddy")]

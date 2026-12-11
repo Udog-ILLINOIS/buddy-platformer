@@ -34,6 +34,7 @@ class Level:
     throw_cap: bool = False  # keys fly at most config.THROW_MAX_RISE up (room sets v3 and solo)
     chutes: bool = False     # one-way trapdoors back down into cleared puzzle rooms (room set v3)
     social: bool = False     # steal / stomp / lift / shove / berries / kindness tracker (v3 and solo)
+    quirks: bool = False     # climbs take their biome's quirk: wind, light gravity... (v4; chunk["quirk"])
 
     @property
     def rows(self) -> int:

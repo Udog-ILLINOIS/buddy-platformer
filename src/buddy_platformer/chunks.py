@@ -651,18 +651,29 @@ _V3 = [key_door_v3 if f is key_door_intro else key_relay_v3 if f is key_relay
        else launch_v3 if f is launch else f for f in TEACH_ORDER]
 # the dilemmas come once the basics (key, button, boost) have been taught, in two pairs
 TEACH_ORDER_V3 = _V3[:3] + [hold_the_door, stepping_stone] + _V3[3:5] + [fast_exit, one_energy] + _V3[5:]
-ROOM_SETS = {"v1": TEACH_ORDER, "v2": TEACH_ORDER_V2, "v3": TEACH_ORDER_V3}
-THROW_CAP_ROOMS = ("v3", "solo")  # room sets played with the short key throw
-SOCIAL_ROOMS = ("v3", "solo")     # room sets with the social rules (levels.Level.social) and berries
+# v4 (the play tower, build_v4): the v3 rooms and teaching order, endless, biome quirks in the climbs
+TEACH_ORDER_V4 = list(TEACH_ORDER_V3)
+ROOMS_V4 = list(TEACH_ORDER_V4)
+ROOM_SETS = {"v1": TEACH_ORDER, "v2": TEACH_ORDER_V2, "v3": TEACH_ORDER_V3, "v4": TEACH_ORDER_V4}
+THROW_CAP_ROOMS = ("v3", "v4", "solo")  # room sets played with the short key throw
+SOCIAL_ROOMS = ("v3", "v4", "solo")     # room sets with the social rules (levels.Level.social) and berries
+QUIRK_ROOMS = ("v4",)                   # room sets whose climbs take their biome's quirk (zones.py)
 
 
 # ---------------------------------------------------------------------------
 # Procedural climbing chunks (Doodle-Jump-like).
 
-def filler(rng: random.Random, d: float, h: int, base_row: int, solid_below: str, lanes: bool = True) -> CB:
+def filler(rng: random.Random, d: float, h: int, base_row: int, solid_below: str, lanes: bool = True,
+           quirk: str | None = None) -> CB:
     """Climb from the surface at local row `base_row` to within 2 rows of the chunk top.
-    d in [0, 1] = difficulty: fewer, narrower, rarer-static platforms, wider gaps."""
+    d in [0, 1] = difficulty: fewer, narrower, rarer-static platforms, wider gaps.
+    quirk (room set v4, zones.QUIRK): springs / crumble / drift change the mix of platforms;
+    wind and lowgrav are rules the world applies in the climb (the layout is the usual one)."""
     b = CB("climb", h, d, kind="filler")
+    b.quirk = quirk
+    crumble_p = 0.25 * d + (0.3 if quirk == "crumble" else 0.0)
+    move_p = 0.2 * d + (0.35 if quirk == "drift" else 0.0)
+    spring_p = 0.08 + 0.06 * d + (0.22 if quirk == "springs" else 0.0)
     two_lanes = lanes and d >= 0.45 and rng.random() < 0.45
     lane_specs = [("B", 1, 12, 0), ("O", 13, 24, 1)] if two_lanes else [("-", 1, 24, None)]
     paths = {0: [], 1: []}
@@ -698,9 +709,9 @@ def filler(rng: random.Random, d: float, h: int, base_row: int, solid_below: str
             kind = ch
             r_ = rng.random()
             moving = False
-            if not spring_next and r_ < 0.25 * d and w >= 2 and ch == "-":
+            if not spring_next and r_ < crumble_p and w >= 2 and ch == "-":
                 kind = "c"
-            elif not spring_next and r_ < 0.25 * d + 0.2 * d and hi - lo > 10 and ch == "-":
+            elif not spring_next and r_ < crumble_p + move_p and hi - lo > 10 and ch == "-":
                 moving = True
             spring_next = False
             if moving:
@@ -716,7 +727,7 @@ def filler(rng: random.Random, d: float, h: int, base_row: int, solid_below: str
                 b.hline(new_row, c0, c1, kind)
                 for c in range(c0, c1 + 1):
                     used.add((new_row, c))
-                if rng.random() < 0.08 + 0.06 * d and new_row > 6 and kind == "-":
+                if rng.random() < spring_p and new_row > 6 and kind == "-":
                     sc = rng.choice([c for c in range(c0, c1 + 1) if c != (c0 + c1) // 2] or [c0])
                     b.put(sc, new_row, "S")
                     spring_next = True
@@ -754,6 +765,8 @@ def build_tower(seed: int = 0, n_puzzles: int = 40, rooms: str = "v1") -> Level:
     """rooms: "v1" = the default tower, "v2" = the shorter rooms of TEACH_ORDER_V2."""
     if rooms == "solo":
         return build_solo(seed)
+    if rooms == "v4":
+        return build_v4(seed)
     teach = TEACH_ORDER if rooms == "v1" else ROOM_SETS[rooms]
     pool = ALL_PUZZLES if rooms == "v1" else teach
     rng = random.Random(seed)
@@ -782,6 +795,56 @@ def build_tower(seed: int = 0, n_puzzles: int = 40, rooms: str = "v1") -> Level:
         sequence += [f, p]
 
     return assemble(seed, sequence, rooms)
+
+
+V4_PUZZLES = 150  # ~4,500 tiles: hours of climbing (the tower is built up front, in ~0.1 s)
+
+
+def build_v4(seed: int, n_puzzles: int = V4_PUZZLES) -> Level:
+    """The polished play tower: the v3 rules and teaching order, then every room comes out of a
+    shuffled bag (all of them before any repeats, never the same room twice in a row), and each
+    climb takes the quirk of the biome it is in (zones.py: springy glade, gusty cliffs, drifting
+    clouds, crumbling ruins, light gravity among the stars). Puzzle rooms keep the normal rules."""
+    from . import zones
+
+    teach = TEACH_ORDER_V4
+    rng = random.Random(f"v4:{seed}")
+    sequence: list[CB] = [start_chunk()]
+    height = sequence[0].h
+    bag: list = []
+    last_name = None
+    for k in range(n_puzzles):
+        d = min(1.0, k / 14)
+        if k < len(teach):
+            p = teach[k]()
+        else:
+            if not bag:
+                bag = list(ROOMS_V4)
+                rng.shuffle(bag)
+                if bag[0]().name == last_name:  # never the same room twice in a row
+                    bag.append(bag.pop(0))
+            p = bag.pop(0)()
+        if rng.random() < 0.5:
+            p = p.mirrored()
+        last_name = p.name
+        below = sequence[-1]
+        solid_below = below.rows()[0] if below.kind == "puzzle" else below.rows()[-1]
+        h = 11 + int(round(5 * d)) + rng.randint(0, 2)
+        base_row = h if below.kind == "puzzle" else h + 1
+        biome = zones.base(zones.biome_at(height + h / 2))
+        quirk = zones.QUIRK[biome]
+        f = filler(rng, d, h, base_row, solid_below, quirk=quirk)
+        if quirk == "lowgrav":
+            f.grav = zones.GRAVITY[biome]
+        elif quirk == "wind":
+            f.wind = round(0.6 + 0.4 * d, 2)
+        if below.kind == "puzzle":
+            for c in range(W):
+                if below.above[c] != ".":
+                    f.g[h - 1][c] = "."
+        sequence += [f, p]
+        height += f.h + p.h
+    return assemble(seed, sequence, "v4")
 
 
 def build_solo(seed: int, n: int = 400) -> Level:
@@ -874,6 +937,12 @@ def assemble(seed: int, sequence: list, rooms: str = "v1") -> Level:
                 meta["alts"] = [dict(a, recipe=grecipe(a["recipe"])) for a in cb.alts]
         if cb.kind in ("filler", "landing"):
             meta["paths"] = {str(k): [gspot(s) for s in v] for k, v in cb.paths.items()}
+        if getattr(cb, "quirk", None) and rooms in QUIRK_ROOMS:
+            meta["quirk"] = cb.quirk
+            if hasattr(cb, "grav"):
+                meta["grav"] = cb.grav   # gravity multiplier for the players in this climb
+            if hasattr(cb, "wind"):
+                meta["wind"] = cb.wind   # gust strength (zones.wind)
         chunks.append(meta)
         bottom = top - 1
     for r, above in overlays:  # objects standing on top of each puzzle's ceiling
@@ -886,7 +955,7 @@ def assemble(seed: int, sequence: list, rooms: str = "v1") -> Level:
         place_rocks(grid, chunks)
     return Level(name=f"tower_s{seed}" if rooms == "v1" else f"tower_{rooms}_s{seed}", seed=seed, map=["".join(r) for r in grid], chunks=chunks,
                  platforms=platforms, throw_cap=rooms in THROW_CAP_ROOMS,
-                 chutes=False, social=social)
+                 chutes=False, social=social, quirks=rooms in QUIRK_ROOMS)
 
 
 def place_rocks(grid: list, chunks: list) -> None:

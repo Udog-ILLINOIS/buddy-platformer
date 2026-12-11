@@ -151,9 +151,13 @@ class Renderer:
         self._rng = random.Random(1234)  # private: never touches the sim's randomness
         self._sprite = pygame.Surface((40, 40), pygame.SRCALPHA)
         self._fonts = None
+        from .life import Life
+
+        self.life = Life()       # emotes, idle looks, waving, high fives (life.py)
 
     def follow(self, world: World, pid: int, snap: bool = False) -> None:
         """Keep your character in view (centred, a bit low: the way up is above you)."""
+        self.life.human = pid
         self.tick(world)
         p = world.players[pid]
         py = p.y + p.h / 2
@@ -206,6 +210,8 @@ class Renderer:
 
     def tick(self, world: World) -> None:
         """Once per simulated frame: move particles and spot what just happened."""
+        self.life.bond = self.bond
+        self.life.tick(world, self)
         if not self.juice or self._ticked == world.frame:
             return
         q, now = self._prev, self._snap(world)
@@ -495,6 +501,13 @@ class Renderer:
 
     def place_person(self, s, p, cy: int, frame: int) -> None:
         """Draw a character, squashed or stretched for a few frames after landing / jumping."""
+        w = getattr(self, "_world", None)
+        f = self.life.facing(w, p, frame) if w is not None else None
+        if f is not None and f != p.facing:  # (a copy: the simulation's player is never touched)
+            import copy
+
+            p = copy.copy(p)
+            p.facing = f
         x, y = round(p.x), round(p.y) - cy
         sq = self.squash.get(p.id) if self.juice else None
         stomped = getattr(p, "stomped", 0)
@@ -572,6 +585,8 @@ class Renderer:
         age = frame - old[1]
         if mood == 0 or age < 0 or age > 150:
             return
+        if any(e[0] == p.id and frame >= e[2] for e in self.life.emotes):
+            return  # a reaction (life.py) is showing over this head right now
         pop = max(0, 8 - age) // 2  # grows out of the head for a few frames
         x = round(p.x + p.w / 2)
         y = round(p.y) - cy - 14 - (7 if p.holding else 0) - pop + round(math.sin(frame / 16 + p.id))
@@ -740,6 +755,41 @@ class Renderer:
         pygame.draw.line(s, self.BOX_EDGE, (x + 2, y + 2), (x + b.w - 3, y + b.h - 3))
         pygame.draw.line(s, self.BOX_EDGE, (x + b.w - 3, y + 2), (x + 2, y + b.h - 3))
 
+    def draw_quirks(self, s, world, cy: int, fr: int, r0: int, r1: int) -> None:
+        """The v4 climbs' quirks, made visible: wind streaks (faint ones warn of the next gust) and,
+        where gravity is light, motes drifting slowly up."""
+        from . import zones
+
+        bands: dict = {}
+        for r in range(r0, r1 + 1):
+            ck = world.chunk_of_row[r]
+            if world.wind_of[ck] or world.grav_of[ck] != 1.0:
+                lo, hi = bands.get(ck, (r, r))
+                bands[ck] = (min(lo, r), max(hi, r))
+        W = world.cols * T
+        for ck, (lo, hi) in bands.items():
+            y0, y1 = lo * T - cy, (hi + 1) * T - cy
+            if world.wind_of[ck]:
+                wv = zones.wind(fr, world.wind_of[ck])
+                warn = zones.wind_warning(fr)
+                d = (1 if wv > 0 else -1) if wv else (1 if warn > 0 else -1)
+                n = round(abs(wv) / zones.WIND_MAX * 24) if wv else round(abs(warn) * 6)
+                speed = 3 + 5 * abs(wv) / zones.WIND_MAX if wv else 2
+                col = (236, 242, 255) if wv else (200, 210, 232)
+                for i in range(n):
+                    ln = (10 + h2(i, ck, 301) % 18) if wv else 5 + h2(i, ck, 301) % 6
+                    x = (h2(i, ck, 302) + d * fr * speed) % (W + 40) - 20
+                    y = y0 + h2(i, ck, 303) % max(1, y1 - y0)
+                    s.fill(col, (round(x), y, ln, 1))
+                    if i % 3 == 0:
+                        s.fill(col, (round(x - d * 4), y + 2, ln // 2, 1))
+            if world.grav_of[ck] != 1.0:
+                for i in range(18):
+                    x = (h2(i, ck, 304) % W) + 3 * math.sin(fr / 40 + i)
+                    y = y1 - ((h2(i, ck, 305) + fr * 0.25) % max(1, y1 - y0))
+                    if (fr // 15 + i) % 4:
+                        s.fill((214, 226, 255) if i % 2 else (255, 214, 240), (round(x), round(y), 1, 1))
+
     def draw_backdrop(self, surf, world, cy: int, fr: int) -> None:
         """Full-view layer behind the world (the classic look is a flat colour)."""
         surf.fill(self.OUTSIDE)
@@ -749,6 +799,8 @@ class Renderer:
 
     # ------------------------------------------------------------------- draw
     def draw(self, world: World, human: int, debug: bool = False) -> pygame.Surface:
+        self._world = world
+        self.life.human = human
         self.tick(world)
         s = self.world_surf
         cy = round(self.cam_y)
@@ -861,6 +913,8 @@ class Renderer:
                     pts = [(ax, C.VIEW_H - 3), (ax - 5, C.VIEW_H - 10), (ax + 5, C.VIEW_H - 10)]
                 self.draw_offscreen_arrow(s, p, pts)
             self.draw_mood(s, world, p, cy, fr)
+        self.life.draw(s, world, cy, fr)
+        for p in world.players:
             self.draw_energy(s, world, p, cy)
 
         for it in world.items:
@@ -872,6 +926,8 @@ class Renderer:
 
         if self.juice and self.parts:
             self.draw_particles(s, cy)
+        if getattr(world, "grav_of", None) is not None:
+            self.draw_quirks(s, world, cy, fr, r0, r1)
 
         if debug:
             for p in world.players:
@@ -981,7 +1037,7 @@ def hud_info(world: World, human: int, buddy: str, text: str = "") -> dict:
         "height": h, "best": world.best_height, "human": human, "frame": world.frame, "buddy": buddy,
         "zone": zones.title(zones.biome_at(h)), "quirk": None, "energy": None, "bond": None,
         "pos": (world.players[human].x + world.players[human].w / 2, world.players[human].y),
-        "keys2": ["A/D move  W jump  J punch", "Tab swap  B buddy  R restart"],
+        "keys2": ["A/D move  W jump  J punch", "E wave  Tab swap  R restart"],
     }
     if getattr(world.level, "quirks", False):  # room set v4: each biome's climbs have a quirk
         ch = world.level.chunks[world.chunk_at(world.players[human])]
@@ -993,7 +1049,7 @@ def hud_info(world: World, human: int, buddy: str, text: str = "") -> dict:
         info["text"] = f"{text}   Energy: you {tag(me)}, buddy {tag(bud)}"
         info["keys"] = "Down drop   J throw spare   Tab swap   B buddy   R restart"
         info["energy"] = [(me.energy / C.ENERGY_MAX, me.carry), (bud.energy / C.ENERGY_MAX, bud.carry)]
-        info["keys2"] = ["A/D move  W jump  S drop", "J punch / throw spare", "Tab swap  B buddy  R restart"]
+        info["keys2"] = ["A/D move  W jump  S drop", "J punch / throw spare", "E wave  Tab swap  R restart"]
     return info
 
 

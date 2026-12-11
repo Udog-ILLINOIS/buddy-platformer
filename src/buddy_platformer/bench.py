@@ -185,7 +185,7 @@ def run_puzzle(name: str, seed: int, k: int, mode: str = "self", T: int = 5400, 
             resets += 1
         # (v1/v2: standing up there; social rooms: up there, landed or already climbing on,
         # since tired players set off again at once)
-        above = all(feet_row(p) <= ch["top"] and (p.on_ground or rooms in ("v3", "solo"))
+        above = all(feet_row(p) <= ch["top"] and (p.on_ground or rooms in ("v3", "v4", "solo"))
                     and not str(p.support).startswith("plat") for p in w.players)
         up = up + 1 if above else 0
         if up >= 30:
@@ -346,7 +346,7 @@ def main():
     p.add_argument("--seeds", default="200-229")
     p.add_argument("--T", type=int, default=5400)
     p.add_argument("--workers", type=int, default=8)
-    p.add_argument("--rooms", choices=["v1", "v2", "v3"], default="v1",
+    p.add_argument("--rooms", choices=["v1", "v2", "v3", "v4"], default="v1",
                    help="tower variant; v2 results go to data/results/bench_v2.jsonl")
     p = sub.add_parser("climb")
     p.add_argument("--models", default="scripted")
@@ -355,7 +355,7 @@ def main():
     p.add_argument("--T", type=int, default=7200)
     p.add_argument("--workers", type=int, default=8)
     p = sub.add_parser("report")
-    p.add_argument("--rooms", choices=["v1", "v2", "v3"], default="v1")
+    p.add_argument("--rooms", choices=["v1", "v2", "v3", "v4"], default="v1")
     a = ap.parse_args()
     {"run": cmd_run, "report": cmd_report, "climb": cmd_climb}[a.cmd](a)
 

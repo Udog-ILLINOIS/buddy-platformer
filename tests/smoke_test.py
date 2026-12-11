@@ -510,6 +510,99 @@ def test_styles_are_render_only():
     assert len(set(pics)) == len(STYLES), "styles should look different"
 
 
+def test_v4_tower():
+    """The play tower: v3 rooms from a shuffled bag (never the same twice in a row), biome quirks in
+    the climbs only; the v3 tower itself has no quirks."""
+    from buddy_platformer.chunks import ROOMS_V4
+
+    for seed in range(4):
+        lv = build_tower(seed, rooms="v4")
+        lv.validate()
+        names = [c["name"] for c in lv.chunks if c["kind"] == "puzzle"]
+        assert len(names) >= 100, "v4 should be (practically) endless"
+        assert all(a != b for a, b in zip(names, names[1:])), "same room twice in a row"
+        assert {f().name for f in ROOMS_V4} <= set(names)
+        assert lv.quirks and lv.social and lv.throw_cap
+        quirks = {c.get("quirk") for c in lv.chunks if c["kind"] == "filler"}
+        assert {"wind", "lowgrav", "drift", "crumble"} <= quirks, quirks
+        assert all("quirk" not in c for c in lv.chunks if c["kind"] != "filler")
+    lv3 = build_tower(0, rooms="v3")
+    assert not lv3.quirks and all("quirk" not in c for c in lv3.chunks)
+
+
+def quirk_world(**meta):
+    rows = ["############"] + ["#..........#"] * 13 + ["#1.......2.#", "############"]
+    ch = {"name": "climb", "kind": "filler", "top": 0, "bottom": len(rows) - 1, "spawn": [[1, 14], [9, 14]], **meta}
+    if meta:
+        ch["quirk"] = "lowgrav" if "grav" in meta else "wind"
+    return World(Level("q", 0, rows, [ch], [], quirks=True))
+
+
+def test_quirks():
+    """Light gravity: a jump goes higher (and a spring no higher); wind pushes you only in the air."""
+    def apex(w):
+        y0, best = w.players[0].y, 0.0
+        for _ in range(90):
+            w.step([J, N])
+            best = max(best, y0 - w.players[0].y)
+        return best
+
+    normal, light = apex(quirk_world()), apex(quirk_world(grav=0.65))
+    assert light > 1.3 * normal, (normal, light)
+    calm, windy = quirk_world(), quirk_world(wind=1.0)
+    for w in (calm, windy):
+        w.frame = 300  # in the middle of a gust (zones.wind)
+    x0 = windy.players[0].x
+    run(windy, [N, N], 20)
+    assert abs(windy.players[0].x - x0) < 1e-6, "wind must not push you on the ground"
+    run(calm, [J, N], 40)
+    run(windy, [J, N], 40)
+    assert abs(windy.players[0].x - calm.players[0].x) > 4, "a gust pushes you mid-air"
+
+
+def test_v4_bot_climbs_quirks():
+    """The scripted bot climbs a climb of each quirk (it plans by simulating, so it sees the quirk)."""
+    from buddy_platformer.bot import ScriptedBot
+
+    lv = build_tower(0, rooms="v4")
+    seen = {}
+    for i, c in enumerate(lv.chunks):
+        if c["kind"] == "filler" and c.get("quirk") and c["quirk"] not in seen:
+            seen[c["quirk"]] = i
+    for q, ck in seen.items():
+        w = World(lv, seed=0)
+        w.reset_chunk(ck - 1 if lv.chunks[ck - 1]["kind"] == "puzzle" else ck)
+        bot = ScriptedBot(w)
+        bot.stage = ck
+        while bot.stage <= ck and w.frame < 60 * 90:
+            w.step([a or N for a in bot.act()])
+        assert bot.stage > ck, f"bot stuck in a {q} climb (chunk {ck})"
+
+
+def test_life_is_render_only():
+    """Emotes, waving, high fives and the quirk effects never touch the v4 simulation."""
+    import pygame
+
+    from buddy_platformer.bot import ScriptedBot
+    from buddy_platformer.render import make_renderer
+
+    pygame.init()
+
+    def go(draw):
+        w = World(build_tower(1, rooms="v4"), seed=1)
+        bot = ScriptedBot(w)
+        r = make_renderer(w, "cozy") if draw else None
+        for f in range(900):
+            w.step([a or N for a in bot.act()])
+            if r:
+                r.follow(w, 0)
+                if f % 3 == 0:
+                    r.draw(w, 0)
+        return w.snapshot()
+
+    assert go(False) == go(True)
+
+
 if __name__ == "__main__":
     tests = [(k, v) for k, v in list(globals().items()) if k.startswith("test_")]
     only = sys.argv[1:]
