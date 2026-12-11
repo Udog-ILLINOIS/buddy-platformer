@@ -84,3 +84,15 @@ Each iteration: what changed, why, and the measured result. Results files live i
   a high five out of a room together (a snub with crossed arms if it sees you as a rival); E = wave
   (it waves back, shrugs "?", or turns its back).
 - Screens: `docs/screens/` (`scripts/make_screens.py`).
+- Playtests (`scripts/playtest.py`: whole towers, no room resets, like with a person; stalls saved as
+  PNGs). The first bot-pair runs stalled within 2-5 rooms on every seed. **Same in v3** (seed 1 sat
+  6+ min at room 2); none of it came from v4. The scripted bot had three tired-state loops:
+  1. tired in a climb, it chased an energy 4 rows up that a tired hop can't reach, walking off its ledge;
+  2. resting one hop at a time, it rested on crumbling stone, which gave way: back to the floor, forever;
+  3. the door holder at 0 energy, on a "go" step, stood still on the button, where nobody regains energy.
+  Fixes (bot.py, only when tired): in a climb, only energies within a tired hop; catch the breath once,
+  up to 50, and never on crumbling stone; a tired bot not on a "hold" step walks off a door button.
+  **Note for cloud/bench:** puzzle-room recipes are unchanged, but tired bots in climbs and in
+  hold_the_door now behave as above (v3 too), so tower-length persona runs move on where they used
+  to stall. Tracker labels unchanged.
+- The ruins' crumble quirk softened (+0.3 to +0.2 crumbling) after the bot pair kept losing ledges there.

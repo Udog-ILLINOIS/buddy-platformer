@@ -701,7 +701,7 @@ def filler(rng: random.Random, d: float, h: int, base_row: int, solid_below: str
     wind and lowgrav are rules the world applies in the climb (the layout is the usual one)."""
     b = CB("climb", h, d, kind="filler")
     b.quirk = quirk
-    crumble_p = 0.25 * d + (0.3 if quirk == "crumble" else 0.0)
+    crumble_p = 0.25 * d + (0.2 if quirk == "crumble" else 0.0)
     move_p = 0.2 * d + (0.35 if quirk == "drift" else 0.0)
     spring_p = 0.08 + 0.06 * d + (0.22 if quirk == "springs" else 0.0)
     two_lanes = lanes and d >= 0.45 and rng.random() < 0.45
