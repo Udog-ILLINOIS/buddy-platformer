@@ -467,26 +467,145 @@ class CozyRenderer(StyledRenderer):
         pygame.draw.polygon(win, self.CREAM, [(cx - 6, by + 28), (cx + 6, by + 28), (cx, by + 38)])
         win.blit(txt, (bx + 10, by + 7))
 
+    LABEL = (226, 180, 136)
+
+    def _bar(self, win, x, y, w, k, carry, col) -> None:
+        pygame.draw.rect(win, (40, 26, 34), (x, y, w, 10), border_radius=4)
+        fill = (110, 200, 90) if k >= 0.6 else (235, 180, 60) if k >= C.ENERGY_TIRED / C.ENERGY_MAX else (220, 70, 60)
+        if k > 0.01:
+            pygame.draw.rect(win, fill, (x + 1, y + 1, max(2, round((w - 2) * min(1.0, k))), 8), border_radius=3)
+        pygame.draw.rect(win, col, (x, y, w, 10), 1, border_radius=4)
+        if carry:  # a spare energy: a little spark at the end of the bar
+            pygame.draw.circle(win, (255, 220, 110), (x + w + 7, y + 5), 5)
+            pygame.draw.circle(win, (255, 250, 220), (x + w + 7, y + 5), 2)
+
     def ui_hud(self, win, info) -> None:
+        big, small = self.fonts()
+        if "height" not in info:  # an old caller: plain chips
+            return self._chips(win, info)
+        x, y = 12, 8
+        # height (and best), then the biome you are in
+        a = big.render(f"{info['height']:.0f} m", True, self.CREAM)
+        b = small.render(f"best {info['best']:.0f}", True, self.LABEL)
+        z = small.render(info["zone"], True, (255, 224, 170))
+        w = max(a.get_width() + b.get_width() + 12, z.get_width()) + 22
+        self._panel(win, (x, y, w, 50))
+        win.blit(a, (x + 11, y + 6))
+        win.blit(b, (x + 17 + a.get_width(), y + 10))
+        win.blit(z, (x + 11, y + 30))
+        x += w + 8
+        if info.get("energy"):  # both energy bars, with a spark for a carried spare
+            labels = [small.render(t, True, self.LABEL) for t in ("you", "buddy")]
+            lw = max(i.get_width() for i in labels)
+            w = lw + 120
+            self._panel(win, (x, y, w, 50))
+            for i, ((k, carry), img) in enumerate(zip(info["energy"], labels)):
+                yy = y + 9 + 19 * i
+                win.blit(img, (x + 10, yy - 2))
+                col = self.PLAYER[info["human"] if i == 0 else 1 - info["human"]]
+                self._bar(win, x + 16 + lw, yy, 80, k, carry, col)
+            x += w + 8
+        # the buddy: what it is, and how it sees you
+        bond = info.get("bond")
+        t1 = small.render("buddy sees you as" if bond is not None else "buddy", True, self.LABEL)
+        if bond is not None:
+            word = "a friend" if bond >= 0.65 else "a pal" if bond >= 0.5 else "a rival" if bond < 0.35 else "unsure"
+            t2 = big.render(f"{word}  {round(100 * bond)}%", True, self.CREAM)
+        else:
+            t2 = big.render(info.get("buddy", ""), True, self.CREAM)
+        w = max(t1.get_width(), t2.get_width() + (22 if bond is not None else 0)) + 22
+        self._panel(win, (x, y, w, 50))
+        win.blit(t1, (x + 11, y + 6))
+        tx = x + 11
+        if bond is not None:  # a heart that cracks as the bond cools
+            hx, hy = x + 19, y + 33
+            col = mix((150, 150, 170), (238, 70, 104), max(0.0, min(1.0, bond)))
+            pygame.draw.circle(win, col, (hx - 4, hy - 2), 5)
+            pygame.draw.circle(win, col, (hx + 4, hy - 2), 5)
+            pygame.draw.polygon(win, col, [(hx - 9, hy), (hx + 9, hy), (hx, hy + 9)])
+            if bond < 0.35:
+                pygame.draw.lines(win, self.INK, False, [(hx, hy - 6), (hx - 2, hy - 1), (hx + 2, hy + 2), (hx, hy + 7)], 2)
+            tx += 22
+        win.blit(t2, (tx, y + 24))
+        x += w + 8
+        # keys, top right (or bottom left when the panels need the room)
+        lines = [small.render(t, True, (232, 200, 170)) for t in info.get("keys2", [info["keys"]])]
+        kw = max(i.get_width() for i in lines)
+        kx, ky = win.get_width() - kw - 14, 10
+        if kx < x + 10:  # no room: under the panels
+            kx, ky = 14, 66
+        for i, img in enumerate(lines):
+            shadow = small.render(info.get("keys2", [info["keys"]])[i], True, self.INK)
+            win.blit(shadow, (kx + 1, ky + 18 * i + 1))
+            win.blit(img, (kx, ky + 18 * i))
+        self.ui_banner(win, info)
+
+    def _chips(self, win, info) -> None:
         big, small = self.fonts()
         x = 12
         for label, value in info["chips"]:
-            a = small.render(label, True, (226, 180, 136))
+            a = small.render(label, True, self.LABEL)
             b = big.render(value, True, self.CREAM)
             w = a.get_width() + b.get_width() + 26
             self._panel(win, (x, 8, w, 32))
             win.blit(a, (x + 10, 17))
             win.blit(b, (x + 16 + a.get_width(), 14))
             x += w + 8
-        k = small.render(info["keys"], True, (226, 190, 160))
-        win.blit(small.render(info["keys"], True, self.INK), (win.get_width() - k.get_width() - 13, 19))
-        win.blit(k, (win.get_width() - k.get_width() - 14, 17))
+
+    def _banner_font(self):
+        if getattr(self, "_bfont", None) is None:
+            self._bfont = pygame.font.Font(None, 64)
+        return self._bfont
+
+    def ui_banner(self, win, info) -> None:
+        b = self.milestone(info)
+        if b is None:
+            return
+        title, sub, age, kind = b
+        k = min(1.0, age / 14, (self.BANNER_FRAMES - age) / 24)  # slide in, hold, fade out
+        if k <= 0:
+            return
+        img = self._banner_font().render(title, True, self.CREAM)
+        sub_img = self.fonts()[1].render(sub, True, (255, 224, 170)) if sub else None
+        w = max(img.get_width(), sub_img.get_width() if sub_img else 0) + 70
+        h = 76 if sub_img else 58
+        cx = win.get_width() / 2
+        y = 96 - round(18 * (1 - k))
+        panel = pygame.Surface((w + 8, h + 8), pygame.SRCALPHA)
+        fill = (74, 48, 50) if kind == "zone" else (196, 120, 60)
+        pygame.draw.rect(panel, (40, 26, 34), (4, 6, w, h), border_radius=14)
+        pygame.draw.rect(panel, fill, (0, 0, w, h), border_radius=14)
+        pygame.draw.rect(panel, (255, 214, 150), (0, 0, w, h), 2, border_radius=14)
+        for side in (16, w - 22):  # little ribbon diamonds
+            pygame.draw.polygon(panel, (255, 214, 150), [(side, h // 2 - 5), (side + 5, h // 2), (side, h // 2 + 5),
+                                                         (side - 5, h // 2)])
+        panel.blit(img, (w / 2 - img.get_width() / 2, 8))
+        if sub_img:
+            panel.blit(sub_img, (w / 2 - sub_img.get_width() / 2, 52))
+        panel.set_alpha(round(255 * k))
+        win.blit(panel, (cx - w / 2, y))
+
+    def _wrap(self, font, text, width):
+        words, lines, cur = text.split(), [], ""
+        for wd in words:
+            t = f"{cur} {wd}".strip()
+            if font.size(t)[0] > width and cur:
+                lines.append(cur)
+                cur = wd
+            else:
+                cur = t
+        return lines + ([cur] if cur else [])
 
     def ui_hint(self, win, text) -> None:
-        img = self.fonts()[0].render(text, True, self.CREAM)
-        w = img.get_width() + 32
-        self._panel(win, (win.get_width() / 2 - w / 2, win.get_height() - 48, w, 36))
-        win.blit(img, (win.get_width() / 2 - img.get_width() / 2, win.get_height() - 40))
+        f = self.fonts()[0]
+        lines = self._wrap(f, text, win.get_width() - 160)
+        imgs = [f.render(t, True, self.CREAM) for t in lines]
+        w = max(i.get_width() for i in imgs) + 32
+        h = 14 + 24 * len(imgs)
+        top = win.get_height() - h - 12
+        self._panel(win, (win.get_width() / 2 - w / 2, top, w, h))
+        for i, img in enumerate(imgs):
+            win.blit(img, (win.get_width() / 2 - img.get_width() / 2, top + 9 + 24 * i))
 
     def ui_flash(self, win, text) -> None:
         img = self.fonts()[0].render(text, True, self.INK)
@@ -839,6 +958,7 @@ class NeonRenderer(StyledRenderer):
             x += w + 8
         w = pix_width(info["keys"], 2)
         pix_text(win, info["keys"], win.get_width() - w - 14, 18, (150, 120, 255), 2)
+        self.ui_banner(win, info)
 
     def ui_hint(self, win, text) -> None:
         w = pix_width(text, 3)
@@ -1226,6 +1346,7 @@ class PaperRenderer(StyledRenderer):
             x += w + 10
         k = small.render(info["keys"], True, (110, 108, 116))
         win.blit(k, (win.get_width() - k.get_width() - 16, 17))
+        self.ui_banner(win, info)
 
     def ui_hint(self, win, text) -> None:
         img = self.fonts()[0].render(text, True, self.INK)

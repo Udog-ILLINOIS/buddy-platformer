@@ -337,6 +337,9 @@ class Renderer:
         elif kind == "trail":
             sz = 2 if k > 0.5 else 1
             pygame.draw.rect(s, mix(self.BG, col, 0.25 + 0.6 * k), (x, y, sz, sz))
+        elif kind == "confetti":  # a little paper square, flipping as it falls
+            flip = (round(k * 40) + x) % 4
+            s.fill(col if flip < 2 else dim(col, 0.7), (x, y, 2 if flip % 2 else 1, 1 if flip % 2 else 2))
         else:
             sz = size if k > 0.35 else 1
             pygame.draw.rect(s, col if k > 0.5 else mix(self.BG, col, 0.6), (x, y, sz, sz))
@@ -908,6 +911,52 @@ class Renderer:
     def ui_hud(self, win, info: dict) -> None:
         """info: {"text": the one-line HUD, "chips": [(label, value)], "keys": help text}"""
         win.blit(self.fonts()[0].render(info["text"], True, (230, 232, 240)), (14, 10))
+        self.ui_banner(win, info)
+
+    # milestones: a banner when you climb into a new biome, and at every 100 m
+    BANNER_FRAMES = 230
+
+    def milestone(self, info: dict):
+        """Spot (from the HUD info) a new highest biome or a new 100 m mark. Returns the banner to
+        show now: (title, subtitle, age in frames, kind) or None."""
+        from . import zones
+
+        if "height" not in info:
+            return None
+        h, fr = info["height"], info["frame"]
+        st = self.__dict__.setdefault("_ms", {"slot": -1, "hundred": None, "banner": None})
+        k = zones.slot(h)[0]
+        if st["hundred"] is None:
+            st["hundred"] = int(info["best"] // 100)
+        if k > st["slot"]:
+            if st["slot"] >= 0 or h < 5:  # (not when a shot or a reset drops you in mid-tower)
+                sub = f"climbs here: {info['quirk']}" if info.get("quirk") else ""
+                st["banner"] = (info["zone"], sub, fr, "zone")
+            st["slot"] = k
+        hund = int(info["best"] // 100)
+        if hund > st["hundred"]:
+            st["hundred"] = hund
+            st["banner"] = (f"{hund * 100} m!", "higher than ever", fr, "mark")
+            if self.juice and info.get("pos"):  # confetti
+                x, y = info["pos"]
+                for col in ((255, 214, 100), (238, 90, 110), (110, 200, 240), (140, 220, 120)):
+                    self.emit(x, y - 4, 7, col, 2.6, 46, grav=0.05, up=0.8, spread=1.1, kind="confetti")
+                self.shake(6, 1)
+        b = st["banner"]
+        if b is None or fr - b[2] > self.BANNER_FRAMES or fr < b[2]:
+            return None
+        return b[0], b[1], fr - b[2], b[3]
+
+    def ui_banner(self, win, info: dict) -> None:
+        b = self.milestone(info)
+        if b is None:
+            return
+        title, sub, age, _ = b
+        img = self.fonts()[0].render(title, True, (255, 236, 170))
+        win.blit(img, (win.get_width() / 2 - img.get_width() / 2, 110))
+        if sub:
+            img = self.fonts()[1].render(sub, True, (230, 232, 240))
+            win.blit(img, (win.get_width() / 2 - img.get_width() / 2, 140))
 
     def ui_hint(self, win, text: str) -> None:
         img = self.fonts()[0].render(text, True, (150, 230, 255))
@@ -920,18 +969,31 @@ class Renderer:
 
 def hud_info(world: World, human: int, buddy: str, text: str = "") -> dict:
     """What the HUD shows. `text` is the classic one-line version."""
+    from . import zones
+
+    h = world.height_of(world.players[human])
     info = {
         "text": text,
-        "chips": [("Height", f"{world.height_of(world.players[human]):.0f}"), ("Best", f"{world.best_height:.0f}"),
+        "chips": [("Height", f"{h:.0f}"), ("Best", f"{world.best_height:.0f}"),
                   ("Section", str(world.max_chunk)), ("You", "blue" if human == 0 else "orange"), ("Buddy", buddy)],
         "keys": "Tab swap   B buddy   R restart",
+        # the parts the cozy HUD lays out itself
+        "height": h, "best": world.best_height, "human": human, "frame": world.frame, "buddy": buddy,
+        "zone": zones.title(zones.biome_at(h)), "quirk": None, "energy": None, "bond": None,
+        "pos": (world.players[human].x + world.players[human].w / 2, world.players[human].y),
+        "keys2": ["A/D move  W jump  J punch", "Tab swap  B buddy  R restart"],
     }
+    if getattr(world.level, "quirks", False):  # room set v4: each biome's climbs have a quirk
+        ch = world.level.chunks[world.chunk_at(world.players[human])]
+        info["quirk"] = zones.QUIRK_SAY.get(ch.get("quirk"))
     if getattr(world, "social_rules", False):  # each player's energy
         me, bud = world.players[human], world.players[1 - human]
         tag = lambda p: f"{p.energy:.0f}{'+1' if p.carry else ''}"
         info["chips"].append(("Energy", f"you {tag(me)}  buddy {tag(bud)}"))
         info["text"] = f"{text}   Energy: you {tag(me)}, buddy {tag(bud)}"
         info["keys"] = "Down drop   J throw spare   Tab swap   B buddy   R restart"
+        info["energy"] = [(me.energy / C.ENERGY_MAX, me.carry), (bud.energy / C.ENERGY_MAX, bud.carry)]
+        info["keys2"] = ["A/D move  W jump  S drop", "J punch / throw spare", "Tab swap  B buddy  R restart"]
     return info
 
 

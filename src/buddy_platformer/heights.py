@@ -1,10 +1,16 @@
-"""The cozy style changes with altitude. Five biomes, bottom to top:
+"""The cozy style changes with altitude. Seven biomes, bottom to top:
 
   glade     mushroom glade on the forest floor: mossy loam, giant trunks, glowing mushrooms, spores
   treetops  the treetop village at dusk (the original cozy look): boughs, lanterns, fireflies, leaves
   cliffs    misty mountain cliffs: slate and snow, layered ridges, waterfalls, snowfall
   clouds    cloud islands at sunset: warm rock under cloud fluff, floating islands, petals, birds
+  ruins     sky ruins at golden hour: sandstone blocks, floating temples, banners, ivy, sand motes
   stars     the night sky: indigo stone, moon moss, aurora, floating lanterns, shooting stars
+  cosmos    beyond the sky: meteorite rock, frost crystals, nebula, ringed planet, drifting rocks
+
+Above the first pass the tower goes on in laps (zones.py): the six sky biomes reshuffled, each lap
+in a season (golden, frosted, blossom): a `Season` wraps a biome with a tinted palette, a colour
+cast over its backdrop and its own weather (falling leaves, snow, petals).
 
 `zone(h)` maps a height (tiles above the bottom floor) to (biome a, biome b, blend 0..1).
 A biome owns its palette, its backdrop layers (built once), its tile cap and decorations, and
@@ -27,29 +33,9 @@ VW, VH = C.VIEW_W, C.VIEW_H
 WHITE = (255, 255, 255)
 
 # ------------------------------------------------------------- altitude -> biome
-ORDER = ("glade", "treetops", "cliffs", "clouds", "stars")
-FIRST = 30   # tiles of the first biome (about two chunks; a chunk is ~14 tiles)
-SPAN = 36    # tiles of every later biome: the first pass through all five ends ~174 tiles up (chunk ~12)
-BLEND = 14   # the last tiles of a biome fade into the next one
-STEPS = 12   # palette steps across a blend
-_LOOP = (3, 2, 1, 2, 3, 4)  # above the first pass: night <-> dusk, back and forth, for endless towers
-
-
-def _slot_biome(k: int) -> int:
-    return k if k < len(ORDER) else _LOOP[(k - len(ORDER)) % len(_LOOP)]
-
-
-def zone(h: float):
-    """Height in tiles -> (index of this biome, index of the next, how far into the blend)."""
-    h = max(0.0, h)
-    if h < FIRST:
-        k, end = 0, FIRST
-    else:
-        k = 1 + int((h - FIRST) // SPAN)
-        end = FIRST + k * SPAN
-    t = (h - (end - BLEND)) / BLEND
-    t = 0.0 if t <= 0 else t * t * (3 - 2 * t)
-    return _slot_biome(k), _slot_biome(k + 1), t
+# (zones.py: pure, shared with the world, which gives each biome's climbs their quirk)
+from .zones import BLEND, FIRST, NB, SPAN, STEPS, zone  # noqa: E402,F401
+from .zones import BASES as ORDER  # noqa: E402
 
 
 def lerp_pal(a: dict, b: dict, k: float) -> dict:
@@ -820,6 +806,336 @@ class Stars(Biome):
             s.fill(mix(self.CRYSTAL[hv % 3], P.SOIL_D, 0.5), (ix + 1, y, 1, n - 1))
 
 
-def make_biomes() -> list[Biome]:
-    by = {b.NAME: b for b in (Glade, Treetops, Cliffs, Clouds, Stars)}
-    return [by[n]() for n in ORDER]
+# ------------------------------------------------------------------------ ruins
+class Ruins(Biome):
+    """Sky ruins at golden hour: an old temple drifting above the clouds."""
+    NAME = "ruins"
+    PAL = dict(_BASE,
+               SOIL=(196, 150, 104), SOIL_D=(134, 92, 74), SOIL_L=(228, 192, 138),
+               GRASS=(150, 164, 84), GRASS_L=(206, 210, 118), GRASS_D=(98, 116, 70),
+               WOOD=(178, 112, 76), WOOD_L=(222, 162, 106), WOOD_D=(116, 70, 56),
+               BG=(118, 74, 66), DUST=(255, 230, 176), RIM=(255, 210, 128), RIM_K=1.0)
+    CLOTH = ((196, 70, 66), (64, 120, 150), (226, 170, 64))
+
+    def build(self) -> None:
+        self.sky = make_sky([(0.0, (58, 62, 112)), (0.35, (132, 96, 128)), (0.7, (232, 158, 112)),
+                             (1.0, (255, 214, 146))],
+                            [((255, 204, 130), (300, 200), 46), ((255, 226, 160), (300, 200), 34),
+                             ((255, 244, 200), (300, 200), 22)])  # a big low sun
+        self.far = make_cumulus(141, 5, 460, (236, 162, 128, 60), (255, 206, 160, 56), 12, 10, 90, 80)
+        self.temples = self._make_temples()
+        self.banners = self._make_banners()
+
+    def _make_temples(self):
+        """Far floating temples: rock under, a stepped base, a row of columns, broken roofs."""
+        period = 560
+        s = pygame.Surface((VW, period), pygame.SRCALPHA)
+        rock, stone, lit = (122, 74, 92, 200), (162, 102, 104, 210), (214, 146, 120, 210)
+        for i, (x, y, w) in enumerate(((84, 120, 90), (322, 300, 70), (200, 470, 56))):
+            y += h2(i, 151) % 20
+            pts = [(x - w // 2, y)]
+            for k in range(1, 7):
+                pts.append((x - w // 2 + k * w // 7, y + (10 + h2(i, k, 152) % 14) * (1.8 if 2 <= k <= 5 else 0.8)))
+            pts.append((x + w // 2, y))
+            pygame.draw.polygon(s, rock, pts)
+            s.fill(stone, (x - w // 2 + 2, y - 4, w - 4, 4))   # the stepped base
+            s.fill(stone, (x - w // 2 + 6, y - 7, w - 12, 3))
+            n = max(3, w // 14)
+            top = y - 7 - 22
+            for k in range(n):  # columns, now and then a broken one
+                cx = x - w // 2 + 9 + k * (w - 18) // max(1, n - 1)
+                hgt = 22 if h2(i, k, 153) % 4 else 11 + h2(i, k, 154) % 6
+                s.fill(stone, (cx - 2, y - 7 - hgt, 5, hgt))
+                s.fill(lit, (cx - 2, y - 7 - hgt, 1, hgt))
+                s.fill(stone, (cx - 3, y - 8 - hgt, 7, 2))
+            if i != 1:  # a pediment over the columns
+                pygame.draw.polygon(s, stone, [(x - w // 2 + 4, top - 2), (x, top - 14), (x + w // 2 - 4, top - 2)])
+                s.fill(lit, (x - w // 2 + 4, top - 2, w - 8, 2))
+            for k in range(2):  # roots trailing below
+                s.fill(rock, (x - w // 6 + k * w // 3, y + 18, 1, 10 + h2(i, k, 155) % 14))
+        return s
+
+    def _make_banners(self):
+        """Near layer: broken beams at the sides with long cloth banners and ivy."""
+        period = 520
+        s = pygame.Surface((VW, period), pygame.SRCALPHA)
+        stone, dark, ivy = (120, 76, 76), (92, 56, 64), (84, 104, 64)
+        for i in range(4):
+            side = i % 2
+            y = 30 + i * 130 + h2(i, 161) % 30
+            x0, d = (0, 1) if side == 0 else (VW - 1, -1)
+            ln = 46 + h2(i, 162) % 40
+            for k in range(ln):  # a beam with a broken end
+                s.fill(stone, (x0 + d * k, y, 1, 7 if k < ln - 6 else 7 - (k - ln + 6)))
+            s.fill(dark, (min(x0, x0 + d * ln), y + 6, ln, 2))
+            for k in range(2):  # banners
+                bx = x0 + d * (12 + k * (ln // 2))
+                bl = 30 + h2(i, k, 163) % 26
+                col = self.CLOTH[(i + k) % 3]
+                s.fill(col, (bx - 3, y + 8, 7, bl))
+                s.fill(mix(col, (0, 0, 0), 0.3), (bx + 2, y + 8, 2, bl))
+                s.fill((240, 214, 140), (bx - 1, y + 14, 3, 3))  # an emblem
+                pygame.draw.polygon(s, col, [(bx - 3, y + 8 + bl), (bx + 3, y + 8 + bl), (bx, y + 12 + bl)])
+            for k in range(3):  # ivy
+                vx = x0 + d * (6 + k * ln // 3)
+                vl = 10 + h2(i, k, 164) % 22
+                for q in range(0, vl, 2):
+                    s.fill(ivy, (vx + (q // 5) % 2, y + 8 + q, 2, 2))
+        return s
+
+    def back(self, surf, cy, fr) -> None:
+        surf.blit(self.sky, (0, 0))
+        blit_tiled_y(surf, self.far, cy * 0.06, -fr / 80)
+        blit_tiled_y(surf, self.temples, cy * 0.18 + 3 * math.sin(fr / 110))
+        blit_tiled_y(surf, self.banners, cy * 0.45)
+        for i in range(12):  # golden motes rising in the warm air
+            x = int(h2(i, 165) % VW + 10 * math.sin(fr / 50 + i * 1.3)) % VW
+            y = int((h2(i, 166) % 300 - fr * 0.12 - cy * 0.5) % 290) - 8
+            if (fr // 20 + i) % 4:
+                surf.set_at((x, max(0, min(VH - 1, y))), (255, 232, 170))
+
+    def front(self, surf, cy, fr, k) -> None:
+        for i in range(round(8 * k)):  # sand trickling off the old stones
+            x = int(h2(i, 167) % VW + 6 * math.sin(fr / 40 + i)) % VW
+            y = int((h2(i, 168) % 300 + fr * 0.5 - cy) % 290) - 8
+            if 0 <= y < VH:
+                surf.set_at((x, y), (255, 220, 150) if i % 2 else (236, 190, 126))
+
+    def body(self, t, P, var) -> None:  # cut sandstone blocks
+        t.fill(P.SOIL_D, (0, 7, T, 1))
+        t.fill(P.SOIL_D, (0, 15, T, 1))
+        o = (var % 2) * 8
+        t.fill(P.SOIL_D, ((3 + o) % T, 0, 1, 7))
+        t.fill(P.SOIL_D, ((11 + o) % T, 8, 1, 7))
+        t.fill(P.SOIL_L, (0, 8, T, 1))
+        for k in range(3):
+            t.fill(P.SOIL_L, (h2(var, k, 81) % 14, 2 + h2(var, k, 82) % 12, 2, 1))
+
+    def cap(self, t, P, var) -> None:  # a carved lip, golden moss in the joints
+        t.fill(P.SOIL_L, (0, 0, T, 2))
+        t.fill(P.SOIL_D, (0, 2, T, 1))
+        for k in range(T):
+            if h2(var, k, 83) % 3 == 0:
+                t.fill(P.GRASS, (k, 0, 1, 1 + h2(var, k, 84) % 2))
+
+    def deco_top(self, s, P, x, y, hv, fr) -> None:
+        m = hv % 10
+        fx = x + 3 + (hv // 7) % 9
+        if m == 0:  # an urn
+            s.fill(P.WOOD_D, (fx, y - 5, 5, 5))
+            s.fill(P.WOOD, (fx + 1, y - 5, 3, 4))
+            s.fill(P.WOOD_L, (fx + 1, y - 6, 3, 1))
+        elif m in (1, 2):  # rubble
+            s.fill(P.SOIL_L, (fx, y - 2, 3, 2))
+            s.fill(P.SOIL_D, (fx + 3, y - 1, 2, 1))
+        elif m in (3, 4):  # golden grass
+            s.fill(P.GRASS_L, (fx, y - 3, 1, 3))
+            s.fill(P.GRASS, (fx + 2, y - 2, 1, 2))
+
+    def deco_under(self, s, P, x, y, hv, fr) -> None:
+        if hv % 3 == 0:  # ivy hanging off the blocks
+            ix, n = x + 2 + (hv // 3) % 12, 3 + (hv // 5) % 5
+            for q in range(0, n, 2):
+                s.fill(P.GRASS_D, (ix + (q // 2) % 2, y + q, 1, 2))
+
+
+# ----------------------------------------------------------------------- cosmos
+class Cosmos(Biome):
+    """Beyond the sky: dark meteorite rock with frost crystals, a nebula, a ringed planet."""
+    NAME = "cosmos"
+    PAL = dict(_BASE,
+               SOIL=(84, 74, 108), SOIL_D=(48, 40, 70), SOIL_L=(124, 112, 152),
+               GRASS=(132, 214, 255), GRASS_L=(226, 248, 255), GRASS_D=(96, 110, 210),
+               WOOD=(132, 140, 186), WOOD_L=(196, 204, 238), WOOD_D=(78, 80, 124),
+               BG=(12, 10, 30), DUST=(206, 214, 255), RIM=(255, 140, 220), RIM_K=1.0)
+
+    def build(self) -> None:
+        sky = make_sky([(0.0, (4, 4, 14)), (0.5, (10, 8, 30)), (1.0, (26, 14, 46))])
+        neb = pygame.Surface((VW, VH), pygame.SRCALPHA)  # a nebula: soft overlapping blooms
+        for i in range(26):
+            x = 60 + h2(i, 171) % (VW - 60) + 30 * math.sin(i * 0.7)
+            y = 40 + h2(i, 172) % 160
+            r = 18 + h2(i, 173) % 34
+            col = ((220, 70, 170), (80, 120, 240), (120, 220, 230), (170, 90, 230))[i % 4]
+            for q in range(r, 0, -6):
+                pygame.draw.circle(neb, (*col, 9), (int(x), int(y)), q)
+        sky.blit(neb, (0, 0))
+        for i in range(220):
+            x, y = h2(i, 174) % VW, h2(i, 175) % VH
+            v = 90 + h2(i, 176) % 166
+            sky.set_at((x, y), (v, v, min(255, v + 40)))
+        self.sky = sky
+        self.planet = self._make_planet()
+        self.rocks = self._make_rocks()
+
+    def _make_planet(self):
+        s = pygame.Surface((150, 90), pygame.SRCALPHA)
+        cx, cy, r = 75, 45, 30
+        pygame.draw.ellipse(s, (210, 170, 120, 110), (2, 36, 146, 18), 2)  # the ring, behind
+        for q in range(r, 0, -1):
+            k = q / r
+            pygame.draw.circle(s, mix((236, 168, 120), (120, 70, 110), k ** 2), (cx - (r - q) // 3, cy - (r - q) // 3), q)
+        for k in range(-3, 4):  # bands
+            yy = cy + k * 7
+            w = int(math.sqrt(max(0, r * r - (yy - cy) ** 2)))
+            s.fill((196, 120, 104, 110), (cx - w, yy, 2 * w, 2), special_flags=0)
+        for x in range(2, 148):  # the front half of the ring
+            y = 45 + 9 * math.sin(math.acos(max(-1.0, min(1.0, (x - 75) / 73))))
+            s.set_at((x, int(y)), (240, 210, 160, 210))
+            s.set_at((x, int(y) - 1), (200, 160, 120, 130))
+        return s
+
+    def _make_rocks(self):
+        period = 400
+        s = pygame.Surface((VW, period), pygame.SRCALPHA)
+        for i in range(9):
+            x, y = h2(i, 177) % VW, h2(i, 178) % period
+            r = 3 + h2(i, 179) % 7
+            pts = [(x + int(r * (0.7 + 0.03 * (h2(i, k, 180) % 10)) * math.cos(k * 0.9)),
+                    y + int(r * (0.7 + 0.03 * (h2(i, k, 181) % 10)) * math.sin(k * 0.9))) for k in range(7)]
+            pygame.draw.polygon(s, (58, 50, 84), pts)
+            pygame.draw.polygon(s, (96, 86, 130), pts, 1)
+        return s
+
+    def back(self, surf, cy, fr) -> None:
+        surf.blit(self.sky, (0, 0))
+        py = int(30 - (cy * 0.02) % 60)
+        surf.blit(self.planet, (VW - 190, py + int(3 * math.sin(fr / 200))))
+        my = 200 - int(cy * 0.03) % 120
+        pygame.draw.circle(surf, (190, 200, 230), (70, my), 7)   # a little moon
+        pygame.draw.circle(surf, (120, 126, 170), (72, my + 2), 5)
+        blit_tiled_y(surf, self.rocks, cy * 0.25 + fr * 0.05, -fr / 90)
+        t = fr % 700  # a comet now and then
+        if t < 60:
+            n = fr // 700
+            sx, sy = 20 + h2(n, 182) % 200 + t * 5, 30 + h2(n, 183) % 60 + t * 1.5
+            for q in range(12):
+                surf.fill(mix((80, 200, 255), (10, 10, 30), q / 12), (int(sx - q * 4), int(sy - q * 1.2), 3, 2))
+            surf.fill(WHITE, (int(sx), int(sy), 3, 3))
+        for i in range(8):  # twinkles
+            if (fr // 12 + i * 3) % 6 == 0:
+                x, y = h2(i, 184) % VW, h2(i, 185) % VH
+                surf.fill(WHITE, (x - 1, y, 3, 1))
+                surf.fill(WHITE, (x, y - 1, 1, 3))
+
+    def front(self, surf, cy, fr, k) -> None:
+        for i in range(round(10 * k)):  # dust floating up: there is not much gravity here
+            x = int(h2(i, 186) % VW + 9 * math.sin(fr / 60 + i * 1.1)) % VW
+            y = int((h2(i, 187) % 300 - fr * 0.1 - cy) % 290) - 8
+            if 0 <= y < VH:
+                surf.set_at((x, y), (200, 220, 255) if i % 2 else (255, 170, 230))
+
+    def body(self, t, P, var) -> None:  # pitted meteorite rock
+        _speckle(t, P, var)
+        for k in range(2):
+            px, py = 2 + h2(var, k, 85) % 11, 5 + h2(var, k, 86) % 8
+            t.fill(P.SOIL_D, (px, py, 3, 2))
+            t.fill(P.SOIL_L, (px, py + 2, 3, 1))
+
+    def cap(self, t, P, var) -> None:  # a crust of frost crystals
+        t.fill(P.GRASS_D, (0, 0, T, 3))
+        t.fill(P.GRASS, (0, 0, T, 2))
+        t.fill(P.GRASS_L, (0, 0, T, 1))
+        for k in range(0, T, 3):
+            t.fill(P.GRASS_D, (k + h2(var, k, 87) % 2, 3, 1, 1 + h2(var, k, 88) % 2))
+
+    def deco_top(self, s, P, x, y, hv, fr) -> None:
+        m = hv % 8
+        fx = x + 3 + (hv // 7) % 10
+        if m in (0, 1):  # a frost spike, glinting
+            n = 3 + (hv // 11) % 4
+            s.fill(P.GRASS, (fx, y - n, 1, n))
+            s.fill(P.GRASS_D, (fx + 1, y - n + 2, 1, n - 2))
+            if (fr // 15 + hv) % 5 == 0:
+                s.fill(WHITE, (fx - 1, y - n, 3, 1))
+        elif m == 2:  # a tiny glowing spore
+            s.fill((255, 150, 220), (fx, y - 2 - (fr // 20 + hv) % 2, 1, 1))
+
+    def deco_under(self, s, P, x, y, hv, fr) -> None:
+        if hv % 3 == 0:
+            ix, n = x + 2 + (hv // 3) % 12, 2 + (hv // 5) % 3
+            s.fill(P.GRASS, (ix, y, 1, n))
+
+
+# ---------------------------------------------------------------------- seasons
+SEASONS = {  # season -> (multiply tint, added light (lifts the dark skies), weather)
+    1: ((255, 236, 200), (16, 9, 0), "leaves"),      # golden
+    2: ((214, 228, 255), (16, 24, 40), "snow"),      # frosted
+    3: ((255, 220, 236), (30, 8, 20), "petals"),     # blossom
+}
+
+
+def _tint(c, m, add=(0, 0, 0)):
+    return tuple(min(255, round(v * k / 255 * 0.8 + v * 0.2) + a // 2) for v, k, a in zip(c, m, add))
+
+
+class Season(Biome):
+    """A biome seen in another season: tinted palette, a colour cast and its own weather."""
+
+    def __init__(self, base: Biome, v: int):
+        self.base, self.v = base, v
+        self.mul, self.add, self.weather = SEASONS[v]
+        self.NAME = base.NAME
+        self.PAL = {k: (_tint(c, self.mul, self.add) if isinstance(c, tuple) and k != "INK" else c)
+                    for k, c in base.PAL.items()}
+
+    def back(self, surf, cy, fr) -> None:
+        self.base.back(surf, cy, fr)
+        surf.fill(self.mul, special_flags=pygame.BLEND_RGB_MULT)
+        surf.fill(self.add, special_flags=pygame.BLEND_RGB_ADD)
+
+    def front(self, surf, cy, fr, k) -> None:
+        self.base.front(surf, cy, fr, k)
+        seed = 190 + self.v
+        for i in range(round(14 * k)):
+            if self.weather == "snow":
+                x = int(h2(i, seed) % VW + 12 * math.sin(fr / 40 + i)) % VW
+                y = int((h2(i, seed, 1) % 300 + fr * (0.35 + 0.1 * (i % 3)) - cy) % 290) - 8
+                if 0 <= y < VH - 1:
+                    big = 1 + (i % 3 == 0)
+                    surf.fill((250, 252, 255), (x, y, big, big))
+            else:
+                x = int(h2(i, seed) % VW + fr * (0.3 + 0.05 * (i % 4)) + 10 * math.sin(fr / 30 + i)) % VW
+                y = int((h2(i, seed, 1) % 300 + fr * 0.28 - cy) % 290) - 8
+                cols = ((236, 150, 60), (214, 96, 52), (250, 200, 90)) if self.weather == "leaves" else \
+                    ((255, 200, 220), (255, 170, 200), (255, 232, 240))
+                if 0 <= y < VH - 1:
+                    surf.fill(cols[i % 3], (x, y, 2, 1))
+                    surf.fill(cols[i % 3], (x + (fr // 10 + i) % 2, y + 1, 1, 1))
+
+    def body(self, t, P, var) -> None:
+        self.base.body(t, P, var)
+
+    def cap(self, t, P, var) -> None:
+        self.base.cap(t, P, var)
+        if self.weather == "snow":  # frost settles on every ledge
+            t.fill((236, 244, 255), (0, 0, T, 1))
+
+    def deco_top(self, s, P, x, y, hv, fr) -> None:
+        self.base.deco_top(s, P, x, y, hv, fr)
+
+    def deco_under(self, s, P, x, y, hv, fr) -> None:
+        self.base.deco_under(s, P, x, y, hv, fr)
+
+
+class Biomes:
+    """biome index (zones: base + 7 * season) -> Biome. The bases are built up front (their
+    backdrops take a moment); a season is a cheap wrapper made the first time it is needed."""
+
+    def __init__(self):
+        by = {b.NAME: b for b in (Glade, Treetops, Cliffs, Clouds, Ruins, Stars, Cosmos)}
+        self.bases = [by[n]() for n in ORDER]
+        self._all = dict(enumerate(self.bases))
+
+    def __getitem__(self, i: int) -> Biome:
+        b = self._all.get(i)
+        if b is None:
+            b = self._all[i] = Season(self.bases[i % NB], i // NB)
+        return b
+
+    def __len__(self) -> int:
+        return len(self.bases)
+
+
+def make_biomes() -> Biomes:
+    return Biomes()

@@ -366,6 +366,7 @@ def main() -> None:
         if buddy.name == "kind":
             fr = buddy.mirror.friendliness()
             info["chips"].append(("Buddy sees you as", f"{'friend' if fr >= 0.5 else 'rival'} {round(100 * fr)}%"))
+            info["bond"] = fr
         renderer.ui_hud(window, info)
         if hint_t:
             renderer.ui_hint(window, hint)
