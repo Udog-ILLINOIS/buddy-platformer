@@ -62,3 +62,25 @@ Each iteration: what changed, why, and the measured result. Results files live i
   fully selfish pair logged energy_kind. Now: eating it while the partner is still tired = selfish.
 - Those it-7 one-energy labels were wrong: re-collecting (it-8) and retraining all four.
 - play / play_buddy.sh default to the best predictor (MLP so far).
+
+## It-9 (Dec 11): polish (branch cloud/polish)
+- New room set **v4**, the play default (`play`, `play_buddy.sh`): the v3 rules and teaching order, then
+  a shuffled bag of rooms (never the same twice in a row, half mirrored), 150 rooms / ~4,500 tiles.
+  One new co-op room, `spring_gate` (hold the gate open over a mushroom spring; the bouncer grows a
+  bridge back down). **v3 is untouched** (tower fingerprints of v1/v2/v3/solo checked identical), so the
+  benchmark on cloud/bench is not affected; mirror.py labels and what counts as kind/selfish unchanged.
+- Zones (`zones.py`): seven biomes by height (glade, treetops, cliffs, clouds, sky ruins, starry night,
+  beyond the sky), then endless laps of the sky biomes reshuffled, each lap a season (golden / frosted /
+  blossom tint plus leaves, snow or petals). Banner on each new biome, a banner + confetti every 100 m.
+- Climb quirks (v4 climbs only; puzzle rooms keep the normal rules): more springs in the glade, gusts on
+  the cliffs (mid-air only, streaks warn ~1.5 s ahead, max 0.55 px/frame), more drifting platforms in the
+  clouds, more crumbling stones in the ruins, lighter gravity in the stars (0.8) and beyond (0.65; springs
+  keep their height). The scripted bot plans by simulating, so it handles all of them (smoke tests).
+- HUD: height / best / zone / quirk panel, energy bars, "buddy sees you as a friend 72%" with a heart
+  that cracks for a rival; key help on a soft panel; hints wrap.
+- Buddy life (`life.py`, render only, a test checks the simulation is identical with and without it):
+  heart / anger mark when helped / wronged (from the tracker's counts), a note for the helper, sweat when
+  tired, blinks, looks at you, sits and dozes while waiting, waves from up ahead, hums if it likes you,
+  a high five out of a room together (a snub with crossed arms if it sees you as a rival); E = wave
+  (it waves back, shrugs "?", or turns its back).
+- Screens: `docs/screens/` (`scripts/make_screens.py`).

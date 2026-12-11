@@ -571,7 +571,7 @@ def test_v4_bot_climbs_quirks():
             seen[c["quirk"]] = i
     for q, ck in seen.items():
         w = World(lv, seed=0)
-        w.reset_chunk(ck - 1 if lv.chunks[ck - 1]["kind"] == "puzzle" else ck)
+        w.reset_chunk(ck)  # on the roof of the room below, at the climb's foot
         bot = ScriptedBot(w)
         bot.stage = ck
         while bot.stage <= ck and w.frame < 60 * 90:
