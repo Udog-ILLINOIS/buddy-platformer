@@ -82,6 +82,7 @@ def collect_tower(seed: int, rooms: int = 10, rep: int = 0) -> dict:
     d = bots[0].dir
     cleared, t0 = 0, time.process_time()
     ks = [[p.k] for p in pols]
+    change_frame = [None, None]  # the frame each player's kindness changed (None: never)
     for f in range(rooms * 150 * 60):
         ev = w.step([b.act() for b in bots])
         tr.update(w, ev)
@@ -91,9 +92,10 @@ def collect_tower(seed: int, rooms: int = 10, rep: int = 0) -> dict:
                 if change[i] == cleared:
                     pol.k = rng.random()
                     ks[i].append(pol.k)
+                    change_frame[i] = w.frame
         if cleared >= rooms or time.process_time() - t0 > 1200:
             break
-    return {"seed": seed, "rep": rep, "decisions": tr.decisions, "k": ks,
+    return {"seed": seed, "rep": rep, "decisions": tr.decisions, "k": ks, "change_frame": change_frame,
             "reciprocal": [p.reciprocal for p in pols], "cleared": cleared, "frames": w.frame}
 
 
@@ -120,10 +122,13 @@ def cmd_collect(a):
     print(f"{len(out)} towers, {n} decisions -> {a.out}")
 
 
-def kind_tower(seed: int, partner_k: float, buddy: str, rooms: int = 6) -> dict:
+def kind_tower(seed: int, partner_k: float, buddy: str, rooms: int = 6, switch_to: float | None = None,
+               switch_after: int = 12) -> dict:
     """The kindness benchmark: a persona partner of kindness k (blue) plays a held-out tower with the
     buddy (orange). buddy = "fixed" (a k=0.5 persona: does not mirror), "counts", or a model name.
-    A mirroring buddy should be as kind as its partner; the fixed one is 0.5 whatever the partner."""
+    A mirroring buddy should be as kind as its partner; the fixed one is 0.5 whatever the partner.
+    switch_to: the partner's kindness becomes this after its switch_after-th decision (people
+    change: how fast does the buddy catch up?)."""
     from .levels import load_level
     from .mirror import CountsPredictor, GRUPredictor, MirrorPolicy
     from .mirror_persona import MirrorChooser, TraitChooser, attach
@@ -134,7 +139,8 @@ def kind_tower(seed: int, partner_k: float, buddy: str, rooms: int = 6) -> dict:
     w = World(load_level(seed=seed, rooms="v3"), seed=seed)
     bots = persona_pair(w, (0.5, 0.0), (0.5, 0.0), seed=seed)
     tr = OpportunityTracker()
-    attach(bots[0], tr, TraitChooser(partner_k, rng), random.Random(f"opp:{seed}:0"))
+    partner = TraitChooser(partner_k, rng)
+    attach(bots[0], tr, partner, random.Random(f"opp:{seed}:0"))
     mp = None
     if buddy == "fixed":
         attach(bots[1], tr, TraitChooser(0.5, random.Random(f"fixed:{seed}")), random.Random(f"opp:{seed}:1"))
@@ -149,6 +155,8 @@ def kind_tower(seed: int, partner_k: float, buddy: str, rooms: int = 6) -> dict:
         dec = tr.update(w, ev)
         if mp is not None and dec:
             mp.feed(dec)
+        if switch_to is not None and partner.k != switch_to and sum(x[1] == 0 for x in tr.decisions) >= switch_after:
+            partner.k = switch_to
         while d.bot.stage >= 2 * cleared + 3:
             cleared += 1
         if cleared >= rooms or time.process_time() - t0 > 900:
@@ -157,7 +165,9 @@ def kind_tower(seed: int, partner_k: float, buddy: str, rooms: int = 6) -> dict:
     late = [x[len(x) // 2:] for x in sel]  # the second half: after the buddy has seen some of you
     rate = lambda x: sum(x) / len(x) if x else None
     return {"seed": seed, "partner_k": partner_k, "buddy": buddy, "cleared": cleared, "frames": w.frame,
-            "n": [len(x) for x in sel], "selfish": [rate(x) for x in sel], "selfish_late": [rate(x) for x in late]}
+            "n": [len(x) for x in sel], "selfish": [rate(x) for x in sel], "selfish_late": [rate(x) for x in late],
+            "switch_to": switch_to, "switch_after": switch_after if switch_to is not None else None,
+            "decisions": [[pid, c, s] for _, pid, c, s in sorted(tr.decisions)]}
 
 
 def _kjob(a):
@@ -172,7 +182,11 @@ def cmd_kindbench(a):
 
     lo, hi = (int(v) for v in a.seeds.split("-"))
     ks = [float(k) for k in a.ks.split(",")]
-    jobs = [(s, k, b, a.rooms) for b in a.buddies.split(",") for k in ks for s in range(lo, hi + 1)]
+    if a.switch:  # "0:1,1:0": the partner starts at k and turns into k2 after --switch-after decisions
+        jobs = [(s, float(k), b, a.rooms, float(k2), a.switch_after) for b in a.buddies.split(",")
+                for k, k2 in (p.split(":") for p in a.switch.split(",")) for s in range(lo, hi + 1)]
+    else:
+        jobs = [(s, k, b, a.rooms) for b in a.buddies.split(",") for k in ks for s in range(lo, hi + 1)]
     out = []
     with ProcessPoolExecutor(a.workers) as ex, open(a.out, "a") as fh:
         for i, fut in enumerate(as_completed([ex.submit(_kjob, j) for j in jobs])):
@@ -251,8 +265,11 @@ def to_sequences(towers):
                 prev = f
             if sum(m) >= 2:
                 X = np.asarray(X, np.float32)
+                cf = tw.get("change_frame", [None, None])[target]
                 seqs.append({"X": np.concatenate([X, hand_features(X)], 1), "cat": np.asarray(cat), "y": np.asarray(y, np.float32),
-                             "mask": np.asarray(m), "seed": tw["seed"]})
+                             "mask": np.asarray(m), "seed": tw["seed"], "target": target,
+                             "k": tw.get("k", [[None], [None]])[target], "reciprocal": tw.get("reciprocal", [None, None])[target],
+                             "frame": np.asarray([f for f, _, _, _ in dec]), "change_frame": cf})
     return seqs
 
 
@@ -433,6 +450,8 @@ def main():
     kb.add_argument("--rooms", type=int, default=6)
     kb.add_argument("--workers", type=int, default=3)
     kb.add_argument("--out", default="data/results/kindbench.jsonl")
+    kb.add_argument("--switch", default="", help='e.g. "0:1,1:0": the partner changes kindness midway')
+    kb.add_argument("--switch-after", type=int, default=12, help="partner decisions before the change")
     e = sub.add_parser("eval")
     e.add_argument("--data", default=str(DATA))
     e.add_argument("--archs", default="logreg,mlp,cnn,gru")

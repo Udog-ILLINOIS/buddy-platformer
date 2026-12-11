@@ -170,6 +170,8 @@ def run_puzzle(name: str, seed: int, k: int, mode: str = "self", T: int = 5400, 
         need_state = False  # personas read the world directly
     up = 0
     resets = throws = aimed = 0
+    start_row = [feet_row(p) for p in w.players]
+    best_row = list(start_row)  # highest row (smallest) each player reached in this attempt
     for f in range(T):
         state = w.snapshot() if need_state else None
         acts = [players[i].act(state, i) or Action() for i in (0, 1)]
@@ -180,19 +182,25 @@ def run_puzzle(name: str, seed: int, k: int, mode: str = "self", T: int = 5400, 
                 aimed += bool(e[-1])
             elif e and e[0] == "spike_reset":
                 resets += 1
+        for i, p in enumerate(w.players):
+            best_row[i] = min(best_row[i], feet_row(p))
         if any(w.chunk_at(p) < ck for p in w.players):  # fell out the bottom: what R does
             w.reset_chunk(ck)
             resets += 1
         # (v1/v2: standing up there; social rooms: up there, landed or already climbing on,
         # since tired players set off again at once)
-        above = all(feet_row(p) <= ch["top"] and (p.on_ground or rooms in ("v3", "solo"))
-                    and not str(p.support).startswith("plat") for p in w.players)
+        each = [feet_row(p) <= ch["top"] and (p.on_ground or rooms in ("v3", "solo"))
+                and not str(p.support).startswith("plat") for p in w.players]
+        above = all(each)
         up = up + 1 if above else 0
         if up >= 30:
             break
     row = {"model": name, "mode": mode, "seed": seed, "k": k, "puzzle": ch["name"],
            "mirror": bool(ch.get("mirror")), "success": up >= 30, "frames": f + 1,
-           "resets": resets, "throws": throws, "aimed": aimed, "wall_s": round(time.time() - t0, 1)}
+           "resets": resets, "throws": throws, "aimed": aimed, "wall_s": round(time.time() - t0, 1),
+           # for failure reasons: who was up there at the end, how many rows each climbed at best
+           "up_each": [bool(e) for e in each], "rose": [s - b for s, b in zip(start_row, best_row)],
+           "room_rows": ch["bottom"] - ch["top"]}
     if is_persona_run(name) and w.social is not None:
         row.update(social=w.social.summary()["counts"], treatment=w.social.summary()["treatment"],
                    berries=[p.berries for p in w.players])
