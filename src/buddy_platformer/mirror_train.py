@@ -107,16 +107,16 @@ def cmd_collect(a):
     from concurrent.futures import ProcessPoolExecutor, as_completed
 
     lo, hi = (int(v) for v in a.seeds.split("-"))
-    jobs = [(s, a.rooms, r) for s in range(lo, hi + 1) for r in range(a.reps)]
-    out = []
+    out = pickle.load(open(a.out, "rb")) if Path(a.out).exists() else []  # resume: keep finished towers
+    done = {(r["seed"], r["rep"]) for r in out}
+    jobs = [(s, a.rooms, r) for s in range(lo, hi + 1) for r in range(a.reps) if (s, r) not in done]
     with ProcessPoolExecutor(a.workers) as ex:
         for i, fut in enumerate(as_completed([ex.submit(_job, j) for j in jobs])):
             r = fut.result()
             out.append(r)
             print(f"  {i + 1}/{len(jobs)} seed {r['seed']}: {len(r['decisions'])} decisions, {r['cleared']} rooms",
                   file=sys.stderr, flush=True)
-            if (i + 1) % 20 == 0:
-                pickle.dump(out, open(a.out, "wb"))
+            pickle.dump(out, open(a.out, "wb"))  # after every tower: an interrupted run resumes
     pickle.dump(out, open(a.out, "wb"))
     n = sum(len(r["decisions"]) for r in out)
     print(f"{len(out)} towers, {n} decisions -> {a.out}")

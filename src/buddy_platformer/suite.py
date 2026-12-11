@@ -95,7 +95,7 @@ TASK_OUT = "suite_task.jsonl"
 def task_run(a):
     env = dict(os.environ, BENCH_OUT=TASK_OUT, SDL_VIDEODRIVER="dummy", PYTHONPATH=str(ROOT / "src"))
     cmd = [sys.executable, "-m", "buddy_platformer.bench", "run", "--rooms", "v3", "--models", ",".join(a.models),
-           "--modes", "self,p0,p1", "--seeds", a.seeds, "--workers", str(a.workers)]
+           "--modes", "self,p0,p1", "--seeds", a.seeds, "--workers", str(a.workers), "--resume"]
     subprocess.run(cmd, env=env, check=True)
 
 
@@ -208,7 +208,7 @@ def failure_report(rows, models):
 
 # -- 2. predict ---------------------------------------------------------------------------------
 ARCHS = ("logreg", "mlp", "cnn", "gru")
-PRED_LABEL = {"oracle": "k-oracle (knows the persona's kindness; reference)", "prior": "prior (population rate)", "counts": "counts (your rate)", "logreg": "logistic regression",
+PRED_LABEL = {"oracle": "k-oracle (knows the persona's kindness k; reference)", "prior": "prior (population rate)", "counts": "counts (your rate)", "logreg": "logistic regression",
               "mlp": "MLP", "cnn": "causal CNN", "gru": "GRU"}
 
 
@@ -236,7 +236,32 @@ def decision_meta(s):
     return out
 
 
-def predictions(seqs, prior, net=None, kind="counts"):
+def fit_oracle(seqs):
+    """The k-oracle: per category, a logistic regression of the choice on the persona's current
+    kindness k (and reciprocity), fit on the training towers. It knows who you are; nothing can
+    beat it much without seeing the per-category noise."""
+    from sklearn.linear_model import LogisticRegression
+
+    X, Y = [], []
+    for s in seqs:
+        meta = decision_meta(s)
+        for i, m in enumerate(s["mask"]):
+            if m and meta[i]["k"] is not None:
+                X.append(_oracle_x(meta[i], s["cat"][i]))
+                Y.append(int(s["y"][i]))
+    return LogisticRegression(C=1.0, max_iter=2000).fit(np.array(X), np.array(Y))
+
+
+def _oracle_x(meta, c):
+    from .mirror import CATS
+
+    oh = np.zeros(len(CATS))
+    oh[c] = 1.0
+    r = float(meta["recip"] or 0.0)
+    return np.concatenate([oh, oh * meta["k"], [r, r * meta["k"]]])
+
+
+def predictions(seqs, prior, net=None, kind="counts", oracle=None):
     """-> list of dicts, one per target decision: tower, p, y, cat, seen (target decisions before),
     plus the persona's kindness then (k), decisions since a change of kindness (sc), its size (dk)."""
     import torch
@@ -255,7 +280,7 @@ def predictions(seqs, prior, net=None, kind="counts"):
             if not m:
                 continue
             if kind == "oracle":  # knows the persona's current kindness (a reference, not a method)
-                p = min(0.97, max(0.03, 1 - meta[i]["k"]))
+                p = float(oracle.predict_proba(_oracle_x(meta[i], c)[None])[0, 1])
             else:
                 p = float(ps[i, c]) if net is not None else (prior[CATS[c]] if kind == "prior" else pred.p_selfish(CATS[c]))
             out.append({"tower": s["seed"], "p": min(1 - 1e-4, max(1e-4, p)), "y": float(y), "cat": int(c), "seen": seen,
@@ -301,7 +326,7 @@ def cv_predictions(data, epochs=40, cache=None):
     fold_nets = []
     for fi, (tr, te) in enumerate(folds(seqs)):
         prior = population_prior(tr)
-        res["oracle"] += predictions(te, prior, kind="oracle")
+        res["oracle"] += predictions(te, prior, kind="oracle", oracle=fit_oracle(tr))
         res["prior"] += predictions(te, prior, kind="prior")
         res["counts"] += predictions(te, prior, kind="counts")
         nets = {}

@@ -293,13 +293,17 @@ def cmd_run(a):
     RESULTS.mkdir(parents=True, exist_ok=True)
     out = results_file(a.rooms)
     jobs = []
+    done = set()
+    if getattr(a, "resume", False) and out.exists():  # skip trials already in the file (same model file)
+        done = {(r["model"], r["mode"], r["seed"], r["k"], r.get("hash")) for r in map(json.loads, open(out))}
     with ProcessPoolExecutor(a.workers) as ex:
         for name in split_models(a.models):
             h = model_hash(name)
             for mode in (["self"] if name in ("scripted", "idle") or "+" in name else a.modes.split(",")):
                 for seed in _seeds(a.seeds):
                     for k in range(n_puzzles(a.rooms)):
-                        jobs.append((h, ex.submit(run_puzzle, name, seed, k, mode, a.T, a.rooms)))
+                        if (name, mode, seed, k, h) not in done:
+                            jobs.append((h, ex.submit(run_puzzle, name, seed, k, mode, a.T, a.rooms)))
         n = 0
         futs = {f: h for h, f in jobs}
         with open(out, "a") as fh:
@@ -354,6 +358,7 @@ def main():
     p.add_argument("--seeds", default="200-229")
     p.add_argument("--T", type=int, default=5400)
     p.add_argument("--workers", type=int, default=8)
+    p.add_argument("--resume", action="store_true", help="skip trials already in the results file")
     p.add_argument("--rooms", choices=["v1", "v2", "v3"], default="v1",
                    help="tower variant; v2 results go to data/results/bench_v2.jsonl")
     p = sub.add_parser("climb")
