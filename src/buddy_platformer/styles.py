@@ -563,6 +563,9 @@ class CozyRenderer(StyledRenderer):
         kx, ky = win.get_width() - kw - 14, 10
         if kx < x + 10:  # no room: under the panels
             kx, ky = 14, 66
+        back = pygame.Surface((kw + 16, 18 * len(lines) + 8), pygame.SRCALPHA)
+        pygame.draw.rect(back, (40, 26, 34, 150), back.get_rect(), border_radius=8)
+        win.blit(back, (kx - 8, ky - 5))
         for i, img in enumerate(lines):
             shadow = small.render(info.get("keys2", [info["keys"]])[i], True, self.INK)
             win.blit(shadow, (kx + 1, ky + 18 * i + 1))

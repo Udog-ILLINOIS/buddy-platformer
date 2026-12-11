@@ -1060,8 +1060,8 @@ class Cosmos(Biome):
 # ---------------------------------------------------------------------- seasons
 SEASONS = {  # season -> (multiply tint, added light (lifts the dark skies), weather)
     1: ((255, 236, 200), (16, 9, 0), "leaves"),      # golden
-    2: ((214, 228, 255), (16, 24, 40), "snow"),      # frosted
-    3: ((255, 220, 236), (30, 8, 20), "petals"),     # blossom
+    2: ((186, 210, 255), (22, 32, 52), "snow"),      # frosted
+    3: ((255, 198, 226), (34, 8, 22), "petals"),     # blossom
 }
 
 
