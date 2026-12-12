@@ -194,6 +194,7 @@ def main() -> None:
     ap.add_argument("--no-log", action="store_true")
     ap.add_argument("--frames", type=int, default=0, help=argparse.SUPPRESS)  # smoke tests
     ap.add_argument("--no-title", action="store_true", help="skip the title screen")
+    ap.add_argument("--mute", action="store_true", help="no sound effects")
     ap.add_argument("--sim-human", action="store_true", help=argparse.SUPPRESS)  # bot plays "you" (tests)
     args = ap.parse_args()
 
@@ -303,6 +304,9 @@ def main() -> None:
 
     sim = None
     running = True
+    from .sound import Sound
+
+    sfx = Sound(enabled=not (args.mute or args.frames))
     record = load_record()
     paused = False
     if not (args.frames or args.watch or args.no_title):
@@ -329,6 +333,7 @@ def main() -> None:
                     log.event(world.frame, "swap", human=human)
             elif e.type == pygame.KEYDOWN and e.key == pygame.K_e:
                 renderer.life.wave(world)  # say hi: the buddy answers the way it sees you
+                sfx.play("wave")
                 if log:
                     log.event(world.frame, "wave", human=human)
             elif e.type == pygame.KEYDOWN and e.key == pygame.K_r:
@@ -382,6 +387,7 @@ def main() -> None:
             if buddy.name == "kind":
                 buddy.mirror.feed(decisions)
             events = events + [["decision", d[1], d[2], d[3]] for d in decisions]
+        sfx.update(world, events, human)
         if log:
             log.frame(state, actions, sources, human, events)
         # pal: leaves once you've done --pal puzzles together (and you're between puzzles)
