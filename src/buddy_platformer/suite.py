@@ -460,12 +460,12 @@ SWITCH_OUT = "suite_mirror_switch.jsonl"
 def mirror_run(a):
     env = dict(os.environ, SDL_VIDEODRIVER="dummy", PYTHONPATH=str(ROOT / "src"))
     base = [sys.executable, "-m", "buddy_platformer.mirror_train", "kindbench", "--buddies", a.buddies,
-            "--seeds", a.seeds, "--workers", str(a.workers), "--rooms", str(a.rooms)]
+            "--workers", str(a.workers), "--rooms", str(a.rooms)]
     if not a.switch_only:
-        subprocess.run(base + ["--out", str(RESULTS / MIRROR_OUT)], env=env, check=True)
+        subprocess.run(base + ["--seeds", a.seeds, "--ks", a.ks, "--out", str(RESULTS / MIRROR_OUT)], env=env, check=True)
     if a.switch:
-        subprocess.run(base + ["--switch", a.switch, "--switch-after", str(a.switch_after),
-                               "--out", str(RESULTS / SWITCH_OUT)], env=env, check=True)
+        subprocess.run(base + ["--seeds", a.switch_seeds or a.seeds, "--switch", a.switch, "--switch-after",
+                               str(a.switch_after), "--out", str(RESULTS / SWITCH_OUT)], env=env, check=True)
 
 
 def _latest(path, key):
@@ -479,8 +479,10 @@ def _latest(path, key):
 
 
 def mirror_report(a):
+    seeds_ok = set(range(*(lambda lo, hi: (lo, hi + 1))(*map(int, a.seeds.split("-")))))
+    ks_ok = {float(k) for k in a.ks.split(",")}
     rows = [r for r in _latest(RESULTS / MIRROR_OUT, lambda r: (r["buddy"], r["partner_k"], r["seed"]))
-            if r.get("switch_to") is None]
+            if r.get("switch_to") is None and r["seed"] in seeds_ok and r["partner_k"] in ks_ok]
     buddies = [b for b in a.buddies.split(",") if any(r["buddy"] == b for r in rows)]
     ks = sorted({r["partner_k"] for r in rows})
     seeds = sorted({r["seed"] for r in rows})
@@ -748,6 +750,8 @@ def main():
     m.add_argument("--switch", default="0:1,1:0", help="catch-speed runs: partner k -> k' midway ('' = none)")
     m.add_argument("--switch-after", type=int, default=8)
     m.add_argument("--switch-only", action="store_true")
+    m.add_argument("--ks", default="0,0.25,0.5,0.75,1", help="partner kindness levels")
+    m.add_argument("--switch-seeds", default="", help="towers for the catch-speed runs (default: --seeds)")
     a = ap.parse_args()
     if a.cmd == "task":
         if a.run:
