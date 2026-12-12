@@ -60,12 +60,24 @@ def make_pair(w, pair, k, seed):
     return act, tracker, buddy, you.dir.bot
 
 
-def run(seed, rooms, pair, k, rooms_high, stall_s, shots):
+def press_r(w, ck, bots):
+    """R in play.py: the section of the one who presses it restarts for both. The scripts start it over."""
+    w.reset_chunk(ck)
+    for b in bots:
+        b.stage = ck
+        b.actions = None
+        b.navs = {}
+        b.fuel = {}
+        b.begin_stage()
+
+
+def run(seed, rooms, pair, k, rooms_high, stall_s, shots, restart=True):
     from buddy_platformer.levels import load_level
     from buddy_platformer.world import World
 
     w = World(load_level(seed=seed, rooms=rooms), seed=seed)
     act, tracker, buddy, script = make_pair(w, pair, k, seed)
+    bots = [script] + ([buddy.dir.bot] if buddy is not None else [])
     puzzles = [i for i, c in enumerate(w.level.chunks) if c["kind"] == "puzzle"]
     goal = puzzles[min(rooms_high, len(puzzles)) - 1] + 1  # the climb above the last room
     t0 = time.time()
@@ -109,9 +121,12 @@ def run(seed, rooms, pair, k, rooms_high, stall_s, shots):
             if shots:
                 info["png"] = snap(w, seed, pair, k, m)
             stalls.append(info)
-            last_gain = w.frame  # keep going: does it get unstuck?
-            if len(stalls) >= 3:
+            last_gain = w.frame
+            if len(stalls) >= 6:
                 break
+            if restart:  # what a person does when stuck: press R (the section restarts for both)
+                press_r(w, m, [b for b in {id(x): x for x in bots}.values()])
+                ev_count["R"] += 1
     durations = {}
     keys = sorted(entered)
     for a, b in zip(keys, keys[1:]):
@@ -163,10 +178,11 @@ def main():
     ap.add_argument("--stall", type=int, default=150, help="seconds of game time without progress = stall")
     ap.add_argument("--workers", type=int, default=2)
     ap.add_argument("--shots", action="store_true")
+    ap.add_argument("--no-restart", action="store_true", help="never press R on a stall")
     ap.add_argument("--out", default="")
     a = ap.parse_args()
     lo, hi = (int(v) for v in a.seeds.split("-")) if "-" in a.seeds else (int(a.seeds), int(a.seeds))
-    jobs = [(s, a.rooms, a.pair, float(k), a.rooms_high, a.stall, a.shots) for k in a.k.split(",")
+    jobs = [(s, a.rooms, a.pair, float(k), a.rooms_high, a.stall, a.shots, not a.no_restart) for k in a.k.split(",")
             for s in range(lo, hi + 1)]
     from concurrent.futures import ProcessPoolExecutor
 
