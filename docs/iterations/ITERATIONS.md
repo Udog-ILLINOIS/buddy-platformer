@@ -96,3 +96,20 @@ Each iteration: what changed, why, and the measured result. Results files live i
   hold_the_door now behave as above (v3 too), so tower-length persona runs move on where they used
   to stall. Tracker labels unchanged.
 - The ruins' crumble quirk softened (+0.3 to +0.2 crumbling) after the bot pair kept losing ledges there.
+- After the fixes, bot pair, v4 seeds 0-3, 30 rooms each, pressing R on a 90 s stall the way a person
+  would (`playtest.py`, now the default): 24, 26, 13 and 30 rooms (39-46 game-min per 30). Without R:
+  18, 17, 16, 12. Slowest sections (median s): box_button 124, crumble climbs 65, spring_gate 60,
+  lanes 60, box_weight 59. What R fixes: a box carried onto a high ledge (box_weight), a fall into the
+  lower lane (lanes), the walker in hold_the_door dropping into the crawl space while the holder drains.
+  Left as is: seed 2's top-tier ruins climb (tier 0.93, a chain of 2-wide crumbling ledges and moving
+  platforms): one bot makes it, the tired one keeps losing ledges (hard, but a person gets through).
+- Persona pairs (a kind k=0.9 and a selfish k=0.1 "you" + the real play buddy: mirror MLP, clumsy 0.6),
+  v4 seeds 4-5: they stalled in room 2 (box_button), tired. Same loop as above, inside a room, so the
+  catch-your-breath rule now covers puzzle rooms without a dilemma too (dilemma rooms keep their own
+  rest steps: one_energy is untouched). v3 scripted bench re-run after every bot change: 84/84.
+  **Open:** in a tower, the pair can climb into box_button from the left of the box. The walk to the
+  button then shoves it into the far corner against the rock, where nobody can get behind it (the bench
+  always starts at the spawn, right of the box, so it never sees this). A person presses R (fresh
+  spawn, energy >= 50). The playtest's R doesn't fully resync the persona Directors, so persona towers
+  still stop there: a harness limit, to follow up.
+- Frame time on v4 (sim + cozy render + scale to window): ~2.6 ms (budget 16.7 ms at 60 fps).

@@ -293,7 +293,8 @@ class Nav:
                     self.seq = list(seq)
                     return self.seq.pop(0)
             return Action()
-        if self.climb and getattr(w, "social_rules", False):
+        if getattr(w, "social_rules", False) and (
+                self.climb or not w.level.chunks[w.chunk_at(p)].get("dilemma")):  # dilemmas rest their own way
             # one hop at a time when tired lands you tired on the next ledge, which may crumble under
             # you while you rest: rest once, long enough for a few good jumps in a row
             # (and never on crumbling stone: it gives way under you)
