@@ -14,7 +14,7 @@ import time
 from pathlib import Path
 
 from .levels import load_level
-from .ports import Client, list_to_action
+from .ports import Client, action_to_list, list_to_action
 from .world import Action, World
 
 MODELS = Path(__file__).resolve().parents[2] / "data" / "models"
@@ -134,7 +134,7 @@ def main() -> None:
         x = extras()
         move = act()
         sent = {k: v for k, v in sent.items() if k >= world.frame - 2}
-        sent[world.frame] = [int(move.left), int(move.right), int(move.jump), int(move.punch)]
+        sent[world.frame] = action_to_list(move)
         started = True
         cl.act(world.frame, move, **{k: v for k, v in x.items() if last_extra.get(k) != v})
         last_extra = x

@@ -39,6 +39,7 @@ def read_human(keys) -> Action:
         right=keys[pygame.K_d] or keys[pygame.K_RIGHT],
         jump=keys[pygame.K_w] or keys[pygame.K_UP] or keys[pygame.K_SPACE],
         punch=keys[pygame.K_j] or keys[pygame.K_x] or keys[pygame.K_e],
+        down=keys[pygame.K_s] or keys[pygame.K_DOWN],
     )
 
 
@@ -129,7 +130,7 @@ def title_screen(win, renderer, world, human, clock, record) -> bool:
             ("buddy wants to reach the top too, and treats you the way you treat it", False),
             ("share energy, wait, hold the door ... or don't", False),
             ("", False),
-            ("A/D move   W jump   J interact (throw / punch / wave)   R restart room   Esc pause", False),
+            ("A/D move   W jump   S drop   J interact (throw / punch / wave)   R restart room   Esc pause", False),
             (f"your record: {record.get('best', 0)} m   ({record.get('runs', 0)} climbs)" if record.get("runs") else "", False),
             ("press any key" if blink else " ", True),
         ], title="BUDDY")

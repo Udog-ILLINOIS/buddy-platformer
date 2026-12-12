@@ -1,18 +1,18 @@
 """The game's two ports (local TCP, one JSON object per line).
 
   DATA port (default 47001), game -> listeners. On connect: {"hello": {"seed", "rooms", "buddy": pid}}.
-  Then every frame:  {"f": frame, "a": [[l, r, j, i], [l, r, j, i]], "ev": [...], "s": {...}}
+  Then every frame:  {"f": frame, "a": [[l, r, j, i, d], [l, r, j, i, d]], "ev": [...], "s": {...}}
   ("a" = the actions applied to blue and orange this frame; "s" = a compact state).
   Room restarts (R): {"f": frame, "reset": chunk}. Stepping a World(load_level(seed, rooms)) with the
   same actions and resets replays the game exactly (the simulation is deterministic).
 
   CONTROL port (default 47002), a controller -> the game: drives the buddy.
-  {"f": frame, "l": 0/1, "r": 0/1, "j": 0/1, "i": 0/1}  plus optional "say": text, "bond": 0..1.
+  {"f": frame, "l": 0/1, "r": 0/1, "j": 0/1, "i": 0/1, "d": 0/1}  plus optional "say": text, "bond": 0..1.
   "f" is the frame the action is meant for. The game waits a few ms for it each frame; an action that
   arrives late is dropped, and the buddy stands still that frame.
 
-Four moves: left, right, jump, interact (Action.punch). Interact throws what you hold (a key, a
-spare energy), punches your partner or a box in front of you, flips a lever, and otherwise waves.
+Moves: left, right, jump, interact (Action.punch), down (drop through a thin platform).
+Interact throws what you hold (a key, a spare energy), punches your partner or a box in front of you, flips a lever, and otherwise waves.
 """
 from __future__ import annotations
 
@@ -27,11 +27,12 @@ CONTROL_PORT = 47002
 
 
 def action_to_list(a: Action) -> list:
-    return [int(a.left), int(a.right), int(a.jump), int(a.punch)]
+    return [int(a.left), int(a.right), int(a.jump), int(a.punch), int(a.down)]
 
 
 def list_to_action(v) -> Action:
-    return Action(left=bool(v[0]), right=bool(v[1]), jump=bool(v[2]), punch=bool(v[3]))
+    return Action(left=bool(v[0]), right=bool(v[1]), jump=bool(v[2]), punch=bool(v[3]),
+                  down=bool(v[4]) if len(v) > 4 else False)
 
 
 def compact_state(w) -> dict:
@@ -150,7 +151,7 @@ class ControlPort:
                     self.bond = m["bond"]
                 if m.get("f") == frame:
                     found = Action(left=bool(m.get("l")), right=bool(m.get("r")), jump=bool(m.get("j")),
-                                   punch=bool(m.get("i")))
+                                   punch=bool(m.get("i")), down=bool(m.get("d")))
             if found is not None:
                 return found
 
@@ -198,7 +199,8 @@ class Client:
         return out
 
     def act(self, frame: int, a: Action, **extra) -> None:
-        msg = {"f": frame, "l": int(a.left), "r": int(a.right), "j": int(a.jump), "i": int(a.punch), **extra}
+        msg = {"f": frame, "l": int(a.left), "r": int(a.right), "j": int(a.jump), "i": int(a.punch),
+               "d": int(a.down), **extra}
         try:
             self.ctl.sendall((json.dumps(msg, separators=(",", ":")) + "\n").encode())
         except OSError:

@@ -13,7 +13,8 @@ your partner's head, punching your partner across gaps).
     uv run buddy-play --buddy scripted   # hand-written partner that knows every puzzle (baseline)
     uv run buddy-play --buddy none       # no built-in buddy: drive it yourself over the control port
 
-**Four moves.** A/D or arrows: move. W/Up/Space: jump (a tap is a full jump). J, X or E: **interact**:
+**Moves.** A/D or arrows: move. W/Up/Space: jump (a tap is a full jump). S/Down: drop through the
+thin platform you stand on. J, X or E: **interact**:
 throw what you hold (a key, a spare energy), else punch your partner or a box in front of you (or flip
 a lever), else wave (the buddy waves back if it likes you, turns its back if it sees you as a rival).
 R restarts the room, Esc pauses (Q quits). Your best height is kept in `data/record.json`.

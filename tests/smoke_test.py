@@ -708,6 +708,30 @@ def test_ports_replay():
         ctl.close()
 
 
+def test_drop_through():
+    """Down on a thin platform drops you through it; on solid ground it does nothing."""
+    from buddy_platformer.config import TILE as T
+    from buddy_platformer.levels import load_level
+    from buddy_platformer.world import Action, World
+
+    w = World(load_level(seed=0, rooms="v4"), seed=0)
+    spot = next((r, c) for r in reversed(range(1, len(w.grid) - 1)) for c in range(1, len(w.grid[r]) - 1)
+                if w.grid[r][c] == "-" and w.grid[r][c - 1] == "-" and w.grid[r - 1][c] in ("", ".")
+                and w.grid[r + 1][c] in ("", "."))
+    r, c = spot
+    a, b = w.players
+    b.x = a.x = c * T + (T - a.w) / 2
+    a.y, a.vy = r * T - a.h - 1, 0
+    for _ in range(20):
+        w.step([Action(), Action()])
+    assert a.on_ground and a.support == "oneway", (a.support, a.y)
+    ev = w.step([Action(down=True), Action()])
+    assert ["drop", 0] in ev, ev
+    for _ in range(20):
+        w.step([Action(), Action()])
+    assert a.y + a.h > r * T + 1, (a.y, r * T)  # feet now below the platform top
+
+
 if __name__ == "__main__":
     tests =[(k, v) for k, v in list(globals().items()) if k.startswith("test_")]
     only = sys.argv[1:]
@@ -722,3 +746,4 @@ if __name__ == "__main__":
             failed += 1
             print("FAIL", name, "-", e)
     sys.exit(1 if failed else 0)
+

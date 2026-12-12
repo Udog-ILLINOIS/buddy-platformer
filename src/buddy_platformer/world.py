@@ -26,6 +26,7 @@ class Action:
     right: bool = False
     jump: bool = False
     punch: bool = False  # "interact": throw what you hold, punch what's in front of you, or wave
+    down: bool = False   # drop through the thin platform you stand on
 
     def to_list(self) -> list[int]:
         return [int(self.left), int(self.right), int(self.jump), int(self.punch)]
@@ -680,6 +681,11 @@ class World:
             p.vx *= C.TIRED_SPEED
         if p.drop:
             p.drop -= 1
+        if a.down and p.on_ground and p.support == "oneway" and not a.jump:
+            p.drop, p.drop_top = C.DROP_FRAMES, p.y + p.h
+            p.on_ground, p.support = False, None
+            p.y += 1
+            ev.append(["drop", p.id])
 
         p.coyote = C.COYOTE_FRAMES if p.on_ground else max(0, p.coyote - 1)
         if a.jump and not p.prev_jump:
