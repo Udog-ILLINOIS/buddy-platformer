@@ -44,8 +44,13 @@ def make_pair(w, pair, k, seed):
     from buddy_platformer.personas import Director, PersonaBot
 
     rng = random.Random(f"playtest:{seed}:{k}")
-    you = PersonaBot(w, 0, kindness=k, seed=seed, director=Director(w, control=(0,)))
-    attach(you, tracker, TraitChooser(k, rng), random.Random(f"opp:{seed}:0"))
+    if pair == "human":  # a stand-in for a person: the scripted bot drives blue alone (play.py --sim-human)
+        from buddy_platformer.bot import ScriptedBot
+
+        you = ScriptedBot(w, control=(0,))
+    else:
+        you = PersonaBot(w, 0, kindness=k, seed=seed, director=Director(w, control=(0,)))
+        attach(you, tracker, TraitChooser(k, rng), random.Random(f"opp:{seed}:0"))
     buddy = PersonaBot(w, 1, kindness=0.5, seed=seed, director=Director(w, control=(1,)))
     mfile = ROOT / "data" / "models" / "mirror_mlp.pkl"
     pred = GRUPredictor(mfile) if mfile.exists() else CountsPredictor()
@@ -55,9 +60,10 @@ def make_pair(w, pair, k, seed):
     buddy.clumsy = 0.6
 
     def act():
-        return [you.act(None, 0) or Action(), buddy.act(None, 1) or Action()]
+        a0 = you.act()[0] if pair == "human" else you.act(None, 0)
+        return [a0 or Action(), buddy.act(None, 1) or Action()]
 
-    return act, tracker, buddy, you.dir.bot
+    return act, tracker, buddy, (you if pair == "human" else you.dir.bot)
 
 
 def press_r(w, ck, bots):
@@ -172,7 +178,7 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--rooms", default="v4")
     ap.add_argument("--seeds", default="0-3")
-    ap.add_argument("--pair", default="bot", choices=["bot", "persona"])
+    ap.add_argument("--pair", default="bot", choices=["bot", "persona", "human"])
     ap.add_argument("--k", default="0.9", help="persona kindness (comma list)")
     ap.add_argument("--rooms-high", type=int, default=30, help="puzzle rooms to climb")
     ap.add_argument("--stall", type=int, default=150, help="seconds of game time without progress = stall")

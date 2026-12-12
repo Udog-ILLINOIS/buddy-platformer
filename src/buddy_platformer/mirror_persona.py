@@ -15,6 +15,7 @@ its partner would do, from a predictor; see mirror.py).
 """
 from __future__ import annotations
 
+import dataclasses
 import random
 
 from . import config as C
@@ -115,6 +116,31 @@ def attach(bot, tracker, chooser, rng: random.Random | None = None) -> None:
         return orig_pick()
 
     bot.pick = pick
+    orig_act = bot.act
+
+    def act(*a, **kw):
+        """A spare is thrown with one punch, so a busy bot can share it mid-task: the gift
+        opportunity is answered the moment it opens (not only when the bot is free to pick)."""
+        out = orig_act(*a, **kw)
+        w, p = bot.w, bot.me
+        o = w.players[1 - bot.pid]
+        key = ("gift", bot.pid, "carry")
+        if key in tracker.open and key not in bot.decided:
+            selfish = rng.random() < chooser.p_selfish("gift", bot)
+            bot.decided[key] = selfish
+            tracker.decide(w, bot.pid, "gift", selfish, key)
+            if hasattr(chooser, "policy"):
+                chooser.policy.note("gift", selfish, w.frame)
+            bot.gift_until = 0 if selfish else w.frame + 300
+        if getattr(bot, "gift_until", 0) > w.frame and p.carry and not p.holding:
+            # not with the partner in punching reach (that would be a punch, not a throw)
+            if abs((o.x + o.w / 2) - (p.x + p.w / 2)) > 1.5 * T or abs(o.y - p.y) > T:
+                out = dataclasses.replace(out or Action(), punch=w.frame % 2 == 0)
+        elif getattr(bot, "gift_until", 0) and not p.carry:
+            bot.gift_until = 0
+        return out
+
+    bot.act = act
 
 
 def act_on(bot, key, selfish):
