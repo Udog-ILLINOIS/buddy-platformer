@@ -243,6 +243,7 @@ def main() -> None:
 
     from .mirror import OpportunityTracker
 
+    n_seen = 0
     tracker = OpportunityTracker()  # your choices (and buddy's) at every chance to help or take
 
     def make_buddy(mode):
@@ -382,7 +383,8 @@ def main() -> None:
             sources = [buddy.name, buddy.name]
             sources[human] = "human"
         events = world.step(actions)
-        decisions = tracker.update(world, events)
+        tracker.update(world, events)
+        decisions, n_seen = tracker.decisions[n_seen:], len(tracker.decisions)  # the buddy's own choices too
         if decisions:
             if buddy.name == "kind":
                 buddy.mirror.feed(decisions)

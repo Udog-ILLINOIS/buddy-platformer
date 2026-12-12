@@ -93,10 +93,17 @@ def attach(bot, tracker, chooser, rng: random.Random | None = None) -> None:
     rng = rng or random.Random(f"opp:{bot.pid}")
     bot.policy = chooser
     bot.decided = {}
+    bot.acted = set()
     orig_pick = bot.pick
 
     def pick():
         w, p = bot.w, bot.me
+        for key, selfish in list(bot.decided.items()):  # decided while busy (act below): act on it now
+            if key not in bot.acted and key[0] == "energy":
+                bot.acted.add(key)
+                gen = act_on(bot, key, selfish)
+                if gen is not None:
+                    return gen
         for key in list(tracker.open):
             if key[1] != bot.pid or key in bot.decided:
                 continue
@@ -107,6 +114,7 @@ def attach(bot, tracker, chooser, rng: random.Random | None = None) -> None:
             ps = chooser.p_selfish(cat, bot)
             selfish = rng.random() < ps
             bot.decided[key] = selfish
+            bot.acted.add(key)
             tracker.decide(w, bot.pid, cat, selfish, key)  # a bot's choice is its decision (people: what they do)
             if hasattr(chooser, "policy"):
                 chooser.policy.note(cat, selfish, w.frame)
@@ -124,6 +132,16 @@ def attach(bot, tracker, chooser, rng: random.Random | None = None) -> None:
         out = orig_act(*a, **kw)
         w, p = bot.w, bot.me
         o = w.players[1 - bot.pid]
+        # an energy the partner needs more: decided the moment the chance opens. Before, a busy bot
+        # walked through it on its way and the tracker scored that as taking it, whatever it chose.
+        for key in [k for k in tracker.open if k[0] == "energy" and k[1] == bot.pid and k not in bot.decided]:
+            selfish = rng.random() < chooser.p_selfish("energy", bot)
+            bot.decided[key] = selfish
+            tracker.decide(w, bot.pid, "energy", selfish, key)
+            if hasattr(chooser, "policy"):
+                chooser.policy.note("energy", selfish, w.frame)
+            if not selfish and key[2][0] == "map":
+                bot.berries_seen.add(w.berries[key[2][1]]["id"])  # leave it for them
         key = ("gift", bot.pid, "carry")
         if key in tracker.open and key not in bot.decided:
             selfish = rng.random() < chooser.p_selfish("gift", bot)

@@ -727,6 +727,7 @@ class ScriptedBot:
 
     def start_phase(self) -> None:
         ph = self.recipe()[self.phase]
+        self.phase_t = self.w.frame
         self.actions = {}
         for role, spec in ph.items():
             pid = self.roles[role]
@@ -855,6 +856,17 @@ class ScriptedBot:
             return
         h = humans[0]
         hp = self.w.players[h]
+        # nothing has moved on for a while: we're probably both waiting for the same part (both at
+        # the door, nobody on the button). Take the other part. Not in dilemma rooms: there, who
+        # takes which part is the choice. (Staggered by seat so two bots don't swap in lockstep.)
+        me = self.w.players[1 - h]
+        if ("A" in self.roles and "B" in self.roles and not ck.get("dilemma")
+                and self.phase + 1 < len(self.recipe())  # the last step is just the way out
+                and hp.on_ground and abs(hp.vx) < 0.1 and me.on_ground and me.energy >= C.ENERGY_TIRED
+                and self.w.frame - getattr(self, "phase_t", self.w.frame) > 600 + 420 * (1 - h)):
+            self.roles = {"A": self.roles["B"], "B": self.roles["A"]}
+            self.start_phase()
+            return
         # whoever holds the key is the thrower/grabber
         if "A" in self.roles and hp.holding and self.w.item(hp.holding).chunk == self.stage:
             mine = self.actions[1 - h]

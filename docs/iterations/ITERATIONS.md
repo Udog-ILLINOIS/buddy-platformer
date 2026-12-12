@@ -113,3 +113,25 @@ Each iteration: what changed, why, and the measured result. Results files live i
   spawn, energy >= 50). The playtest's R doesn't fully resync the persona Directors, so persona towers
   still stop there: a harness limit, to follow up.
 - Frame time on v4 (sim + cozy render + scale to window): ~2.6 ms (budget 16.7 ms at 60 fps).
+
+## It-10 (Dec 12, overnight): final benchmarks, mirror diagnosis, play-tower stalls
+- box_button corner trap (It-9 open item): a rock now also sits behind the box on the side away from
+  its button, and the bot hops over a box that blocks its walk. v3 scripted bench 84/84.
+- Gift labels: a busy kind bot never got to its gift chance and timed out into "kept it" (kind personas
+  kept the spare 48% of the time). Bots now decide the moment the chance opens and throw mid-task.
+  Recollected 180 towers (seeds 100-279, 2996 decisions); kindest personas are now selfish 13-18%.
+- Final runs: task (incl. idle next to a partner), prediction CV, tuned continual learning, mirroring.
+  Results and a 4-point summary in docs/results/RESULTS.md.
+- Mirroring came out flat (slope ~0 for every buddy). Diagnosis: (a) a bot's own choices go straight
+  into `tracker.decisions` and never come out of `tracker.update()`, which is all that kindbench and
+  play.py fed the buddy's predictor. Now both feed from a cursor over all decisions. (b) A busy buddy
+  that walked through an energy the partner needed was scored "took it" whatever it chose; energy
+  chances are now decided the moment they open. (c) Even so, a quick 12-tower check stays flat:
+  within the compute cap a persona pair clears 2-3 rooms and the partner makes ~3-8 choices, so the
+  predictor stays near its prior. Next step: longer benchmark towers, or pool categories in the
+  counts model (the buddy mostly faces energy chances, the partner's evidence is spread over others).
+- Play tower (v4) playtest with a scripted "you" next to the real buddy: both kept stalling tired in
+  climbs (resting refilled ~0.6 energy/s, up to 80 s to go on). v4 only: resting refills 3.6/s
+  (ENERGY_REST_PLAY; v3 benchmarks unchanged), v4 climbs get up to 4 energies (was 2), and in a
+  non-dilemma room the buddy takes the other part if a two-person step hasn't moved on for 10-17 s
+  (both waiting at the same spot).

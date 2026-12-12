@@ -981,7 +981,7 @@ def assemble(seed: int, sequence: list, rooms: str = "v1") -> Level:
                 grid[r][c] = ch
     social = rooms in SOCIAL_ROOMS
     if social:
-        place_berries(seed, grid, chunks)
+        place_berries(seed, grid, chunks, climb_n=4 if rooms == "v4" else 2)  # v4 climbs: fuel for the way up
         place_rocks(grid, chunks)
     return Level(name=f"tower_s{seed}" if rooms == "v1" else f"tower_{rooms}_s{seed}", seed=seed, map=["".join(r) for r in grid], chunks=chunks,
                  platforms=platforms, throw_cap=rooms in THROW_CAP_ROOMS,
@@ -1009,7 +1009,7 @@ def place_rocks(grid: list, chunks: list) -> None:
                     grid[r][c] = "o"
 
 
-def place_berries(seed: int, grid: list, chunks: list, climb_chance: float = 1.0) -> None:
+def place_berries(seed: int, grid: list, chunks: list, climb_chance: float = 1.0, climb_n: int = 2) -> None:
     """Berries (map char b) for the social levels, the same for the same seed: two per puzzle room
     (one over the floor, one over a ledge the solution visits) and now and then one in a climb, on a
     platform off the main path. A berry floats a tile above head height (lower under a low ceiling)
@@ -1057,6 +1057,6 @@ def place_berries(seed: int, grid: list, chunks: list, climb_chance: float = 1.0
             spots = [(c, r) for r in range(ck["top"] + 2, ck["bottom"] - 1) for c in range(2, W - 2)
                      if grid[r + 1][c] == "-" and ok(c, r) and all(rr != r or abs(c - rc) >= 1 for rc, rr in route)]
             if spots:
-                picks += rng.sample(spots, min(2, len(spots)))
+                picks += rng.sample(spots, min(climb_n, len(spots)))
         for c, r in picks:
             grid[r - 2 if r >= 2 and grid[r - 2][c] == "." else r - 1][c] = "b"

@@ -1009,7 +1009,8 @@ class World:
                 if p.rest > C.ENERGY_REST_AFTER:
                     ck = self.chunk_at(p)
                     dl = self.level.chunks[ck].get("dilemma", {}) if 0 <= ck < len(self.level.chunks) else {}
-                    rate = C.ENERGY_REST_DILEMMA if dl.get("kind") == "energy" else C.ENERGY_REST
+                    rate = (C.ENERGY_REST_DILEMMA if dl.get("kind") == "energy" else
+                            C.ENERGY_REST_PLAY if getattr(self.level, "quirks", False) else C.ENERGY_REST)
                     p.energy = min(C.ENERGY_MAX, p.energy + rate)
             else:
                 p.rest = 0

@@ -84,6 +84,7 @@ ENERGY_JUMP = 4.0        # per jump (a jump costs ~4 s of running)
 ENERGY_REST = 0.01        # very slow: energy comes from pickups, not from waiting
 ENERGY_REST_DILEMMA = 0.08  # the one-energy room, where resting is the puzzle       # per frame standing still (after ENERGY_REST_AFTER frames)
 ENERGY_REST_AFTER = 120
+ENERGY_REST_PLAY = 0.06    # the play tower (v4): a short sit-down gets you going again (~0 -> 50 in 14 s)
 ENERGY_TIRED = 30.0
 TIRED_SPEED = 0.75
 TIRED_JUMP = 0.85        # apex 2.75 -> ~2 tiles

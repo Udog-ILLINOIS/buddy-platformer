@@ -149,10 +149,11 @@ def kind_tower(seed: int, partner_k: float, buddy: str, rooms: int = 6, switch_t
         mp = MirrorPolicy(pred, partner=0)
         attach(bots[1], tr, MirrorChooser(mp), random.Random(f"opp:{seed}:1"))
     d = bots[0].dir
-    cleared, t0 = 0, time.process_time()
+    cleared, t0, seen = 0, time.process_time(), 0
     for f in range(rooms * 150 * 60):
         ev = w.step([b.act() for b in bots])
-        dec = tr.update(w, ev)
+        tr.update(w, ev)
+        dec, seen = tr.decisions[seen:], len(tr.decisions)  # all of them: bots decide through tracker.decide
         if mp is not None and dec:
             mp.feed(dec)
         if switch_to is not None and partner.k != switch_to and sum(x[1] == 0 for x in tr.decisions) >= switch_after:
