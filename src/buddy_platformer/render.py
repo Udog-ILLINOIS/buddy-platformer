@@ -151,9 +151,13 @@ class Renderer:
         self._rng = random.Random(1234)  # private: never touches the sim's randomness
         self._sprite = pygame.Surface((40, 40), pygame.SRCALPHA)
         self._fonts = None
+        from .life import Life
+
+        self.life = Life()       # emotes, idle looks, waving, high fives (life.py)
 
     def follow(self, world: World, pid: int, snap: bool = False) -> None:
         """Keep your character in view (centred, a bit low: the way up is above you)."""
+        self.life.human = pid
         self.tick(world)
         p = world.players[pid]
         py = p.y + p.h / 2
@@ -206,6 +210,8 @@ class Renderer:
 
     def tick(self, world: World) -> None:
         """Once per simulated frame: move particles and spot what just happened."""
+        self.life.bond = self.bond
+        self.life.tick(world, self)
         if not self.juice or self._ticked == world.frame:
             return
         q, now = self._prev, self._snap(world)
@@ -337,6 +343,9 @@ class Renderer:
         elif kind == "trail":
             sz = 2 if k > 0.5 else 1
             pygame.draw.rect(s, mix(self.BG, col, 0.25 + 0.6 * k), (x, y, sz, sz))
+        elif kind == "confetti":  # a little paper square, flipping as it falls
+            flip = (round(k * 40) + x) % 4
+            s.fill(col if flip < 2 else dim(col, 0.7), (x, y, 2 if flip % 2 else 1, 1 if flip % 2 else 2))
         else:
             sz = size if k > 0.35 else 1
             pygame.draw.rect(s, col if k > 0.5 else mix(self.BG, col, 0.6), (x, y, sz, sz))
@@ -492,6 +501,13 @@ class Renderer:
 
     def place_person(self, s, p, cy: int, frame: int) -> None:
         """Draw a character, squashed or stretched for a few frames after landing / jumping."""
+        w = getattr(self, "_world", None)
+        f = self.life.facing(w, p, frame) if w is not None else None
+        if f is not None and f != p.facing:  # (a copy: the simulation's player is never touched)
+            import copy
+
+            p = copy.copy(p)
+            p.facing = f
         x, y = round(p.x), round(p.y) - cy
         sq = self.squash.get(p.id) if self.juice else None
         stomped = getattr(p, "stomped", 0)
@@ -569,6 +585,8 @@ class Renderer:
         age = frame - old[1]
         if mood == 0 or age < 0 or age > 150:
             return
+        if any(e[0] == p.id and frame >= e[2] for e in self.life.emotes):
+            return  # a reaction (life.py) is showing over this head right now
         pop = max(0, 8 - age) // 2  # grows out of the head for a few frames
         x = round(p.x + p.w / 2)
         y = round(p.y) - cy - 14 - (7 if p.holding else 0) - pop + round(math.sin(frame / 16 + p.id))
@@ -737,6 +755,41 @@ class Renderer:
         pygame.draw.line(s, self.BOX_EDGE, (x + 2, y + 2), (x + b.w - 3, y + b.h - 3))
         pygame.draw.line(s, self.BOX_EDGE, (x + b.w - 3, y + 2), (x + 2, y + b.h - 3))
 
+    def draw_quirks(self, s, world, cy: int, fr: int, r0: int, r1: int) -> None:
+        """The v4 climbs' quirks, made visible: wind streaks (faint ones warn of the next gust) and,
+        where gravity is light, motes drifting slowly up."""
+        from . import zones
+
+        bands: dict = {}
+        for r in range(r0, r1 + 1):
+            ck = world.chunk_of_row[r]
+            if world.wind_of[ck] or world.grav_of[ck] != 1.0:
+                lo, hi = bands.get(ck, (r, r))
+                bands[ck] = (min(lo, r), max(hi, r))
+        W = world.cols * T
+        for ck, (lo, hi) in bands.items():
+            y0, y1 = lo * T - cy, (hi + 1) * T - cy
+            if world.wind_of[ck]:
+                wv = zones.wind(fr, world.wind_of[ck])
+                warn = zones.wind_warning(fr)
+                d = (1 if wv > 0 else -1) if wv else (1 if warn > 0 else -1)
+                n = round(abs(wv) / zones.WIND_MAX * 24) if wv else round(abs(warn) * 6)
+                speed = 3 + 5 * abs(wv) / zones.WIND_MAX if wv else 2
+                col = (236, 242, 255) if wv else (200, 210, 232)
+                for i in range(n):
+                    ln = (10 + h2(i, ck, 301) % 18) if wv else 5 + h2(i, ck, 301) % 6
+                    x = (h2(i, ck, 302) + d * fr * speed) % (W + 40) - 20
+                    y = y0 + h2(i, ck, 303) % max(1, y1 - y0)
+                    s.fill(col, (round(x), y, ln, 1))
+                    if i % 3 == 0:
+                        s.fill(col, (round(x - d * 4), y + 2, ln // 2, 1))
+            if world.grav_of[ck] != 1.0:
+                for i in range(18):
+                    x = (h2(i, ck, 304) % W) + 3 * math.sin(fr / 40 + i)
+                    y = y1 - ((h2(i, ck, 305) + fr * 0.25) % max(1, y1 - y0))
+                    if (fr // 15 + i) % 4:
+                        s.fill((214, 226, 255) if i % 2 else (255, 214, 240), (round(x), round(y), 1, 1))
+
     def draw_backdrop(self, surf, world, cy: int, fr: int) -> None:
         """Full-view layer behind the world (the classic look is a flat colour)."""
         surf.fill(self.OUTSIDE)
@@ -746,6 +799,8 @@ class Renderer:
 
     # ------------------------------------------------------------------- draw
     def draw(self, world: World, human: int, debug: bool = False) -> pygame.Surface:
+        self._world = world
+        self.life.human = human
         self.tick(world)
         s = self.world_surf
         cy = round(self.cam_y)
@@ -858,6 +913,8 @@ class Renderer:
                     pts = [(ax, C.VIEW_H - 3), (ax - 5, C.VIEW_H - 10), (ax + 5, C.VIEW_H - 10)]
                 self.draw_offscreen_arrow(s, p, pts)
             self.draw_mood(s, world, p, cy, fr)
+        self.life.draw(s, world, cy, fr)
+        for p in world.players:
             self.draw_energy(s, world, p, cy)
 
         for it in world.items:
@@ -869,6 +926,8 @@ class Renderer:
 
         if self.juice and self.parts:
             self.draw_particles(s, cy)
+        if getattr(world, "grav_of", None) is not None:
+            self.draw_quirks(s, world, cy, fr, r0, r1)
 
         if debug:
             for p in world.players:
@@ -908,6 +967,54 @@ class Renderer:
     def ui_hud(self, win, info: dict) -> None:
         """info: {"text": the one-line HUD, "chips": [(label, value)], "keys": help text}"""
         win.blit(self.fonts()[0].render(info["text"], True, (230, 232, 240)), (14, 10))
+        self.ui_banner(win, info)
+
+    # milestones: a banner when you climb into a new biome, and at every 100 m
+    BANNER_FRAMES = 230
+
+    def milestone(self, info: dict):
+        """Spot (from the HUD info) a new highest biome or a new 100 m mark. Returns the banner to
+        show now: (title, subtitle, age in frames, kind) or None."""
+        from . import zones
+
+        if "height" not in info:
+            return None
+        h, fr = info["height"], info["frame"]
+        st = self.__dict__.setdefault("_ms", {"slot": -1, "hundred": None, "banner": None})
+        k = zones.slot(h)[0]
+        if st["hundred"] is None:
+            st["hundred"] = int(info["best"] // 100)
+        if k > st["slot"]:
+            if st["slot"] >= 0 or h < 5:  # (not when a shot or a reset drops you in mid-tower)
+                sub = f"climbs here: {info['quirk']}" if info.get("quirk") else ""
+                if st["slot"] < 0:
+                    sub = "the tower starts here: climb it together"
+                st["banner"] = (info["zone"], sub, fr, "zone")
+            st["slot"] = k
+        hund = int(info["best"] // 100)
+        if hund > st["hundred"]:
+            st["hundred"] = hund
+            st["banner"] = (f"{hund * 100} m!", "higher than ever", fr, "mark")
+            if self.juice and info.get("pos"):  # confetti
+                x, y = info["pos"]
+                for col in ((255, 214, 100), (238, 90, 110), (110, 200, 240), (140, 220, 120)):
+                    self.emit(x, y - 4, 7, col, 2.6, 46, grav=0.05, up=0.8, spread=1.1, kind="confetti")
+                self.shake(6, 1)
+        b = st["banner"]
+        if b is None or fr - b[2] > self.BANNER_FRAMES or fr < b[2]:
+            return None
+        return b[0], b[1], fr - b[2], b[3]
+
+    def ui_banner(self, win, info: dict) -> None:
+        b = self.milestone(info)
+        if b is None:
+            return
+        title, sub, age, _ = b
+        img = self.fonts()[0].render(title, True, (255, 236, 170))
+        win.blit(img, (win.get_width() / 2 - img.get_width() / 2, 110))
+        if sub:
+            img = self.fonts()[1].render(sub, True, (230, 232, 240))
+            win.blit(img, (win.get_width() / 2 - img.get_width() / 2, 140))
 
     def ui_hint(self, win, text: str) -> None:
         img = self.fonts()[0].render(text, True, (150, 230, 255))
@@ -920,18 +1027,31 @@ class Renderer:
 
 def hud_info(world: World, human: int, buddy: str, text: str = "") -> dict:
     """What the HUD shows. `text` is the classic one-line version."""
+    from . import zones
+
+    h = world.height_of(world.players[human])
     info = {
         "text": text,
-        "chips": [("Height", f"{world.height_of(world.players[human]):.0f}"), ("Best", f"{world.best_height:.0f}"),
+        "chips": [("Height", f"{h:.0f}"), ("Best", f"{world.best_height:.0f}"),
                   ("Section", str(world.max_chunk)), ("You", "blue" if human == 0 else "orange"), ("Buddy", buddy)],
         "keys": "Tab swap   B buddy   R restart",
+        # the parts the cozy HUD lays out itself
+        "height": h, "best": world.best_height, "human": human, "frame": world.frame, "buddy": buddy,
+        "zone": zones.title(zones.biome_at(h)), "quirk": None, "energy": None, "bond": None,
+        "pos": (world.players[human].x + world.players[human].w / 2, world.players[human].y),
+        "keys2": ["A/D move  W jump  J punch", "E wave  Tab swap  R restart"],
     }
+    if getattr(world.level, "quirks", False):  # room set v4: each biome's climbs have a quirk
+        ch = world.level.chunks[world.chunk_at(world.players[human])]
+        info["quirk"] = zones.QUIRK_SAY.get(ch.get("quirk"))
     if getattr(world, "social_rules", False):  # each player's energy
         me, bud = world.players[human], world.players[1 - human]
         tag = lambda p: f"{p.energy:.0f}{'+1' if p.carry else ''}"
         info["chips"].append(("Energy", f"you {tag(me)}  buddy {tag(bud)}"))
         info["text"] = f"{text}   Energy: you {tag(me)}, buddy {tag(bud)}"
         info["keys"] = "Down drop   J throw spare   Tab swap   B buddy   R restart"
+        info["energy"] = [(me.energy / C.ENERGY_MAX, me.carry), (bud.energy / C.ENERGY_MAX, bud.carry)]
+        info["keys2"] = ["A/D move  W jump  S drop", "J punch / throw spare", "E wave  Tab swap  R restart"]
     return info
 
 

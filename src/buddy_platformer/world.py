@@ -7,6 +7,7 @@ import random
 from dataclasses import dataclass
 
 from . import config as C
+from . import zones
 from .levels import Level
 
 T = C.TILE
@@ -279,6 +280,11 @@ class World:
             plat.advance(0, {})
             plat.dx = plat.dy = 0.0
             self.platforms.append(plat)
+        # biome quirks (room set v4): per chunk, the players' gravity multiplier and gust strength
+        self.grav_of = self.wind_of = None
+        if getattr(lv, "quirks", False):
+            self.grav_of = [ch.get("grav", 1.0) for ch in lv.chunks]
+            self.wind_of = [ch.get("wind", 0.0) for ch in lv.chunks]
         self.max_chunk = 0
         self.best_height = 0.0
         self._index()
@@ -1234,8 +1240,17 @@ class World:
                 if cdx:
                     self.move_x(b, cdx, allow_push=False)
 
-            b.vy = min(b.vy + C.GRAVITY, C.MAX_FALL)
-            dx = (b.vx if isinstance(b, Player) else 0.0) + b.kb_vx
+            grav, wind = 1.0, 0.0
+            if self.grav_of is not None and isinstance(b, Player):  # v4: the climb's quirk
+                ck = self.chunk_at(b)
+                grav = self.grav_of[ck]
+                if self.wind_of[ck] and not b.on_ground:
+                    wind = zones.wind(self.frame, self.wind_of[ck])
+            if grav != 1.0:  # light gravity: floatier, and a gentler top speed falling
+                b.vy = min(b.vy + C.GRAVITY * grav, C.MAX_FALL * (0.5 + 0.5 * grav))
+            else:
+                b.vy = min(b.vy + C.GRAVITY, C.MAX_FALL)
+            dx = (b.vx if isinstance(b, Player) else 0.0) + b.kb_vx + wind
             moved, hit = self.move_x(b, dx, allow_push=isinstance(b, Player))
             if hit is not None and b.kb_vx and abs(moved) < abs(dx) - 1e-6:
                 b.kb_vx = 0.0
@@ -1251,7 +1266,7 @@ class World:
                             and b.id not in self.launched):  # (not when their own punch sent me flying)
                         self.stomp(b, self.players[1 - b.id], ev)  # a hard landing on the partner's head
                 if landing and hit == "spring":
-                    b.vy = -C.SPRING_VEL * (1.0 if isinstance(b, Player) else 0.7)
+                    b.vy = -C.SPRING_VEL * (1.0 if isinstance(b, Player) else 0.7) * grav ** 0.5  # same height
                     b.on_ground = False
                     ev.append(["spring", b.key])
                 elif landing and spike and isinstance(b, Player):

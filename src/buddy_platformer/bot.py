@@ -225,6 +225,7 @@ class Nav:
     idx: int = 0
     air_plan_frame: int = -100
     tol: float = 3  # how close counts as "on the spot" (looser when judging a human)
+    breath: bool = False  # climbing tired: resting until there is energy for a few good jumps
 
     def done(self, w: World, p: Player) -> bool:
         return self.idx >= len(self.targets)
@@ -292,6 +293,19 @@ class Nav:
                     self.seq = list(seq)
                     return self.seq.pop(0)
             return Action()
+        if getattr(w, "social_rules", False) and (
+                self.climb or not w.level.chunks[w.chunk_at(p)].get("dilemma")):  # dilemmas rest their own way
+            # one hop at a time when tired lands you tired on the next ledge, which may crumble under
+            # you while you rest: rest once, long enough for a few good jumps in a row
+            # (and never on crumbling stone: it gives way under you)
+            r, c = feet_row(p) + 1, int(center_x(p) // T)
+            crumbly = 0 <= r < len(w.level.map) and w.level.map[r][c] == "c"
+            if p.energy < C.ENERGY_TIRED + C.ENERGY_JUMP:
+                self.breath = True
+            if self.breath and not crumbly:
+                if p.energy < C.ENERGY_TIRED + 5 * C.ENERGY_JUMP:
+                    return Action()
+                self.breath = False
         if at_target(w, p, t):  # right surface, walk to the exact spot (unless a box is in the way)
             dx = target_x(w, t, p.id) - center_x(p)
             d = (dx > 1) - (dx < -1)
@@ -615,6 +629,15 @@ class ScriptedBot:
         w, p = self.w, self.w.players[pid]
         if not getattr(w, "social_rules", False) or a is None:
             return a
+        ra = self.actions.get(pid) if self.actions else None
+        dl = w.level.chunks[w.chunk_at(p)].get("dilemma")
+        if (dl and dl.get("kind") == "door" and p.on_ground and p.energy < C.ENERGY_TIRED
+                and not (ra is not None and ra.kind == "hold" and not ra.finished)):
+            # tired and resting on the door's button, where nobody gets their breath back: step off
+            bx, by = dl["button"]
+            dx = center_x(p) - (bx + 0.5) * T
+            if abs(dx) < T and feet_row(p) == by:
+                return Action(left=dx < 0, right=dx >= 0)
         st = self.fuel.get(pid)
         if st is not None and st.get("breath"):
             if p.energy >= 20 or w.frame - st["t0"] > 1800:
@@ -655,8 +678,11 @@ class ScriptedBot:
         for r in range(row - 5, row + (3 if down_ok else 0)):
             for i in w.berry_rows.get(r, ()):
                 b = w.berries[i]
+                # in a climb: never down (a fall), and tired, no higher than a tired hop (1 tile): else it
+                # walks off its ledge after an energy it can't reach, falls, rests, hops, and so on for ever
                 if (i in w.berry_taken or abs(b["c"] + 0.5 - col) > 8 or b["chunk"] != ck
-                        or (not down_ok and self._berry_stand(b, p.id) > row)):
+                        or (not down_ok and self._berry_stand(b, p.id) > row)
+                        or (not down_ok and p.energy < C.ENERGY_TIRED and self._berry_stand(b, p.id) < row - 1)):
                     continue
                 d = abs(b["c"] + 0.5 - col) + 2 * abs(b["r"] - row)
                 if best is None or d < best[0]:

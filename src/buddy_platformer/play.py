@@ -3,6 +3,7 @@
 Controls
   A/D or Left/Right   move          W, Up or Space   jump
   J or X              punch (throws what you hold)   Tab  swap characters
+  E                   wave (the buddy answers the way it sees you)
   R                   restart this section (both of you)   F1  debug boxes
   Esc                 quit (session is saved)
 
@@ -83,7 +84,7 @@ SOCIAL_SAY = {
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--seed", type=int, default=0, help="which tower to build")
-    ap.add_argument("--rooms", choices=["v1", "v2", "v3", "solo"], default="v3",
+    ap.add_argument("--rooms", choices=["v1", "v2", "v3", "v4", "solo"], default="v4",
                     help="tower variant: v1 = the original rooms, v2 = the shorter rooms, solo = endless one-player climb")
     ap.add_argument("--buddy", choices=["kind", "skill", "goal", "learned", "idle", "scripted"], default="skill",
                     help="who takes over when the pal leaves")
@@ -221,6 +222,10 @@ def main() -> None:
                 human = 1 - human
                 if log:
                     log.event(world.frame, "swap", human=human)
+            elif e.type == pygame.KEYDOWN and e.key == pygame.K_e:
+                renderer.life.wave(world)  # say hi: the buddy answers the way it sees you
+                if log:
+                    log.event(world.frame, "wave", human=human)
             elif e.type == pygame.KEYDOWN and e.key == pygame.K_r:
                 ck = world.chunk_at(world.players[human])
                 world.reset_chunk(ck)
@@ -366,6 +371,7 @@ def main() -> None:
         if buddy.name == "kind":
             fr = buddy.mirror.friendliness()
             info["chips"].append(("Buddy sees you as", f"{'friend' if fr >= 0.5 else 'rival'} {round(100 * fr)}%"))
+            info["bond"] = fr
         renderer.ui_hud(window, info)
         if hint_t:
             renderer.ui_hint(window, hint)
