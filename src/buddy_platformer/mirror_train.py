@@ -82,6 +82,7 @@ def collect_tower(seed: int, rooms: int = 10, rep: int = 0) -> dict:
     d = bots[0].dir
     cleared, t0 = 0, time.process_time()
     ks = [[p.k] for p in pols]
+    change_frame = [None, None]  # the frame each player's kindness changed (None: never)
     for f in range(rooms * 150 * 60):
         ev = w.step([b.act() for b in bots])
         tr.update(w, ev)
@@ -91,9 +92,10 @@ def collect_tower(seed: int, rooms: int = 10, rep: int = 0) -> dict:
                 if change[i] == cleared:
                     pol.k = rng.random()
                     ks[i].append(pol.k)
+                    change_frame[i] = w.frame
         if cleared >= rooms or time.process_time() - t0 > 1200:
             break
-    return {"seed": seed, "rep": rep, "decisions": tr.decisions, "k": ks,
+    return {"seed": seed, "rep": rep, "decisions": tr.decisions, "k": ks, "change_frame": change_frame,
             "reciprocal": [p.reciprocal for p in pols], "cleared": cleared, "frames": w.frame}
 
 
@@ -105,25 +107,28 @@ def cmd_collect(a):
     from concurrent.futures import ProcessPoolExecutor, as_completed
 
     lo, hi = (int(v) for v in a.seeds.split("-"))
-    jobs = [(s, a.rooms, r) for s in range(lo, hi + 1) for r in range(a.reps)]
-    out = []
+    out = pickle.load(open(a.out, "rb")) if Path(a.out).exists() else []  # resume: keep finished towers
+    done = {(r["seed"], r["rep"]) for r in out}
+    jobs = [(s, a.rooms, r) for s in range(lo, hi + 1) for r in range(a.reps) if (s, r) not in done]
     with ProcessPoolExecutor(a.workers) as ex:
         for i, fut in enumerate(as_completed([ex.submit(_job, j) for j in jobs])):
             r = fut.result()
             out.append(r)
             print(f"  {i + 1}/{len(jobs)} seed {r['seed']}: {len(r['decisions'])} decisions, {r['cleared']} rooms",
                   file=sys.stderr, flush=True)
-            if (i + 1) % 20 == 0:
-                pickle.dump(out, open(a.out, "wb"))
+            pickle.dump(out, open(a.out, "wb"))  # after every tower: an interrupted run resumes
     pickle.dump(out, open(a.out, "wb"))
     n = sum(len(r["decisions"]) for r in out)
     print(f"{len(out)} towers, {n} decisions -> {a.out}")
 
 
-def kind_tower(seed: int, partner_k: float, buddy: str, rooms: int = 6) -> dict:
+def kind_tower(seed: int, partner_k: float, buddy: str, rooms: int = 6, switch_to: float | None = None,
+               switch_after: int = 12) -> dict:
     """The kindness benchmark: a persona partner of kindness k (blue) plays a held-out tower with the
     buddy (orange). buddy = "fixed" (a k=0.5 persona: does not mirror), "counts", or a model name.
-    A mirroring buddy should be as kind as its partner; the fixed one is 0.5 whatever the partner."""
+    A mirroring buddy should be as kind as its partner; the fixed one is 0.5 whatever the partner.
+    switch_to: the partner's kindness becomes this after its switch_after-th decision (people
+    change: how fast does the buddy catch up?)."""
     from .levels import load_level
     from .mirror import CountsPredictor, GRUPredictor, MirrorPolicy
     from .mirror_persona import MirrorChooser, TraitChooser, attach
@@ -134,7 +139,8 @@ def kind_tower(seed: int, partner_k: float, buddy: str, rooms: int = 6) -> dict:
     w = World(load_level(seed=seed, rooms="v3"), seed=seed)
     bots = persona_pair(w, (0.5, 0.0), (0.5, 0.0), seed=seed)
     tr = OpportunityTracker()
-    attach(bots[0], tr, TraitChooser(partner_k, rng), random.Random(f"opp:{seed}:0"))
+    partner = TraitChooser(partner_k, rng)
+    attach(bots[0], tr, partner, random.Random(f"opp:{seed}:0"))
     mp = None
     if buddy == "fixed":
         attach(bots[1], tr, TraitChooser(0.5, random.Random(f"fixed:{seed}")), random.Random(f"opp:{seed}:1"))
@@ -149,6 +155,8 @@ def kind_tower(seed: int, partner_k: float, buddy: str, rooms: int = 6) -> dict:
         dec = tr.update(w, ev)
         if mp is not None and dec:
             mp.feed(dec)
+        if switch_to is not None and partner.k != switch_to and sum(x[1] == 0 for x in tr.decisions) >= switch_after:
+            partner.k = switch_to
         while d.bot.stage >= 2 * cleared + 3:
             cleared += 1
         if cleared >= rooms or time.process_time() - t0 > 900:
@@ -157,7 +165,9 @@ def kind_tower(seed: int, partner_k: float, buddy: str, rooms: int = 6) -> dict:
     late = [x[len(x) // 2:] for x in sel]  # the second half: after the buddy has seen some of you
     rate = lambda x: sum(x) / len(x) if x else None
     return {"seed": seed, "partner_k": partner_k, "buddy": buddy, "cleared": cleared, "frames": w.frame,
-            "n": [len(x) for x in sel], "selfish": [rate(x) for x in sel], "selfish_late": [rate(x) for x in late]}
+            "n": [len(x) for x in sel], "selfish": [rate(x) for x in sel], "selfish_late": [rate(x) for x in late],
+            "switch_to": switch_to, "switch_after": switch_after if switch_to is not None else None,
+            "decisions": [[pid, c, s] for _, pid, c, s in sorted(tr.decisions)]}
 
 
 def _kjob(a):
@@ -172,7 +182,11 @@ def cmd_kindbench(a):
 
     lo, hi = (int(v) for v in a.seeds.split("-"))
     ks = [float(k) for k in a.ks.split(",")]
-    jobs = [(s, k, b, a.rooms) for b in a.buddies.split(",") for k in ks for s in range(lo, hi + 1)]
+    if a.switch:  # "0:1,1:0": the partner starts at k and turns into k2 after --switch-after decisions
+        jobs = [(s, float(k), b, a.rooms, float(k2), a.switch_after) for b in a.buddies.split(",")
+                for k, k2 in (p.split(":") for p in a.switch.split(",")) for s in range(lo, hi + 1)]
+    else:
+        jobs = [(s, k, b, a.rooms) for b in a.buddies.split(",") for k in ks for s in range(lo, hi + 1)]
     out = []
     with ProcessPoolExecutor(a.workers) as ex, open(a.out, "a") as fh:
         for i, fut in enumerate(as_completed([ex.submit(_kjob, j) for j in jobs])):
@@ -251,8 +265,11 @@ def to_sequences(towers):
                 prev = f
             if sum(m) >= 2:
                 X = np.asarray(X, np.float32)
+                cf = tw.get("change_frame", [None, None])[target]
                 seqs.append({"X": np.concatenate([X, hand_features(X)], 1), "cat": np.asarray(cat), "y": np.asarray(y, np.float32),
-                             "mask": np.asarray(m), "seed": tw["seed"]})
+                             "mask": np.asarray(m), "seed": tw["seed"], "target": target,
+                             "k": tw.get("k", [[None], [None]])[target], "reciprocal": tw.get("reciprocal", [None, None])[target],
+                             "frame": np.asarray([f for f, _, _, _ in dec]), "change_frame": cf})
     return seqs
 
 
@@ -331,8 +348,35 @@ def split(seqs):
     return [s for s in seqs if s["seed"] not in test], [s for s in seqs if s["seed"] in test]
 
 
+def seq_logloss(net, seqs):
+    """Mean BCE at the target's decisions (for early stopping)."""
+    import torch
+
+    with torch.no_grad():
+        X, cat, y, m = _pad(seqs)
+        lg = net(torch.as_tensor(X)).gather(2, torch.as_tensor(cat)[..., None]).squeeze(-1)
+        l = torch.nn.functional.binary_cross_entropy_with_logits(lg, torch.as_tensor(y), reduction="none")
+        return float((l * torch.as_tensor(m)).sum() / max(1, m.sum()))
+
+
+def train_early(seqs, name, epochs=40, arch="gru", wd=0.0, verbose=False):
+    """Early stopping without touching any test data: hold out every 5th training tower, keep the
+    epoch with the lowest log-loss on it, then retrain on all the training towers for that many epochs."""
+    seeds = sorted({s["seed"] for s in seqs})
+    inner_val = set(seeds[2::5])
+    fit = [s for s in seqs if s["seed"] not in inner_val]
+    val = [s for s in seqs if s["seed"] in inner_val]
+    curve = []
+    train(fit, name, epochs, arch=arch, wd=wd, verbose=verbose, curve=(val, curve))
+    best = 1 + int(np.argmin(curve))
+    net = train(seqs, name, best, arch=arch, wd=wd, verbose=verbose)
+    net.best_epochs = best
+    return net
+
+
 def train(seqs, name="mirror_gru", epochs=40, h=32, seed=0, init=None, lr=3e-3, verbose=True, arch="gru",
-          wd=0.0):
+          wd=0.0, curve=None):
+    """curve = (val seqs, list): appends the validation log-loss after every epoch."""
     import torch
 
     torch.manual_seed(seed)
@@ -353,6 +397,9 @@ def train(seqs, name="mirror_gru", epochs=40, h=32, seed=0, init=None, lr=3e-3, 
             opt.zero_grad()
             loss.backward()
             opt.step()
+        if curve is not None:
+            net.eval()
+            curve[1].append(seq_logloss(net, curve[0]))
         if verbose and (ep % 10 == 9):
             print(f"  ep {ep + 1}: train loss {loss.item():.3f}", file=sys.stderr, flush=True)
     net.eval()
@@ -433,6 +480,8 @@ def main():
     kb.add_argument("--rooms", type=int, default=6)
     kb.add_argument("--workers", type=int, default=3)
     kb.add_argument("--out", default="data/results/kindbench.jsonl")
+    kb.add_argument("--switch", default="", help='e.g. "0:1,1:0": the partner changes kindness midway')
+    kb.add_argument("--switch-after", type=int, default=12, help="partner decisions before the change")
     e = sub.add_parser("eval")
     e.add_argument("--data", default=str(DATA))
     e.add_argument("--archs", default="logreg,mlp,cnn,gru")
@@ -451,7 +500,8 @@ def main():
     if a.cmd == "train":
         for arch in a.archs.split(","):
             name = a.name if arch == "gru" else f"mirror_{arch}"
-            nets[arch] = train(tr, name, a.epochs, arch=arch, wd=1e-4 if arch in ("mlp", "cnn") else 0.0)
+            nets[arch] = train_early(tr, name, a.epochs, arch=arch, wd=1e-4 if arch in ("mlp", "cnn") else 0.0)
+            print(f"{arch}: {nets[arch].best_epochs} epochs (early stopping on held-out training towers)")
     else:
         for arch in a.archs.split(","):
             f = MODELS / f"{a.name if arch == 'gru' else 'mirror_' + arch}.pkl"

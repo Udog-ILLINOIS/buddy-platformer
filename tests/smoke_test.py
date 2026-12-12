@@ -616,10 +616,28 @@ def test_box_cannot_be_cornered():
                 x, t = row.index("X"), row.index("r")
                 assert row[x - 1 if t > x else x + 1] == "o", f"{rooms} seed {seed}: {row}"
     assert all("o" not in "".join(r) for r in build_tower(200).map), "v1 is frozen: no rocks"
+def test_suite_statistics():
+    """The benchmark suite's bookkeeping: Holm adjustment, failure reasons, decisions since a change."""
+    import numpy as np
+
+    from buddy_platformer import suite
+
+    adj = suite.holm([0.01, 0.04, 0.03, 0.5])
+    assert abs(adj[0] - 0.04) < 1e-9 and abs(adj[2] - 0.09) < 1e-9 and abs(adj[1] - 0.09) < 1e-9 and adj[3] == 0.5
+    row = {"mode": "p1", "success": False, "up_each": [True, False], "rose": [16, 1], "resets": 0}
+    assert suite.failure_reason(row) == "partner's side up, model's not"
+    row = {"mode": "self", "success": False, "up_each": [False, False], "rose": [0, 2], "resets": 0}
+    assert suite.failure_reason(row) == "never left the floor"
+    # a persona whose kindness changed at frame 100: its own decisions after it count 0, 1, ...
+    s = {"mask": np.array([1, 0, 1, 1, 0, 1], bool), "frame": np.array([10, 50, 90, 120, 130, 200]),
+         "k": [0.2, 0.9], "change_frame": 100, "reciprocal": 0.0}
+    m = suite.decision_meta(s)
+    assert [d["sc"] for d in m] == [-1, -1, -1, 0, 1, 1], [d["sc"] for d in m]
+    assert m[0]["k"] == 0.2 and m[5]["k"] == 0.9 and abs(m[0]["dk"] - 0.7) < 1e-9
 
 
 if __name__ == "__main__":
-    tests = [(k, v) for k, v in list(globals().items()) if k.startswith("test_")]
+    tests =[(k, v) for k, v in list(globals().items()) if k.startswith("test_")]
     only = sys.argv[1:]
     failed = 0
     for name, fn in tests:
