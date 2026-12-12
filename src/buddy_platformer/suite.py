@@ -316,7 +316,7 @@ def ece(items, bins=10):
 def cv_predictions(data, epochs=40, cache=None):
     """5-fold CV: {method: [prediction dicts over all towers]} (each tower predicted by the fold
     that held it out). Also returns the fold nets for the continual benchmark."""
-    from .mirror_train import population_prior, to_sequences, train
+    from .mirror_train import population_prior, to_sequences, train_early
 
     cache = cache or str(ROOT / "data" / f"suite_cv_{Path(data).stem}.pkl")
     if Path(cache).exists() and Path(cache).stat().st_mtime > Path(data).stat().st_mtime:
@@ -332,8 +332,8 @@ def cv_predictions(data, epochs=40, cache=None):
         nets = {}
         for arch in ARCHS:
             print(f"  fold {fi + 1}/5: {arch}", file=sys.stderr, flush=True)
-            net = train(tr, f"suite_tmp_{arch}", epochs, arch=arch, wd=1e-4 if arch in ("mlp", "cnn") else 0.0,
-                        verbose=False)
+            net = train_early(tr, f"suite_tmp_{arch}", epochs, arch=arch, wd=1e-4 if arch in ("mlp", "cnn") else 0.0)
+            res.setdefault("epochs", {}).setdefault(arch, []).append(net.best_epochs)
             res[arch] += predictions(te, prior, net)
             nets[arch] = {k: v.clone() for k, v in net.state_dict().items()}
         fold_nets.append({"test_seeds": sorted({s["seed"] for s in te}), "prior": prior, "nets": nets})
@@ -353,8 +353,13 @@ def by_tower(items):
 def predict_report(a):
     res, _, nseq = cv_predictions(a.data, cache=a.cache)
     n = len(res["prior"])
+    ep = res.get("epochs", {})
     towers = len(by_tower(res["prior"]))
     print(f"### 2. Prediction: does it know you? (5-fold CV over {towers} towers, {n} predicted choices)\n")
+    if ep:
+        print("Training: Adam lr 3e-3, up to 40 epochs; the number of epochs is chosen per fold by early stopping on"
+              " every 5th training tower (never the test fold), then retrained on all training towers. Chosen epochs per"
+              " fold: " + "; ".join(f"{a} {v}" for a, v in ep.items()) + "\n")
     data_sanity(res["prior"])
     rows = []
     for m in ("prior", "counts", *ARCHS, "oracle"):

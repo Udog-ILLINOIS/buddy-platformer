@@ -348,8 +348,35 @@ def split(seqs):
     return [s for s in seqs if s["seed"] not in test], [s for s in seqs if s["seed"] in test]
 
 
+def seq_logloss(net, seqs):
+    """Mean BCE at the target's decisions (for early stopping)."""
+    import torch
+
+    with torch.no_grad():
+        X, cat, y, m = _pad(seqs)
+        lg = net(torch.as_tensor(X)).gather(2, torch.as_tensor(cat)[..., None]).squeeze(-1)
+        l = torch.nn.functional.binary_cross_entropy_with_logits(lg, torch.as_tensor(y), reduction="none")
+        return float((l * torch.as_tensor(m)).sum() / max(1, m.sum()))
+
+
+def train_early(seqs, name, epochs=40, arch="gru", wd=0.0, verbose=False):
+    """Early stopping without touching any test data: hold out every 5th training tower, keep the
+    epoch with the lowest log-loss on it, then retrain on all the training towers for that many epochs."""
+    seeds = sorted({s["seed"] for s in seqs})
+    inner_val = set(seeds[2::5])
+    fit = [s for s in seqs if s["seed"] not in inner_val]
+    val = [s for s in seqs if s["seed"] in inner_val]
+    curve = []
+    train(fit, name, epochs, arch=arch, wd=wd, verbose=verbose, curve=(val, curve))
+    best = 1 + int(np.argmin(curve))
+    net = train(seqs, name, best, arch=arch, wd=wd, verbose=verbose)
+    net.best_epochs = best
+    return net
+
+
 def train(seqs, name="mirror_gru", epochs=40, h=32, seed=0, init=None, lr=3e-3, verbose=True, arch="gru",
-          wd=0.0):
+          wd=0.0, curve=None):
+    """curve = (val seqs, list): appends the validation log-loss after every epoch."""
     import torch
 
     torch.manual_seed(seed)
@@ -370,6 +397,9 @@ def train(seqs, name="mirror_gru", epochs=40, h=32, seed=0, init=None, lr=3e-3, 
             opt.zero_grad()
             loss.backward()
             opt.step()
+        if curve is not None:
+            net.eval()
+            curve[1].append(seq_logloss(net, curve[0]))
         if verbose and (ep % 10 == 9):
             print(f"  ep {ep + 1}: train loss {loss.item():.3f}", file=sys.stderr, flush=True)
     net.eval()
@@ -470,7 +500,8 @@ def main():
     if a.cmd == "train":
         for arch in a.archs.split(","):
             name = a.name if arch == "gru" else f"mirror_{arch}"
-            nets[arch] = train(tr, name, a.epochs, arch=arch, wd=1e-4 if arch in ("mlp", "cnn") else 0.0)
+            nets[arch] = train_early(tr, name, a.epochs, arch=arch, wd=1e-4 if arch in ("mlp", "cnn") else 0.0)
+            print(f"{arch}: {nets[arch].best_epochs} epochs (early stopping on held-out training towers)")
     else:
         for arch in a.archs.split(","):
             f = MODELS / f"{a.name if arch == 'gru' else 'mirror_' + arch}.pkl"
