@@ -636,6 +636,78 @@ def test_suite_statistics():
     assert m[0]["k"] == 0.2 and m[5]["k"] == 0.9 and abs(m[0]["dk"] - 0.7) < 1e-9
 
 
+def test_interact():
+    """One button: with nothing in front of you, nothing held and no spare, interact waves; facing
+    your partner it punches them."""
+    from buddy_platformer.world import Action, World
+    from buddy_platformer.levels import load_level
+
+    w = World(load_level(seed=0, rooms="v4"), seed=0)
+    for _ in range(30):
+        w.step([Action(), Action()])
+    a, b = w.players
+    b.x = a.x + 300  # partner well away
+    a.facing = 1
+    ev = w.step([Action(punch=True), Action()])
+    assert ["wave", 0] in ev, ev
+    for _ in range(40):
+        w.step([Action(), Action()])
+    b.x, b.y = a.x + a.w + 2, a.y
+    ev = w.step([Action(punch=True), Action()])
+    assert ["punch", 0] in ev and ["wave", 0] not in ev, ev
+
+
+def test_ports_replay():
+    """The data port's feed (actions + restarts) rebuilds the game exactly, also for a listener that
+    joins late (it gets the replay so far); the control port takes the buddy's move for a frame."""
+    from buddy_platformer import ports
+    from buddy_platformer.levels import load_level
+    from buddy_platformer.world import Action, World
+
+    dp, cp = 47101, 47102
+    w = World(load_level(seed=2, rooms="v4"), seed=2)
+    data = ports.DataPort({"seed": 2, "rooms": "v4", "buddy": 1}, dp)
+    ctl = ports.ControlPort(cp)
+    try:
+        moves = [Action(right=True), Action(jump=True, right=True), Action(), Action(left=True, punch=True)]
+        for f in range(200):
+            acts = [moves[f // 20 % 4], moves[(f // 15 + 1) % 4]]
+            if f == 120:
+                data.send({"f": w.frame, "reset": w.chunk_at(w.players[0])})
+                w.reset_chunk(w.chunk_at(w.players[0]))
+            fr = w.frame
+            ev = w.step(acts)
+            data.send({"f": fr, "a": [ports.action_to_list(a) for a in acts], "ev": ev, "s": ports.compact_state(w)})
+        import threading
+        box = []
+        th = threading.Thread(target=lambda: box.append(ports.Client(control=True, data_port=dp, control_port=cp)))
+        th.start()
+        for _ in range(500):  # the game accepts listeners as it sends; here, by hand
+            data._accept()
+            th.join(0.01)
+            if box:
+                break
+        cl = box[0]
+        r = World(load_level(seed=cl.hello["seed"], rooms=cl.hello["rooms"]), seed=2)
+        msgs = []
+        while len([m for m in msgs if "a" in m]) < 200:
+            msgs += cl.poll(1.0)
+        for m in msgs:
+            if "reset" in m:
+                r.reset_chunk(m["reset"])
+            else:
+                r.step([ports.list_to_action(v) for v in m["a"]])
+        assert ports.compact_state(r) == ports.compact_state(w)
+        cl.act(w.frame, Action(jump=True))
+        got = ctl.latest(w.frame, 1.0)
+        assert got is not None and got.jump and not got.left, got
+        cl.data.close()
+        cl.ctl.close()
+    finally:
+        data.close()
+        ctl.close()
+
+
 if __name__ == "__main__":
     tests =[(k, v) for k, v in list(globals().items()) if k.startswith("test_")]
     only = sys.argv[1:]

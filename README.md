@@ -8,19 +8,29 @@ your partner's head, punching your partner across gaps).
 ## Play
 
     scripts/play_buddy.sh [seed]         # the game: the mirroring buddy on the endless v4 tower
-    uv run buddy-play                    # the same (buddy "kind" mirrors you, model mirror_mlp)
+    uv run buddy-play                    # the same
     uv run buddy-play --seed 3           # a different tower
     uv run buddy-play --buddy scripted   # hand-written partner that knows every puzzle (baseline)
-    uv run buddy-play --buddy skill      # the learned skill chooser (GRU + DAgger) as partner
-    uv run buddy-play --watch            # the bot plays both characters
-    uv run buddy-play --style neon       # art direction: cozy | classic | neon | paper
-    uv run buddy-play --rooms v1         # the original rooms (the report's frozen record)
+    uv run buddy-play --buddy none       # no built-in buddy: drive it yourself over the control port
 
-A/D or arrows: move. W/Up/Space: jump (a tap is a full jump). S: drop through thin floors.
-J or X: punch / throw what you hold or your spare energy. E: wave (the buddy waves back if it likes
-you, turns its back if it sees you as a rival). R: restart the room. Esc: pause (R restart room,
-Q quit). Tab: swap characters. Your best height is kept in `data/record.json`; each session is saved
-to `data/sessions/<time>/` (every frame's state and actions; never committed).
+**Four moves.** A/D or arrows: move. W/Up/Space: jump (a tap is a full jump). J, X or E: **interact**:
+throw what you hold (a key, a spare energy), else punch your partner or a box in front of you (or flip
+a lever), else wave (the buddy waves back if it likes you, turns its back if it sees you as a rival).
+R restarts the room, Esc pauses (Q quits). Your best height is kept in `data/record.json`.
+
+**Three pieces** (`ports.py`, local TCP, one JSON object per line):
+
+- **the game** (`play.py`): your window and your moves. It never waits more than a few ms on the buddy.
+- **the data port** (47001): every frame, `{"f", "a": both players' [left, right, jump, interact],
+  "ev": events, "s": compact state}`; room restarts as `{"f", "reset"}`. A new listener first gets
+  `{"hello": {seed, rooms, buddy}}` and the replay so far, so it can rebuild the exact game
+  (`World(load_level(seed, rooms))` stepped with the same actions: the simulation is deterministic).
+- **the control port** (47002): `{"f": frame, "l", "r", "j", "i"}` (+ optional `"say"`, `"bond"`)
+  drives the buddy. A move that arrives late is dropped and the buddy stands still that frame.
+
+The built-in buddy (`buddy.py`) is just one such client, started by the game as its own process: it
+replays the data port into its own copy of the world and plans there, so its thinking never stalls
+your frames. Write your own with `ports.Client` (see `buddy.py`, ~100 lines).
 
 ## The v4 play tower (`--rooms v4`, the default for play)
 
@@ -46,8 +56,8 @@ The v3 rooms and rules (v3 itself is unchanged: the benchmarks use it), plus:
 
 | `--style` | look |
 |---|---|
-| `classic` | the original flat slate look (default) |
-| `cozy` | dusk in the treetops: grassy soil, planks, lanterns, hooded climbers, rounded cream panels; the look changes as you climb (below) |
+| `classic` | the original flat slate look |
+| `cozy` | (the game's look) dusk in the treetops: grassy soil, planks, lanterns, hooded climbers, rounded cream panels; the look changes as you climb (below) |
 | `neon` | arcade night: dark blocks with glowing edges, robots, bloom + scanlines, pixel-font HUD |
 | `paper` | a squared notebook page: ink outlines, pencil hatching, marker colours, sticky-note HUD |
 
@@ -88,4 +98,5 @@ on the spot the buddy is heading for.
   the bot's jump planner does the moving. Retrains in a child process while you play
 - `learn.py` the older per-frame key-press learner (a baseline)
 - `evaluate.py` trains every model on your logs and lets each play both characters
-- `render.py` (classic look, juice, HUD), `styles.py` (cozy / neon / paper), `heights.py` (cozy's biomes by altitude), `play.py`, `logger.py`, `harness.py`, `simulate.py`
+- `play.py` the game; `ports.py` the data and control ports; `buddy.py` the built-in buddy process
+- `render.py` (classic look, juice, HUD), `styles.py` (cozy / neon / paper), `heights.py` (cozy's biomes by altitude), `logger.py`, `harness.py`, `simulate.py` (research tools)

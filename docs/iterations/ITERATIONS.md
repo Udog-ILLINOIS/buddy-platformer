@@ -138,3 +138,21 @@ Each iteration: what changed, why, and the measured result. Results files live i
   Playtest after (scripted you k=0.9 + kind buddy, v4 seeds 0-3, 10 rooms): 3, 7, 10, 10 rooms cleared
   (before: 2, 3, 2, 2 of 15). Still slow: seed 0 at boost_ledge (room 6) and seed 1 at hold_door/climb
   (rooms 14-15); fast_exit, one_energy and stepping_stone take ~3 min with the scripted stand-in.
+
+## It-11 (Dec 12): three pieces, four moves, no lag
+- Lag: 42 ms a frame on average with spikes of 0.5-3 s. The buddy's planner (it simulates cloned
+  worlds) ran inside the game loop, which also ran a live learner, a background trainer and session
+  logging. Now three pieces (ports.py): the game (play.py, 515 -> ~310 lines); a data port (every
+  frame: both players' actions, events, compact state; a new listener gets the replay so far and can
+  rebuild the game exactly); a control port that drives the buddy. The built-in buddy (buddy.py) is
+  its own process that replays the feed into its own world. If it's late, it stands still that frame
+  (the game waits at most 8 ms, and only if it kept up last frame), and it drops plans that no longer fit.
+  Real play: ~2.7 ms a frame, one 0.2 s hitch at startup while the buddy connects.
+- World step: teleporters looked up by cell (was: every door in the tower, 40M checks); boxes, keys
+  and platforms by section. Same states bit for bit (state hash on v3 and v4 scripted runs);
+  v4 scripted run 31.4 s -> 14.1 s. Co-op progress (stand-in you + process buddy, 90 s): 10/10,
+  8/7, 6/5 sections (old in-process buddy, which froze the game while thinking: 8/7).
+- Four moves: left, right, jump, interact. Interact throws what you hold (key or spare energy), else
+  punches the partner or a box in front of you (or flips a lever), else waves. Removed: S drop-through,
+  E wave, Tab swap, B buddy cycling. Removed unused social_policy.py and personalize.py.
+- Tests: test_interact, test_ports_replay (26 total).

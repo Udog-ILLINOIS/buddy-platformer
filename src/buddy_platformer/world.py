@@ -25,8 +25,7 @@ class Action:
     left: bool = False
     right: bool = False
     jump: bool = False
-    punch: bool = False
-    down: bool = False  # drop through a thin platform (social rules)
+    punch: bool = False  # "interact": throw what you hold, punch what's in front of you, or wave
 
     def to_list(self) -> list[int]:
         return [int(self.left), int(self.right), int(self.jump), int(self.punch)]
@@ -235,6 +234,19 @@ class World:
         for ck, parts in sorted(tele_parts.items()):
             for (ac, ar, locked), (bc, br, _) in zip(parts["in"], parts["out"]):
                 self.teleporters.append(Teleporter(len(self.teleporters), ck, (ac, ar), (bc, br), locked))
+        # door lookup by grid cell (a door covers its column, rows r-1..r; +1 row for the inclusive edge)
+        self.tp_cells: dict = {}
+        # boxes and keys by section (their section never changes): only the nearby ones are simulated
+        self.box_ix: dict = {}
+        self.item_ix: dict = {}
+        for o in self.boxes:
+            self.box_ix.setdefault(o.chunk, []).append(o.id)
+        for o in self.items:
+            self.item_ix.setdefault(o.chunk, []).append(o.id)
+        for tp in self.teleporters:
+            for which, (c, r) in enumerate((tp.a, tp.b)):
+                for rr in (r - 1, r, r + 1):
+                    self.tp_cells.setdefault((c, rr), []).append((tp.id, which))
         # one-way trapdoors on top of each puzzle room's ceiling, by the side walls: once someone has
         # climbed out, standing on one drops you back to the room's floor (to fetch a stuck partner).
         # Kept out of snapshot(): the models never see them.
@@ -299,8 +311,10 @@ class World:
             self.sw_by_chunk.setdefault(self.chunk_of_row[s.ty], []).append(s)
         self.lock_at = {t: ck for ck, ts in self.locks.items() for t in ts}
         self.special_rows = {r for (_, r) in self.sw_at} | {r for (_, r) in self.lock_at}
-        for pl in self.platforms:
+        self.plat_ix: dict = {}
+        for i, pl in enumerate(self.platforms):
             pl.chunk = self.chunk_of_row[min(max(int(pl.y0 // T), 0), self.rows - 1)]
+            self.plat_ix.setdefault(pl.chunk, []).append(i)
 
     def clone(self) -> "World":
         """Cheap copy for planning: static map shared, dynamic state copied."""
@@ -430,7 +444,7 @@ class World:
             if o.key != ignore and overlap(area, o.rect()):
                 out.append(((o.x, o.y, o.w, ONEWAY_H), o.key, o.prev_y))
         y0, y1 = area[1] - 2 * T, area[1] + area[3] + 2 * T
-        for p in self.platforms:
+        for p in self.active_platforms():
             if y0 <= p.y <= y1 and p.key != ignore and overlap(area, p.rect()):
                 out.append((p.rect(), p.key, p.y - p.dy))
         return out
@@ -444,9 +458,9 @@ class World:
         if not static_only and b.kind in ("player", "box"):
             # players walk through each other (they can still stand on each other's heads,
             # see oneways); boxes are solid to everyone
-            others = self.boxes if b.kind == "player" else self.players + self.boxes
+            others = self.active_boxes() if b.kind == "player" else self.players + self.active_boxes()
             for o in others:
-                if o is not b and o.key != ignore and abs(o.y - b.y) < 64 and overlap(area, o.rect()):
+                if o is not b and abs(o.y - b.y) < 64 and overlap(area, o.rect()) and o.key != ignore:
                     out.append((o.rect(), o.key))
         return out
 
@@ -666,11 +680,6 @@ class World:
             p.vx *= C.TIRED_SPEED
         if p.drop:
             p.drop -= 1
-        if self.social_rules and a.down and p.on_ground and p.support == "oneway" and not a.jump:
-            p.drop, p.drop_top = C.DROP_FRAMES, p.y + p.h
-            p.on_ground, p.support = False, None
-            p.y += 1
-            ev.append(["drop", p.id])
 
         p.coyote = C.COYOTE_FRAMES if p.on_ground else max(0, p.coyote - 1)
         if a.jump and not p.prev_jump:
@@ -714,9 +723,11 @@ class World:
             elif p.holding:  # next to a lever, a punch flips the lever and you keep the key
                 lever.on = not lever.on
                 ev.append(["lever", lever.id, lever.wire, lever.on])
+            elif not in_reach and lever is None:  # nothing to throw, punch or flip: wave
+                p.punch_timer = 0
+                ev.append(["wave", p.id])
             else:
                 ev.append(["punch", p.id])
-                hb = self.punch_box(p)
                 for t in self.players + self.boxes:
                     if t is not p and overlap(hb, t.rect()):
                         heavy = C.KEY_JUMP_MULT if isinstance(t, Player) and t.holding else 1.0
@@ -795,7 +806,7 @@ class World:
     # ---------------------------------------------------------------- systems
     def update_switches(self, ev: list, all_chunks: bool = False) -> None:
         bodies = [b.rect() for b in self.players] + [
-            b.rect() for b in self.boxes if all_chunks or self._is_active(b)]
+            b.rect() for b in (self.boxes if all_chunks else self.active_boxes())]
         if all_chunks:
             sws = self.switches
         else:
@@ -844,6 +855,18 @@ class World:
     def _is_active(self, b: Body) -> bool:
         return self.active[0] <= b.chunk <= self.active[1]
 
+    def active_boxes(self) -> list:
+        bx = self.boxes
+        return [bx[i] for i in sorted(i for ck in range(self.active[0], self.active[1] + 1) for i in self.box_ix.get(ck, ()))]
+
+    def active_platforms(self) -> list:
+        pl = self.platforms
+        return [pl[i] for i in sorted(i for ck in range(self.active[0], self.active[1] + 1) for i in self.plat_ix.get(ck, ()))]
+
+    def active_items(self) -> list:
+        it = self.items
+        return [it[i] for i in sorted(i for ck in range(self.active[0], self.active[1] + 1) for i in self.item_ix.get(ck, ()))]
+
     def update_crumble(self, ev: list) -> None:
         for p in self.players:
             if p.support and p.support.startswith("crumble"):
@@ -879,8 +902,8 @@ class World:
                 self.crumble[key] = v
 
     def update_items(self, ev: list) -> None:
-        for it in self.items:
-            if not it.active or not self._is_active(it):
+        for it in self.active_items():
+            if not it.active:
                 continue
             it.no_pickup = tuple(max(0, v - 1) for v in it.no_pickup)
             if it.held_by is not None:
@@ -931,11 +954,12 @@ class World:
         for p in self.players:
             inside = None
             cx, cy = p.x + p.w / 2, p.y + p.h / 2
-            for tp in self.teleporters:
-                for end, other in ((tp.a, tp.b), (tp.b, tp.a)):
-                    r = Teleporter.door_rect(end)
-                    if r[0] <= cx <= r[0] + r[2] and r[1] <= cy <= r[1] + r[3]:
-                        inside = (tp, other)
+            for i, which in self.tp_cells.get((int(cx // T), int(cy // T)), ()):
+                tp = self.teleporters[i]
+                end, other = (tp.a, tp.b) if which == 0 else (tp.b, tp.a)
+                r = Teleporter.door_rect(end)
+                if r[0] <= cx <= r[0] + r[2] and r[1] <= cy <= r[1] + r[3]:
+                    inside = (tp, other)
             if inside is None:
                 p.tele_charge, p.tele_lock = 0, False
                 continue
@@ -1210,18 +1234,17 @@ class World:
         spiked = None  # (player id, puzzle chunk) of a player who landed on a puzzle room's spikes
         cks = [self.chunk_at(p) for p in self.players]
         self.active = (max(0, min(cks) - 1), max(cks) + 1)
-        movers = self.players + [b for b in self.boxes if self._is_active(b)] + [
-            it for it in self.items if it.active and it.held_by is None and self._is_active(it)]
+        movers = self.players + self.active_boxes() + [
+            it for it in self.active_items() if it.active and it.held_by is None]
         for b in movers:
             b.support = self.find_support(b)
             b.on_ground = b.support is not None
 
         powered = self.powered
         deltas: dict[str, tuple[float, float]] = {}
-        for p in self.platforms:
-            if self.active[0] <= p.chunk <= self.active[1]:
-                p.advance(self.frame + 1, powered)
-                deltas[p.key] = (p.dx, p.dy)
+        for p in self.active_platforms():
+            p.advance(self.frame + 1, powered)
+            deltas[p.key] = (p.dx, p.dy)
 
         for p in self.players:
             p.prev_y = p.y
@@ -1297,9 +1320,7 @@ class World:
                 self.reset_chunk(self.chunk_at(self.players[1 - p.id]))
                 ev.append(["fell_out", p.id])
                 break
-        for b in self.boxes:
-            if not self._is_active(b):
-                continue
+        for b in self.active_boxes():
             if b.on_ground and self._box_wedged(b):
                 b.stuck = getattr(b, "stuck", 0) + 1
             else:

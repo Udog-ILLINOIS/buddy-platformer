@@ -1034,12 +1034,12 @@ def hud_info(world: World, human: int, buddy: str, text: str = "") -> dict:
         "text": text,
         "chips": [("Height", f"{h:.0f}"), ("Best", f"{world.best_height:.0f}"),
                   ("Section", str(world.max_chunk)), ("You", "blue" if human == 0 else "orange"), ("Buddy", buddy)],
-        "keys": "Tab swap   B buddy   R restart",
+        "keys": "A/D move   W jump   J interact   R restart   Esc pause",
         # the parts the cozy HUD lays out itself
         "height": h, "best": world.best_height, "human": human, "frame": world.frame, "buddy": buddy,
         "zone": zones.title(zones.biome_at(h)), "quirk": None, "energy": None, "bond": None,
         "pos": (world.players[human].x + world.players[human].w / 2, world.players[human].y),
-        "keys2": ["A/D move  W jump  J punch", "E wave  R restart  Esc pause"],
+        "keys2": ["A/D move  W jump", "J interact: throw / punch / wave", "R restart  Esc pause"],
     }
     if getattr(world.level, "quirks", False):  # room set v4: each biome's climbs have a quirk
         ch = world.level.chunks[world.chunk_at(world.players[human])]
@@ -1049,9 +1049,7 @@ def hud_info(world: World, human: int, buddy: str, text: str = "") -> dict:
         tag = lambda p: f"{p.energy:.0f}{'+1' if p.carry else ''}"
         info["chips"].append(("Energy", f"you {tag(me)}  buddy {tag(bud)}"))
         info["text"] = f"{text}   Energy: you {tag(me)}, buddy {tag(bud)}"
-        info["keys"] = "Down drop   J throw spare   Tab swap   B buddy   R restart"
         info["energy"] = [(me.energy / C.ENERGY_MAX, me.carry), (bud.energy / C.ENERGY_MAX, bud.carry)]
-        info["keys2"] = ["A/D move  W jump  S drop", "J punch / throw spare", "E wave  R restart  Esc pause"]
     return info
 
 

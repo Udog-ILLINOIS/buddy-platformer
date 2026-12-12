@@ -855,11 +855,6 @@ class PersonaBot:
             for _ in range(20 * 60):
                 if d.stranded is None or d.inside_room(p, room):
                     return
-                if nav.failures >= 2 and p.on_ground and p.support == "oneway":
-                    nav = Nav([Target(col=sx, row=sr)], exact_last=False)
-                    for _ in range(6):
-                        yield Action(down=True)
-                    continue
                 if nav.failures >= 8:
                     return
                 yield nav.step(w, p, self.planner)
