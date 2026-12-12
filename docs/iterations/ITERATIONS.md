@@ -135,3 +135,6 @@ Each iteration: what changed, why, and the measured result. Results files live i
   (ENERGY_REST_PLAY; v3 benchmarks unchanged), v4 climbs get up to 4 energies (was 2), and in a
   non-dilemma room the buddy takes the other part if a two-person step hasn't moved on for 10-17 s
   (both waiting at the same spot).
+  Playtest after (scripted you k=0.9 + kind buddy, v4 seeds 0-3, 10 rooms): 3, 7, 10, 10 rooms cleared
+  (before: 2, 3, 2, 2 of 15). Still slow: seed 0 at boost_ledge (room 6) and seed 1 at hold_door/climb
+  (rooms 14-15); fast_exit, one_energy and stepping_stone take ~3 min with the scripted stand-in.
