@@ -7,24 +7,20 @@ your partner's head, punching your partner across gaps).
 
 ## Play
 
-    uv run buddy-play                    # a green PAL plays the first 10 puzzles with you, then
-                                         # BUDDY (trained on your play with the pal) takes over
-    uv run buddy-play --pal 0            # buddy from the start (learns from your past sessions)
-    uv run buddy-play --buddy scripted   # hand-written partner that knows every puzzle
-    uv run buddy-play --watch            # the bot plays both characters
+    scripts/play_buddy.sh [seed]         # the game: the mirroring buddy on the endless v4 tower
+    uv run buddy-play                    # the same (buddy "kind" mirrors you, model mirror_mlp)
     uv run buddy-play --seed 3           # a different tower
-    uv run buddy-play --style cozy       # art direction: classic (default) | cozy | neon | paper
-    uv run buddy-play --no-juice         # no dust, shake, hit-stop or intent flag
-    uv run buddy-play --rooms v2         # the shorter v2 rooms (clips in docs/rooms_v2/); harness.py and
-                                         # bench.py take --rooms v2 too
+    uv run buddy-play --buddy scripted   # hand-written partner that knows every puzzle (baseline)
+    uv run buddy-play --buddy skill      # the learned skill chooser (GRU + DAgger) as partner
+    uv run buddy-play --watch            # the bot plays both characters
+    uv run buddy-play --style neon       # art direction: cozy | classic | neon | paper
+    uv run buddy-play --rooms v1         # the original rooms (the report's frozen record)
 
-    scripts/play_buddy.sh [seed]         # the mirroring buddy on the v4 play tower (the default rooms)
-
-A/D or arrows: move. W/Up/Space: jump. J or X: punch (throws what you hold). E: wave (the
-buddy waves back if it likes you, turns its back if it sees you as a rival).
-Tab: swap characters (the buddy drives the other one; your takeover frames are the
-DAgger corrections). R: restart the section. Esc: quit (the session is saved to
-`data/sessions/<time>/`: every frame's full state + actions, PNGs, examples, model).
+A/D or arrows: move. W/Up/Space: jump (a tap is a full jump). S: drop through thin floors.
+J or X: punch / throw what you hold or your spare energy. E: wave (the buddy waves back if it likes
+you, turns its back if it sees you as a rival). R: restart the room. Esc: pause (R restart room,
+Q quit). Tab: swap characters. Your best height is kept in `data/record.json`; each session is saved
+to `data/sessions/<time>/` (every frame's state and actions; never committed).
 
 ## The v4 play tower (`--rooms v4`, the default for play)
 

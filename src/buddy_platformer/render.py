@@ -1039,7 +1039,7 @@ def hud_info(world: World, human: int, buddy: str, text: str = "") -> dict:
         "height": h, "best": world.best_height, "human": human, "frame": world.frame, "buddy": buddy,
         "zone": zones.title(zones.biome_at(h)), "quirk": None, "energy": None, "bond": None,
         "pos": (world.players[human].x + world.players[human].w / 2, world.players[human].y),
-        "keys2": ["A/D move  W jump  J punch", "E wave  Tab swap  R restart"],
+        "keys2": ["A/D move  W jump  J punch", "E wave  R restart  Esc pause"],
     }
     if getattr(world.level, "quirks", False):  # room set v4: each biome's climbs have a quirk
         ch = world.level.chunks[world.chunk_at(world.players[human])]
@@ -1051,7 +1051,7 @@ def hud_info(world: World, human: int, buddy: str, text: str = "") -> dict:
         info["text"] = f"{text}   Energy: you {tag(me)}, buddy {tag(bud)}"
         info["keys"] = "Down drop   J throw spare   Tab swap   B buddy   R restart"
         info["energy"] = [(me.energy / C.ENERGY_MAX, me.carry), (bud.energy / C.ENERGY_MAX, bud.carry)]
-        info["keys2"] = ["A/D move  W jump  S drop", "J punch / throw spare", "E wave  Tab swap  R restart"]
+        info["keys2"] = ["A/D move  W jump  S drop", "J punch / throw spare", "E wave  R restart  Esc pause"]
     return info
 
 
