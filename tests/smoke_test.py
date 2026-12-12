@@ -603,6 +603,21 @@ def test_life_is_render_only():
     assert go(False) == go(True)
 
 
+def test_box_cannot_be_cornered():
+    """box_button (v3/v4): a rock right behind the box, away from its button, so walking past the
+    box the wrong way can't shove it into the corner. v1 has no rocks."""
+    for rooms in ("v3", "v4"):
+        for seed in (200, 201, 203):
+            lv = build_tower(seed, rooms=rooms)
+            for ch in lv.chunks:
+                if ch["name"] != "box_button":
+                    continue
+                row = "".join(lv.map[ch["bottom"] - 1])
+                x, t = row.index("X"), row.index("r")
+                assert row[x - 1 if t > x else x + 1] == "o", f"{rooms} seed {seed}: {row}"
+    assert all("o" not in "".join(r) for r in build_tower(200).map), "v1 is frozen: no rocks"
+
+
 if __name__ == "__main__":
     tests = [(k, v) for k, v in list(globals().items()) if k.startswith("test_")]
     only = sys.argv[1:]

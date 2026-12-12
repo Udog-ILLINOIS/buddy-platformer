@@ -1000,6 +1000,13 @@ def place_rocks(grid: list, chunks: list) -> None:
             for c in (1, W - 2):
                 if grid[r][c] == "." and grid[r + 1][c] in "#-" and grid[r + 1][c + (1 if c == 1 else -1)] in "#-":
                     grid[r][c] = "o"
+            # a box whose button is on its own floor only ever has to go one way: a rock right behind
+            # it, so walking past it the other way can't shove it into the corner (box_button)
+            if "X" in grid[r] and "r" in grid[r]:
+                x, t = grid[r].index("X"), grid[r].index("r")
+                c = x - 1 if t > x else x + 1
+                if grid[r][c] == "." and grid[r + 1][c] in "#-":
+                    grid[r][c] = "o"
 
 
 def place_berries(seed: int, grid: list, chunks: list, climb_chance: float = 1.0) -> None:
