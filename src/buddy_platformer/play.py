@@ -21,6 +21,7 @@ Controls
 from __future__ import annotations
 
 import argparse
+import json
 from pathlib import Path
 
 import pygame
@@ -81,15 +82,102 @@ SOCIAL_SAY = {
 }
 
 
+RECORD = ROOT / "data" / "record.json"
+
+
+def load_record() -> dict:
+    try:
+        return json.loads(RECORD.read_text())
+    except (OSError, ValueError):
+        return {"best": 0, "runs": 0}
+
+
+def save_record(rec: dict, world) -> None:
+    rec = dict(rec, best=max(rec.get("best", 0), round(world.best_height)), runs=rec.get("runs", 0) + 1)
+    try:
+        RECORD.parent.mkdir(parents=True, exist_ok=True)
+        RECORD.write_text(json.dumps(rec))
+    except OSError:
+        pass
+
+
+def _card(win, renderer, lines, title=None):
+    """A dimmed screen with a cosy panel: title, then (text, big?) lines."""
+    import pygame
+
+    W, H = win.get_size()
+    veil = pygame.Surface((W, H), pygame.SRCALPHA)
+    veil.fill((20, 14, 30, 150))
+    win.blit(veil, (0, 0))
+    big = pygame.font.Font(None, 96)
+    f0, f1 = renderer.fonts()
+    imgs = [(big.render(title, True, (255, 236, 196)), 14)] if title else []
+    for text, strong in lines:
+        imgs.append(((f0 if strong else f1).render(text, True, (255, 236, 196) if strong else (236, 214, 190)), 8))
+    h = sum(i.get_height() + gap for i, gap in imgs) + 36
+    w = max(i.get_width() for i, _ in imgs) + 70
+    x, y = W / 2 - w / 2, H / 2 - h / 2
+    panel = getattr(renderer, "_panel", None)
+    if panel:
+        panel(win, (x, y, w, h))
+    else:
+        pygame.draw.rect(win, (60, 40, 50), (x, y, w, h), border_radius=10)
+    y += 18
+    for img, gap in imgs:
+        win.blit(img, (W / 2 - img.get_width() / 2, y))
+        y += img.get_height() + gap
+
+
+def title_screen(win, renderer, world, human, clock, record) -> bool:
+    """The tower behind a title card until a key is pressed. False = the window was closed."""
+    import pygame
+
+    t = 0
+    while True:
+        for e in pygame.event.get():
+            if e.type == pygame.QUIT:
+                return False
+            if e.type == pygame.KEYDOWN and t > 20:
+                return True
+        renderer.follow(world, human)
+        pygame.transform.scale(renderer.draw(world, human, False), win.get_size(), win)
+        blink = (t // 30) % 2 == 0
+        _card(win, renderer, [
+            ("climb the endless tower together", True),
+            ("buddy wants to reach the top too, and treats you the way you treat it", False),
+            ("share energy, wait, hold the door ... or don't", False),
+            ("", False),
+            ("A/D move   W jump   S drop   J punch / throw   E wave   R restart room   Esc pause", False),
+            (f"your record: {record.get('best', 0)} m   ({record.get('runs', 0)} climbs)" if record.get("runs") else "", False),
+            ("press any key" if blink else " ", True),
+        ], title="BUDDY")
+        pygame.display.flip()
+        clock.tick(C.FPS)
+        t += 1
+
+
+def pause_screen(win, renderer, world, human, record) -> None:
+    import pygame
+
+    pygame.transform.scale(renderer.draw(world, human, False), win.get_size(), win)
+    h = round(world.best_height)
+    _card(win, renderer, [
+        (f"best this climb: {h} m    record: {max(h, record.get('best', 0))} m", False),
+        ("", False),
+        ("Esc  resume      R  restart this room      Q  quit", True),
+    ], title="paused")
+    pygame.display.flip()
+
+
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--seed", type=int, default=0, help="which tower to build")
     ap.add_argument("--rooms", choices=["v1", "v2", "v3", "v4", "solo"], default="v4",
                     help="tower variant: v1 = the original rooms, v2 = the shorter rooms, solo = endless one-player climb")
-    ap.add_argument("--buddy", choices=["kind", "skill", "goal", "learned", "idle", "scripted"], default="skill",
+    ap.add_argument("--buddy", choices=["kind", "skill", "goal", "learned", "idle", "scripted"], default="kind",
                     help="who takes over when the pal leaves")
     ap.add_argument("--pal", type=int, default=0, help="puzzles the green pal plays with you first")
-    ap.add_argument("--skill-model", default="skill_gru_dag4", help="model file in data/models for --buddy skill")
+    ap.add_argument("--skill-model", default="skill_gru_v3_dag2", help="model file in data/models for --buddy skill")
     ap.add_argument("--social-model", default="social_gru",
                     help="learned social policy in data/models for --buddy kind (treats you as you treat it)")
     ap.add_argument("--mirror-model", default="mirror_mlp",
@@ -105,6 +193,7 @@ def main() -> None:
     ap.add_argument("--no-juice", action="store_true", help="no dust, shake, hit-stop or intent flag")
     ap.add_argument("--no-log", action="store_true")
     ap.add_argument("--frames", type=int, default=0, help=argparse.SUPPRESS)  # smoke tests
+    ap.add_argument("--no-title", action="store_true", help="skip the title screen")
     ap.add_argument("--sim-human", action="store_true", help=argparse.SUPPRESS)  # bot plays "you" (tests)
     args = ap.parse_args()
 
@@ -214,10 +303,26 @@ def main() -> None:
 
     sim = None
     running = True
+    record = load_record()
+    paused = False
+    if not (args.frames or args.watch or args.no_title):
+        running = title_screen(window, renderer, world, human, clock, record)
     while running:
         for e in pygame.event.get():
-            if e.type == pygame.QUIT or (e.type == pygame.KEYDOWN and e.key == pygame.K_ESCAPE):
+            if e.type == pygame.QUIT:
                 running = False
+            elif e.type == pygame.KEYDOWN and e.key == pygame.K_ESCAPE:
+                paused = not paused
+            elif paused:
+                if e.type == pygame.KEYDOWN and e.key == pygame.K_q:
+                    running = False
+                elif e.type == pygame.KEYDOWN and e.key == pygame.K_r:
+                    paused = False
+                    ck = world.chunk_at(world.players[human])
+                    world.reset_chunk(ck)
+                    renderer.follow(world, human, snap=True)
+                    flash, flash_t = "Section restarted", 60
+                continue
             elif e.type == pygame.KEYDOWN and e.key == pygame.K_TAB:
                 human = 1 - human
                 if log:
@@ -243,6 +348,10 @@ def main() -> None:
             elif e.type == pygame.KEYDOWN and e.key == pygame.K_F1:
                 debug = not debug
 
+        if paused:
+            pause_screen(window, renderer, world, human, record)
+            clock.tick(C.FPS)
+            continue
         if renderer.take_hitstop():  # a punch landed: hold the picture a few frames (the sim just waits)
             clock.tick(C.FPS)
             continue
@@ -385,6 +494,7 @@ def main() -> None:
         if args.frames and world.frame >= args.frames:
             running = False
 
+    save_record(record, world)
     if log:
         log.close()
         if learner:
