@@ -299,7 +299,7 @@ def cmd_run(a):
     with ProcessPoolExecutor(a.workers) as ex:
         for name in split_models(a.models):
             h = model_hash(name)
-            for mode in (["self"] if name in ("scripted", "idle") or "+" in name else a.modes.split(",")):
+            for mode in (["self"] if name == "scripted" or "+" in name else a.modes.split(",")):
                 for seed in _seeds(a.seeds):
                     for k in range(n_puzzles(a.rooms)):
                         if (name, mode, seed, k, h) not in done:
