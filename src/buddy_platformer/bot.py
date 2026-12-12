@@ -314,6 +314,12 @@ class Nav:
                 for b in w.boxes)
             if not blocked:
                 return Action(left=d < 0, right=d > 0)
+            if p.on_ground and any(abs((b.y + b.h) - (p.y + p.h)) < 3
+                                   and 0 < (center_x(b) - center_x(p)) * d < (b.w + p.w) / 2 + T
+                                   for b in w.boxes):
+                # a box right in the way on this floor: hop over it (as a person would), don't shove it
+                self.seq = [Action(jump=True, left=d < 0, right=d > 0)] * 24 + [Action(left=d < 0, right=d > 0)] * 6
+                return self.seq.pop(0)
         seq = planner.plan(w, p.id, t, partner_action, self.climb)
         if seq is None and t.head_of is None and self.failures % 3 == 0:
             seq = self.detour(w, p, t, planner, partner_action)
