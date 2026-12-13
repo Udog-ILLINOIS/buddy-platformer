@@ -94,7 +94,7 @@ def episode(job: dict) -> dict:
 
             agent = PlanAgent(net, w, me, seed=rs, temperature=job.get("temperature", 1.0), **job.get("agent", {}))
         else:
-            agent = MimicAgent(net, w, me, seed=rs, temperature=job.get("temperature", 1.0))
+            agent = MimicAgent(net, w, me, seed=rs, temperature=job.get("temperature", 1.0), **job.get("agent", {}))
     if job["who"] == "person" or job.get("teacher"):
         person = make_person(w, me, target, seed=rs * 7 + 2)
         if job["start"]:

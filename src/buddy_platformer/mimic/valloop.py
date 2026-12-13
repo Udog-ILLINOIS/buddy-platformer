@@ -55,6 +55,32 @@ def run(who, model=None, workers=6, frames=VAL_FRAMES, temperature=1.0, agent=No
     return episode_stats(list(zip([u for u, _ in js], run_many([j for _, j in js], workers))))
 
 
+def c2st(wm, wp, seed=0):
+    """Two-sample test: balanced accuracy of a classifier telling mimic clips from person clips (30 s
+    behaviour signatures), 5-fold. 50% = indistinguishable, 100% = always told apart."""
+    from sklearn.linear_model import LogisticRegression
+    from sklearn.model_selection import StratifiedKFold, cross_val_score
+
+    wm, wp = np.asarray(wm, float), np.asarray(wp, float)
+    if len(wm) < 5 or len(wp) < 5:
+        return float("nan")
+    X = np.vstack([wm, wp])
+    y = np.r_[np.ones(len(wm)), np.zeros(len(wp))]
+    X = (X - X.mean(0)) / (X.std(0) + 1e-6)
+    cv = StratifiedKFold(5, shuffle=True, random_state=seed)
+    return float(cross_val_score(LogisticRegression(max_iter=2000), X, y, cv=cv, scoring="balanced_accuracy").mean())
+
+
+def coverage(m_events: dict, p_events: dict, floor=0.5, share=0.25):
+    """Of the kinds of action this person does (>= floor per minute), the fraction the mimic also does at
+    >= share of the person's rate: does it keep every skill, not just the common ones?"""
+    kinds = [k for k, v in p_events.items() if v >= floor]
+    if not kinds:
+        return float("nan"), []
+    missing = [k for k in kinds if m_events.get(k, 0.0) < share * p_events[k]]
+    return 1 - len(missing) / len(kinds), missing
+
+
 def compare(m, p):
     us = sorted(set(m) & set(p))
     pm = sum(m[u]["progress"] for u in us)
@@ -67,10 +93,16 @@ def compare(m, p):
     ev = sorted({k for u in us for k in list(m[u]["events"]) + list(p[u]["events"])})
     events = {k: [round(float(np.mean([m[u]["events"].get(k, 0) for u in us])), 2),
                   round(float(np.mean([p[u]["events"].get(k, 0) for u in us])), 2)] for k in ev}
+    acc = c2st([w for u in us for w in m[u]["windows"]], [w for u in us for w in p[u]["windows"]])
+    match = float(np.clip(1 - (acc - 0.5) / 0.5, 0, 1))  # 100% = a classifier can't tell them apart
+    covs = [coverage(m[u]["events"], p[u]["events"]) for u in us]
+    cov = float(np.nanmean([c for c, _ in covs])) if covs else float("nan")
+    missing = sorted({k for _, ks in covs for k in ks})
     tm = sum(m[u].get("team_progress", 0) for u in us)
     tp = sum(p[u].get("team_progress", 0) for u in us)
     return {"ratio": pm / max(1, pp), "mimic_progress": pm, "person_progress": pp, "gap": gap,
             "team_ratio": tm / max(1, tp), "metric": "own",
+            "match": match, "coverage": cov, "missing": missing,
             "sig": sig, "events": events}
 
 
@@ -93,7 +125,9 @@ def score(model, tag, workers=6, frames=VAL_FRAMES, temperature=1.0, note="", ag
           f" team {100 * row['team_ratio']:.0f}%"
           f"  style gap {row['gap']:.2f}  moving {s['moving'][0]:.2f}/{s['moving'][1]:.2f}"
           f"  turns/min {s['turns/min'][0]:.0f}/{s['turns/min'][1]:.0f}  jumps/min {s['jumps/min'][0]:.0f}/{s['jumps/min'][1]:.0f}"
-          f"  interacts/min {s['interacts/min'][0]:.1f}/{s['interacts/min'][1]:.1f}  ({time.time() - t0:.0f}s)", flush=True)
+          f"  interacts/min {s['interacts/min'][0]:.1f}/{s['interacts/min'][1]:.1f}"
+          f"  | match {100 * row['match']:.0f}%  coverage {100 * row['coverage']:.0f}%"
+          f"{' missing ' + ','.join(row['missing']) if row['missing'] else ''}  ({time.time() - t0:.0f}s)", flush=True)
     return row
 
 
@@ -101,7 +135,9 @@ def board():
     rows = [json.loads(ln) for ln in open(BOARD)] if BOARD.exists() else []
     rows = [r for r in rows if r.get("metric") == "own"]  # older rows counted the team's climb
     for r in sorted(rows, key=lambda r: -r["ratio"]):
-        print(f"{100 * r['ratio']:5.0f}%  gap {r['gap']:5.2f}  eps {r.get('episodes', 16):3d}  {r['tag']:<34} {r['note']}")
+        mt = f"{100 * r['match']:4.0f}%" if "match" in r else "   - "
+        cv = f"{100 * r['coverage']:4.0f}%" if "coverage" in r else "   - "
+        print(f"climb {100 * r['ratio']:4.0f}%  match {mt}  coverage {cv}  gap {r['gap']:5.2f}  eps {r.get('episodes', 16):3d}  {r['tag']:<34} {r['note'][:40]}")
 
 
 def main(argv=None):

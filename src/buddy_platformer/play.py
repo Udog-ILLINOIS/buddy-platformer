@@ -124,7 +124,8 @@ def main() -> None:
 
     human, bud = 0, 1
     world = World(load_level(seed=args.seed, rooms=args.rooms), seed=args.seed)
-    data = DataPort({"seed": args.seed, "rooms": args.rooms, "buddy": bud}, args.data_port)
+    who = {"buddy_kind": args.buddy, **({"model": str(args.model)} if args.buddy == "mimic" else {})}
+    data = DataPort({"seed": args.seed, "rooms": args.rooms, "buddy": bud, **who}, args.data_port)
     control = ControlPort(args.control_port)
     proc = start_buddy(args.buddy, args.model)
     rec = None if (args.no_record or args.frames or args.sim_human) else start_recorder(args.data_port)

@@ -226,6 +226,26 @@ def fit_style(net: StylePolicy, train: Data, val: Data | None, steps=6000, lr=1e
 
 
 @torch.no_grad()
+def recency_frames(data: Data, seat_w, n, rng=None):
+    """Up to n frame indices drawn from the seats in proportion to seat_w x length (in play order within
+    each seat, evenly spaced): how much of each game goes into the style vector."""
+    w = np.asarray(seat_w, float) * data.lens
+    share = np.floor(n * w / w.sum()).astype(int)
+    out = [st + np.linspace(0, ln - 1, min(k, ln)).astype(int)
+           for st, ln, k in zip(data.starts, data.lens, share) if k > 0]
+    return np.concatenate(out) if out else np.zeros(0, int)
+
+
+def weighted_windows(data: Data, rng, n, length, seat_w):
+    """n windows of `length` consecutive frames, seats chosen in proportion to seat_w x length."""
+    ok = np.where(data.lens >= length)[0]
+    w = np.asarray(seat_w, float)[ok] * data.lens[ok]
+    si = ok[rng.choice(len(ok), n, p=w / w.sum())]
+    st = data.starts[si] + rng.integers(0, data.lens[si] - length + 1)
+    idx = torch.from_numpy(st[:, None] + np.arange(length)[None])
+    return data.x[idx], {k: v[idx] for k, v in data.y.items()}
+
+
 def personalize(net: StylePolicy, data: Data, idx, watch_w=1.0, device="cpu", max_frames=8192):
     """z from the given frames of one person (subsampled evenly if there are many)."""
     net.eval()
@@ -247,7 +267,8 @@ def personalize(net: StylePolicy, data: Data, idx, watch_w=1.0, device="cpu", ma
 
 
 def fit_z(net: StylePolicy, data: Data, idx, z0=None, steps=150, lr=0.05, watch_w=1.0, device="cpu", seed=0,
-          batch=512):
+          batch=512, seat_w=None):
+    """seat_w: a weight per seat of `data` (e.g. recency: newer games count more); None = equal."""
     """Fit only the style vector to a person's frames, the network frozen (a style vector found by
     gradient descent, as in the individual-behaviour work on chess / Rocket League). Starts from the
     encoder's z (z0), or 0. A small pull towards z0 keeps it from running off on little data."""
@@ -262,7 +283,9 @@ def fit_z(net: StylePolicy, data: Data, idx, z0=None, steps=150, lr=0.05, watch_
     try:
         for _ in range(steps):
             if net.recurrent:  # windows of consecutive frames (the data here is one person's)
-                x, y = data.windows(rng, max(1, batch // 128), min(128, int(data.lens.max())))
+                L = min(128, int(data.lens.max()))
+                x, y = (weighted_windows(data, rng, max(1, batch // 128), L, seat_w) if seat_w is not None
+                        else data.windows(rng, max(1, batch // 128), L))
                 x, y = x.to(device), {k: v.to(device) for k, v in y.items()}
                 logits, _ = net(x, z=z.expand(len(x), -1))
             else:

@@ -27,7 +27,11 @@ T = C.TILE
 
 
 class MimicAgent:
-    def __init__(self, net, world: World, me: int, temperature: float = 1.0, seed: int = 0, device="cpu"):
+    def __init__(self, net, world: World, me: int, temperature: float = 1.0, seed: int = 0, device="cpu", hold: int = 0):
+        """hold > 0: common random numbers for the move key (see plan.PlanAgent): the draw is kept for
+        `hold` frames, so the move changes only where the model's probabilities do. Each frame's
+        distribution is exactly the model's; only the frame-to-frame dithering of independent draws goes."""
+        self.hold, self.u, self.u_frame = hold, None, -10 ** 9
         self.net, self.w, self.me = net.eval(), world, me
         self.smap = StaticMap(world.level)
         self.h = None
@@ -45,7 +49,11 @@ class MimicAgent:
         lg, self.h = self.net(torch.from_numpy(x)[None, None].to(self.device), self.h)
         pm, pp = probs(lg[0, 0].cpu() / self.temp)
         pmn = pm.numpy().astype(np.float64)
-        move = int(self.rng.choice(3, p=pmn / pmn.sum()))
+        pmn = pmn / pmn.sum()
+        f = self.w.frame
+        if not (self.hold and f - self.u_frame < self.hold):
+            self.u, self.u_frame = self.rng.random(), f
+        move = int(np.searchsorted(np.cumsum(pmn), self.u * 0.999999))
         ppn = pp.numpy().astype(np.float64)
         jump, act, down = (self.rng.random(3) < ppn)
         bits = np.array([jump, act, down], np.float64)

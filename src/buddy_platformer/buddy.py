@@ -38,7 +38,15 @@ def mimic_brain(world: World, me: int, path: str):
     from .mimic.rollout import MimicAgent
 
     torch.set_num_threads(1)
-    return MimicAgent(_load(path), world, me).act  # (a style model's z, if saved with it, comes along)
+    import os
+
+    hold = int(os.environ.get("BUDDY_MIMIC_HOLD", "8"))  # held draws: no frame-to-frame dithering
+    net = _load(path)
+    if getattr(net, "kind", "") == "plan":
+        from .mimic.plan import PlanAgent
+
+        return PlanAgent(net, world, me, hold=hold).act
+    return MimicAgent(net, world, me, hold=hold).act  # (a style model's z, if saved with it, comes along)
 
 
 def drop_plans(obj, depth: int = 0, seen=None) -> None:
