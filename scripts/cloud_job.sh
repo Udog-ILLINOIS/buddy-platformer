@@ -14,7 +14,7 @@ NP=$(nproc 2>/dev/null || sysctl -n hw.ncpu)
 J=$(( NP > 1 ? NP - 1 : 1 ))
 T0=$(date +%s)
 say() { echo "== $* ($(( ($(date +%s) - T0) / 60 )) min)"; }
-if [ -x .venv/bin/python ]; then PY=.venv/bin/python
+if [ -x .venv/bin/python ] && .venv/bin/python -c "import numpy, torch, pygame" 2>/dev/null; then PY=.venv/bin/python
 elif command -v uv >/dev/null; then uv sync -q && PY=.venv/bin/python
 else python3 -m venv .venv && .venv/bin/pip install -q -e . && PY=.venv/bin/python; fi
 say "setup done, $NP cores"
@@ -32,9 +32,17 @@ LOG=data/mimic/logs; mkdir -p $LOG cloud_models cloud_reports
 [ -f data/mimic/cache/.complete ] || { $PY -m buddy_platformer.mimic.dataset --jobs $J > $LOG/dataset.log 2>&1 && touch data/mimic/cache/.complete; }
 say "cache built"
 cmd=("$@"); [ "${cmd[0]}" = python ] && cmd[0]=$PY
-"${cmd[@]}" --workers $J --threads $NP 2>&1 | tee cloud_reports/$TAG.log | grep -E "^\[|Traceback|Error" || true
+set +e
+"${cmd[@]}" --workers $J --threads $NP > cloud_reports/$TAG.log 2>&1
+RC=$?
+set -e
+grep -E "^\[|Traceback|Error" cloud_reports/$TAG.log || true
+# nothing is pushed unless the run finished and produced a model and a validation row
+[ $RC -eq 0 ] || { say "training failed (exit $RC): not pushing"; exit $RC; }
+ls data/mimic/models/${TAG}*.pt >/dev/null 2>&1 || { say "no model produced: not pushing"; exit 1; }
+grep -q "\"tag\": \"$TAG" data/results/mimic_leaderboard.jsonl || { say "no validation row: not pushing"; exit 1; }
 say "training + validation done"
-cp data/mimic/models/${TAG}*.pt cloud_models/ 2>/dev/null || true
+cp data/mimic/models/${TAG}*.pt cloud_models/
 git checkout -q -b cloud/$TAG
 git add data/results/mimic_leaderboard.jsonl cloud_models cloud_reports
 git -c user.name="Udog-ILLINOIS" -c user.email="187222119+Udog-ILLINOIS@users.noreply.github.com" \
