@@ -7,7 +7,7 @@
   same actions and resets replays the game exactly (the simulation is deterministic).
 
   CONTROL port (default 47002), a controller -> the game: drives the buddy.
-  {"f": frame, "l": 0/1, "r": 0/1, "j": 0/1, "i": 0/1, "d": 0/1}  plus optional "say": text, "bond": 0..1.
+  {"f": frame, "l": 0/1, "r": 0/1, "j": 0/1, "i": 0/1, "d": 0/1}
   "f" is the frame the action is meant for. The game waits a few ms for it each frame; an action that
   arrives late is dropped, and the buddy stands still that frame.
 
@@ -73,9 +73,9 @@ class DataPort:
             self.clients.append(c)
 
     def send(self, msg: dict) -> None:
+        self._accept()  # before this line joins the history: a new listener gets it once, live
         replay = {k: msg[k] for k in ("f", "a", "reset") if k in msg}
         self.history.append((json.dumps(replay, separators=(",", ":")) + "\n").encode())
-        self._accept()
         if not self.clients:
             return
         line = (json.dumps(msg, separators=(",", ":")) + "\n").encode()
@@ -99,7 +99,6 @@ class ControlPort:
         self.srv = _server(port)
         self.conn: socket.socket | None = None
         self.buf = b""
-        self.say, self.bond = "", None
 
     @property
     def connected(self) -> bool:
@@ -145,10 +144,6 @@ class ControlPort:
                     m = json.loads(ln)
                 except ValueError:
                     continue
-                if "say" in m:
-                    self.say = m["say"]
-                if "bond" in m:
-                    self.bond = m["bond"]
                 if m.get("f") == frame:
                     found = Action(left=bool(m.get("l")), right=bool(m.get("r")), jump=bool(m.get("j")),
                                    punch=bool(m.get("i")), down=bool(m.get("d")))

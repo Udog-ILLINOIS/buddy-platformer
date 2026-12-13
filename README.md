@@ -16,7 +16,7 @@ your partner's head, punching your partner across gaps).
 **Moves.** A/D or arrows: move. W/Up/Space: jump (a tap is a full jump). S/Down: drop through the
 thin platform you stand on. J, X or E: **interact**:
 throw what you hold (a key, a spare energy), else punch your partner or a box in front of you (or flip
-a lever), else wave (the buddy waves back if it likes you, turns its back if it sees you as a rival).
+a lever), else wave (the buddy turns to look at you).
 R restarts the room, Esc pauses (Q quits). Your best height is kept in `data/record.json`.
 
 **Three pieces** (`ports.py`, local TCP, one JSON object per line):
@@ -26,7 +26,7 @@ R restarts the room, Esc pauses (Q quits). Your best height is kept in `data/rec
   "ev": events, "s": compact state}`; room restarts as `{"f", "reset"}`. A new listener first gets
   `{"hello": {seed, rooms, buddy}}` and the replay so far, so it can rebuild the exact game
   (`World(load_level(seed, rooms))` stepped with the same actions: the simulation is deterministic).
-- **the control port** (47002): `{"f": frame, "l", "r", "j", "i"}` (+ optional `"say"`, `"bond"`)
+- **the control port** (47002): `{"f": frame, "l", "r", "j", "i", "d"}` (+ optional `"say"`)
   drives the buddy. A move that arrives late is dropped and the buddy stands still that frame.
 
 The built-in buddy (`buddy.py`) is just one such client, started by the game as its own process: it

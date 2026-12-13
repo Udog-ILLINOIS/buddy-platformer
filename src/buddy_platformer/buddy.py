@@ -1,9 +1,9 @@
 """The buddy as its own process: listens on the game's data port, keeps an exact copy of the game
 (same level, same actions -> same world), and plays its character through the control port.
 
-  python -m buddy_platformer.buddy                 the kind buddy (mirrors how you treat it)
-  python -m buddy_platformer.buddy --kind scripted the plain scripted partner
-  python -m buddy_platformer.buddy --kind idle
+  python -m buddy_platformer.buddy                 the scripted partner
+  python -m buddy_platformer.buddy --kind idle     stands still
+  python -m buddy_platformer.buddy --kind mimic --model data/mimic/models/<name>.pt   a learned mimic
 
 Any other program can take its place: see ports.py for the protocol.
 """
@@ -11,55 +11,41 @@ from __future__ import annotations
 
 import argparse
 import time
-from pathlib import Path
 
 from .levels import load_level
 from .ports import Client, action_to_list, list_to_action
 from .world import Action, World
 
-MODELS = Path(__file__).resolve().parents[2] / "data" / "models"
-
-
 def make_brain(kind: str, world: World, me: int, a):
-    """-> (act(), extras()) for this kind of buddy."""
+    """-> act(): the buddy's keys for the frame the game is about to play."""
     if kind == "idle":
-        return (lambda: Action()), (lambda: {})
-    if kind == "scripted":
-        from .bot import ScriptedBot
+        return lambda: Action()
+    if kind == "mimic":
+        return mimic_brain(world, me, a.model)
+    from .bot import ScriptedBot
 
-        bot = ScriptedBot(world, control=(me,))
-        act = lambda: bot.act()[me] or Action()
-        act.bot = bot
-        return act, (lambda: {"say": bot.say() or ""})
-    from .mirror import CountsPredictor, GRUPredictor, MirrorPolicy, OpportunityTracker
-    from .mirror_persona import MirrorChooser, attach
-    from .personas import Director, PersonaBot
-
-    bot = PersonaBot(world, me, kindness=0.5, reciprocity=0.0, seed=a.seed, director=Director(world, control=(me,)))
-    mfile = MODELS / f"{a.mirror_model}.pkl"
-    pred = GRUPredictor(mfile) if mfile.exists() and a.mirror_model != "counts" else CountsPredictor()
-    mp = MirrorPolicy(pred, partner=1 - me, gain=a.mirror_gain)
-    tracker = OpportunityTracker()
-    attach(bot, tracker, MirrorChooser(mp))
-    bot.clumsy = a.clumsy
-    seen = [0]
-
-    def act():
-        return bot.act(None, me) or Action()
-
-    def after_step(events):
-        tracker.update(world, events)
-        new, seen[0] = tracker.decisions[seen[0]:], len(tracker.decisions)
-        if new:
-            mp.feed(new)
-
-    def extras():
-        say = mp.say if mp.say and world.frame - mp.say_t < 200 else (bot.dir.bot.say() or "")
-        return {"say": say, "bond": round(mp.friendliness(), 3)}
-
-    act.after_step = after_step
+    bot = ScriptedBot(world, control=(me,))
+    act = lambda: bot.act()[me] or Action()
     act.bot = bot
-    return act, extras
+    return act
+
+
+def mimic_brain(world: World, me: int, path: str):
+    """A learned model plays the buddy (mimic/): it presses what the person it learned from would."""
+    import torch
+
+    from .mimic.models import Policy
+    from .mimic.rollout import MimicAgent
+    from .mimic.style import StylePolicy
+
+    ck = torch.load(path, map_location="cpu")
+    kind = ck["kind"]
+    net = StylePolicy(kind.split("-", 1)[1], ck["d_in"]) if kind.startswith("style-") else Policy(kind, ck["d_in"])
+    net.load_state_dict(ck["state"])
+    if "z" in ck:  # a style model with the person's z baked in
+        net.z = ck["z"]
+    torch.set_num_threads(1)
+    return MimicAgent(net, world, me).act
 
 
 def drop_plans(obj, depth: int = 0, seen=None) -> None:
@@ -87,10 +73,8 @@ def drop_plans(obj, depth: int = 0, seen=None) -> None:
 
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--kind", choices=["kind", "scripted", "idle"], default="kind")
-    ap.add_argument("--mirror-model", default="mirror_mlp")
-    ap.add_argument("--mirror-gain", type=float, default=1.5)
-    ap.add_argument("--clumsy", type=float, default=0.6)
+    ap.add_argument("--kind", choices=["scripted", "idle", "mimic"], default="scripted")
+    ap.add_argument("--model", default="data/mimic/models/mimic.pt", help="for --kind mimic")
     ap.add_argument("--connect-timeout", type=float, default=20.0)
     a = ap.parse_args()
 
@@ -107,9 +91,8 @@ def main() -> None:
     a.seed = h["seed"]
     me = h["buddy"]
     world = World(load_level(seed=h["seed"], rooms=h["rooms"]), seed=h["seed"])
-    act, extras = make_brain(a.kind, world, me, a)
-    after = getattr(act, "after_step", None)
-    last_extra, sent = {}, {}
+    act = make_brain(a.kind, world, me, a)
+    sent = {}
     stale = started = False
     brain_root = getattr(act, "bot", None)
     while not cl.closed:
@@ -122,22 +105,18 @@ def main() -> None:
                 continue  # (cannot happen with an in-order stream; ignore rather than desync)
             if started and sent.pop(m["f"], None) != m["a"][me]:
                 stale = True  # the game played this frame without our move (we were late or thinking)
-            ev = world.step([list_to_action(m["a"][0]), list_to_action(m["a"][1])])
-            if after:
-                after(ev)
+            world.step([list_to_action(m["a"][0]), list_to_action(m["a"][1])])
         if not msgs:
             continue
         if stale:
             drop_plans(brain_root)
             stale = False
         # caught up with the game: decide for the frame it is about to play
-        x = extras()
         move = act()
         sent = {k: v for k, v in sent.items() if k >= world.frame - 2}
         sent[world.frame] = action_to_list(move)
         started = True
-        cl.act(world.frame, move, **{k: v for k, v in x.items() if last_extra.get(k) != v})
-        last_extra = x
+        cl.act(world.frame, move)
 
 
 if __name__ == "__main__":

@@ -725,6 +725,9 @@ def continual_report(a):
 
 
 def main():
+    from .world import legacy_social
+
+    legacy_social()  # the kindness benchmark scores social acts (the game does not)
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = ap.add_subparsers(dest="cmd", required=True)
     t = sub.add_parser("task")

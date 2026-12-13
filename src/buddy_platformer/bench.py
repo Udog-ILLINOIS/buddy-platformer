@@ -350,6 +350,9 @@ def cmd_report(a):
 
 
 def main():
+    from .world import legacy_social
+
+    legacy_social()  # the kindness benchmark scores social acts (the game does not)
     ap = argparse.ArgumentParser()
     sub = ap.add_subparsers(dest="cmd", required=True)
     p = sub.add_parser("run")

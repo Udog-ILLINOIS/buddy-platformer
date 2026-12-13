@@ -82,6 +82,9 @@ def _job(a):
 
 
 def main() -> None:
+    from buddy_platformer.world import legacy_social
+
+    legacy_social()  # the kindness benchmark scores social acts (the game does not)
     ap = argparse.ArgumentParser()
     ap.add_argument("--seeds", default="200-202")
     ap.add_argument("--rooms", type=int, default=10, help="puzzle rooms per tower (the first 10 = one of each kind)")

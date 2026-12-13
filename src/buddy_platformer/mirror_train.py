@@ -461,6 +461,9 @@ def evaluate(seqs, prior, nets=None):
 
 
 def main():
+    from .world import legacy_social
+
+    legacy_social()  # the kindness benchmark scores social acts (the game does not)
     ap = argparse.ArgumentParser()
     sub = ap.add_subparsers(dest="cmd", required=True)
     c = sub.add_parser("collect")

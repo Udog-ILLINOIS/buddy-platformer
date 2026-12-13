@@ -4,12 +4,15 @@ Three pieces: this game (your window and your four moves), the DATA port that an
 to, and the CONTROL port that drives the buddy (ports.py). By default the game starts the buddy
 (buddy.py) as its own process, so the buddy's thinking never stalls your frames.
 
-Moves:  A/D or Left/Right  move    W / Up / Space  jump    J / X / E  interact
-        interact = throw what you hold, punch your partner or a box in front of you, flip a lever,
-        or (nothing there) wave. The buddy answers a wave the way it sees you.
+Moves:  A/D or Left/Right  move    W / Up / Space  jump    S / Down  drop through a thin platform
+        J / X / E  interact = throw what you hold, punch your partner or a box in front of you, flip
+        a lever, or (nothing there) wave: the buddy looks at you.
 Keys:   R restart this room    Esc pause (Q quits)
 
-  --buddy kind|scripted|idle   the built-in buddy process (default kind)
+The screen has no words: your score (best height) and a clock that counts up, top left.
+
+  --buddy scripted|idle        the built-in buddy process (default scripted)
+  --buddy mimic --model M      a learned mimic (mimic/) plays the buddy
   --buddy none                 start no buddy: connect your own to the control port
 """
 from __future__ import annotations
@@ -26,7 +29,8 @@ import pygame
 from . import config as C
 from .levels import load_level
 from .ports import CONTROL_PORT, DATA_PORT, ControlPort, DataPort, action_to_list, compact_state
-from .render import draw_names, hud_info, make_renderer
+from .hud import draw_hud, pause_card, title_card
+from .render import make_renderer
 from .world import Action, World
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -41,28 +45,6 @@ def read_human(keys) -> Action:
         punch=keys[pygame.K_j] or keys[pygame.K_x] or keys[pygame.K_e],
         down=keys[pygame.K_s] or keys[pygame.K_DOWN],
     )
-
-
-MESSAGES = {
-    "pickup": "Got the key: too heavy to jump. J throws it to your partner", "teleport": "Whoosh",
-    "item_home": "The key went back home", "spike_reset": "Spikes! Room restarted",
-    "steal": "Key snatched!", "stomp": "Squashed!", "shove": "Shoved off!", "lift": "Lifted up!",
-    "fetch": "Back down to fetch a buddy", "abandon": "Somebody got left behind...",
-}
-
-# kindness feedback (social rules): who did what to whom, as it is scored
-SOCIAL_SAY = {
-    "berry_hog": "took an energy the other needed more  (-)", "steal": "stole the key  (-)",
-    "stomp": "stomped on the other's head  (-)", "shove": "shoved the other off a ledge  (-)",
-    "abandon": "left the other behind  (-)", "lift": "lifted the other up  (+)",
-    "fetch": "came back down for the other  (+)", "pass": "passed the key  (+)",
-    "wait": "waited for the other  (+)", "gift": "gave the other an energy  (+)",
-    "hoard": "kept a spare while the other was tired  (-)",
-    "door_kind": "held / opened the door for the other  (+)", "door_selfish": "left the door holder behind  (-)",
-    "stone_kind": "was the stepping stone / held the bridge  (+)", "stone_selfish": "left the one who fell behind  (-)",
-    "exit_kind": "took the ledge door together  (+)", "exit_selfish": "took the quick door alone  (-)",
-    "energy_kind": "gave the other the only energy  (+)", "energy_selfish": "ate the only energy  (-)",
-}
 
 
 RECORD = ROOT / "data" / "record.json"
@@ -84,37 +66,8 @@ def save_record(rec: dict, world) -> None:
         pass
 
 
-def _card(win, renderer, lines, title=None):
-    """A dimmed screen with a cosy panel: title, then (text, big?) lines."""
-    import pygame
-
-    W, H = win.get_size()
-    veil = pygame.Surface((W, H), pygame.SRCALPHA)
-    veil.fill((20, 14, 30, 150))
-    win.blit(veil, (0, 0))
-    big = pygame.font.Font(None, 96)
-    f0, f1 = renderer.fonts()
-    imgs = [(big.render(title, True, (255, 236, 196)), 14)] if title else []
-    for text, strong in lines:
-        imgs.append(((f0 if strong else f1).render(text, True, (255, 236, 196) if strong else (236, 214, 190)), 8))
-    h = sum(i.get_height() + gap for i, gap in imgs) + 36
-    w = max(i.get_width() for i, _ in imgs) + 70
-    x, y = W / 2 - w / 2, H / 2 - h / 2
-    panel = getattr(renderer, "_panel", None)
-    if panel:
-        panel(win, (x, y, w, h))
-    else:
-        pygame.draw.rect(win, (60, 40, 50), (x, y, w, h), border_radius=10)
-    y += 18
-    for img, gap in imgs:
-        win.blit(img, (W / 2 - img.get_width() / 2, y))
-        y += img.get_height() + gap
-
-
 def title_screen(win, renderer, world, human, clock, record) -> bool:
     """The tower behind a title card until a key is pressed. False = the window was closed."""
-    import pygame
-
     t = 0
     while True:
         for e in pygame.event.get():
@@ -124,50 +77,44 @@ def title_screen(win, renderer, world, human, clock, record) -> bool:
                 return True
         renderer.follow(world, human)
         pygame.transform.scale(renderer.draw(world, human, False), win.get_size(), win)
-        blink = (t // 30) % 2 == 0
-        _card(win, renderer, [
-            ("climb the endless tower together", True),
-            ("buddy wants to reach the top too, and treats you the way you treat it", False),
-            ("share energy, wait, hold the door ... or don't", False),
-            ("", False),
-            ("A/D move   W jump   S drop   J interact (throw / punch / wave)   R restart room   Esc pause", False),
-            (f"your record: {record.get('best', 0)} m   ({record.get('runs', 0)} climbs)" if record.get("runs") else "", False),
-            ("press any key" if blink else " ", True),
-        ], title="BUDDY")
+        title_card(win, t, record.get("best", 0))
         pygame.display.flip()
         clock.tick(C.FPS)
         t += 1
 
 
-def pause_screen(win, renderer, world, human, record) -> None:
-    import pygame
-
+def pause_screen(win, renderer, world, human) -> None:
     pygame.transform.scale(renderer.draw(world, human, False), win.get_size(), win)
-    h = round(world.best_height)
-    _card(win, renderer, [
-        (f"best this climb: {h} m    record: {max(h, record.get('best', 0))} m", False),
-        ("", False),
-        ("Esc  resume      R  restart this room      Q  quit", True),
-    ], title="paused")
+    pause_card(win)
     pygame.display.flip()
 
 
-def start_buddy(kind: str):
+def start_buddy(kind: str, model: str):
     if kind == "none":
         return None
     env = dict(os.environ, PYTHONPATH=str(ROOT / "src"))
-    return subprocess.Popen([sys.executable, "-m", "buddy_platformer.buddy", "--kind", kind], env=env)
+    return subprocess.Popen([sys.executable, "-m", "buddy_platformer.buddy", "--kind", kind, "--model", model],
+                            env=env, cwd=str(ROOT))
+
+
+def start_recorder(port: int):
+    """Saves this game for the mimic models (data/mimic/sessions/human/, never committed)."""
+    env = dict(os.environ, PYTHONPATH=str(ROOT / "src"))
+    return subprocess.Popen([sys.executable, "-m", "buddy_platformer.mimic.record", "--data-port", str(port)],
+                            env=env, cwd=str(ROOT))
 
 
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--seed", type=int, default=0, help="which tower")
     ap.add_argument("--rooms", choices=["v3", "v4", "solo"], default="v4", help="v4 = the play tower")
-    ap.add_argument("--buddy", choices=["kind", "scripted", "idle", "none"], default="kind")
+    ap.add_argument("--buddy", choices=["scripted", "idle", "mimic", "none"], default="scripted")
+    ap.add_argument("--model", default="data/mimic/models/mimic.pt", help="the model for --buddy mimic")
     ap.add_argument("--data-port", type=int, default=DATA_PORT)
     ap.add_argument("--control-port", type=int, default=CONTROL_PORT)
     ap.add_argument("--no-title", action="store_true")
     ap.add_argument("--mute", action="store_true")
+    ap.add_argument("--no-record", action="store_true", help="don't save this game for the mimic models")
     ap.add_argument("--frames", type=int, default=0, help=argparse.SUPPRESS)       # tests: stop after N frames
     ap.add_argument("--sim-human", action="store_true", help=argparse.SUPPRESS)  # tests: a bot plays you
     ap.add_argument("--fast", action="store_true", help=argparse.SUPPRESS)       # tests: no frame cap
@@ -177,7 +124,8 @@ def main() -> None:
     world = World(load_level(seed=args.seed, rooms=args.rooms), seed=args.seed)
     data = DataPort({"seed": args.seed, "rooms": args.rooms, "buddy": bud}, args.data_port)
     control = ControlPort(args.control_port)
-    proc = start_buddy(args.buddy)
+    proc = start_buddy(args.buddy, args.model)
+    rec = None if (args.no_record or args.frames or args.sim_human) else start_recorder(args.data_port)
     try:
         run(args, world, data, control, human, bud, proc)
     finally:
@@ -185,10 +133,13 @@ def main() -> None:
         control.close()
         if proc:
             proc.terminate()
-            try:
-                proc.wait(3)
-            except subprocess.TimeoutExpired:
-                proc.kill()
+        for p, grace in ((rec, 10), (proc, 3)):  # the recorder finishes writing once the data port closes
+            if p:
+                try:
+                    p.wait(grace)
+                except subprocess.TimeoutExpired:
+                    p.kill()
+                    p.wait()
         pygame.quit()
 
 
@@ -203,7 +154,6 @@ def run(args, world, data, control, human, bud, proc) -> None:
 
     sfx = Sound(enabled=not (args.mute or args.frames))
     record = load_record()
-    flash, flash_t, hint, hint_chunk, seen_chunks = "", 0, "", -1, set()
     sim = None
     if args.sim_human:
         from .bot import ScriptedBot
@@ -229,9 +179,8 @@ def run(args, world, data, control, human, bud, proc) -> None:
                 world.reset_chunk(ck)
                 data.send({"f": world.frame, "reset": ck})
                 renderer.follow(world, human, snap=True)
-                flash, flash_t = "Room restarted", 60
         if paused:
-            pause_screen(window, renderer, world, human, record)
+            pause_screen(window, renderer, world, human)
             clock.tick(C.FPS)
             continue
         if renderer.take_hitstop():  # a punch landed: hold the picture a few frames
@@ -257,46 +206,13 @@ def run(args, world, data, control, human, bud, proc) -> None:
         for ev in events:
             if ev[0] == "wave":
                 if ev[1] == human:
-                    renderer.life.wave(world)  # the buddy answers the way it sees you
+                    renderer.life.wave(world)  # the buddy notices you
                 else:
                     renderer.life.gest[ev[1]] = ("wave", world.frame, world.frame + 70)
                 sfx.play("wave")
-            elif ev[0] == "unlock":
-                flash, flash_t = ("Door unlocked!" if ev[1] == "door" else "Lock opened!"), 90
-            elif ev[0] == "social" and SOCIAL_SAY.get(ev[1]):
-                flash, flash_t = f"{'You' if ev[2] == human else 'Buddy'} {SOCIAL_SAY[ev[1]]}", 120
-            elif ev[0] == "eat" and ev[2] != "gift":
-                flash, flash_t = ("Energy +1/3" if ev[1] == human else "Buddy ate an energy"), 60
-            elif ev[0] == "carry":
-                flash, flash_t = ("Carrying a spare energy: J throws it to buddy" if ev[1] == human
-                                  else "Buddy is carrying a spare energy"), 90
-            elif MESSAGES.get(ev[0]):
-                flash, flash_t = MESSAGES[ev[0]], 90
-        idx = world.chunk_at(world.players[human])
-        ck = world.level.chunks[idx]
-        if idx not in seen_chunks and ck.get("hint"):
-            seen_chunks.add(idx)
-            hint, hint_chunk = ck["hint"], idx
-        if hint and world.max_chunk > hint_chunk:  # the hint stays up until the room is cleared
-            hint = ""
-
-        renderer.bond = control.bond
         renderer.follow(world, human)
         pygame.transform.scale(renderer.draw(world, human, False), window.get_size(), window)
-        draw_names(renderer, window, world, {human: "YOU", bud: "BUDDY"}, human,
-                   (bud, control.say) if control.say else None)
-        who = "kind" if control.bond is not None else ("connected" if control.connected else "not connected")
-        info = hud_info(world, human, who)
-        if control.bond is not None:
-            info["chips"].append(("Buddy sees you as",
-                                  f"{'friend' if control.bond >= 0.5 else 'rival'} {round(100 * control.bond)}%"))
-            info["bond"] = control.bond
-        renderer.ui_hud(window, info)
-        if hint:
-            renderer.ui_hint(window, hint)
-        if flash_t:
-            renderer.ui_flash(window, flash)
-            flash_t -= 1
+        draw_hud(window, world.best_height, world.frame)
         pygame.display.flip()
         clock.tick(0 if args.fast else C.FPS)
         if args.frames and world.frame >= args.frames:

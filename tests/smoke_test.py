@@ -289,7 +289,12 @@ def social_mini(rows, social=True):
 
 
 def test_social_rules():
-    """Steal, stomp, lift, berries and the kindness tracker (level flag `social`); off without it."""
+    """Steal, stomp, lift, berries and the kindness tracker (level flag `social`); off without it.
+    The tracker is for the legacy kindness benchmark only: the game itself scores nothing."""
+    import buddy_platformer.world as wm
+
+    assert World(build_tower(1, rooms="v4"), seed=1).social is None or wm.TRACK_SOCIAL, "the game scores nothing"
+    wm.legacy_social()
     room = ["#..........#", "#..........#", "#..........#", "#.12.K.....#", "############"]
     for social in (True, False):
         w = social_mini(room, social)
@@ -380,6 +385,9 @@ def choices(ev) -> list:
 def test_dilemma_rooms():
     """The four dilemma rooms of v3: each tells who chose what (["dilemma", kind, pid, choice]),
     the tracker scores it, and the slow way out always exists."""
+    import buddy_platformer.world as wm
+
+    wm.legacy_social()
     from buddy_platformer.bench import run_puzzle
     from buddy_platformer.bot import feet_row
     from buddy_platformer.chunks import TEACH_ORDER_V3

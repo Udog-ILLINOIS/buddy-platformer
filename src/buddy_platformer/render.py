@@ -210,7 +210,6 @@ class Renderer:
 
     def tick(self, world: World) -> None:
         """Once per simulated frame: move particles and spot what just happened."""
-        self.life.bond = self.bond
         self.life.tick(world, self)
         if not self.juice or self._ticked == world.frame:
             return

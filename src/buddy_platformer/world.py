@@ -3,6 +3,7 @@ training, evaluation, bots and replay. Same start state + same actions = same fr
 from __future__ import annotations
 
 import math
+import os
 import random
 from dataclasses import dataclass
 
@@ -18,6 +19,18 @@ WIRE_CHARS = {
 }
 STATIC = set("#-BOScH^o")
 PLAYER_ONLY = {"B": 0, "O": 1}  # colored platforms: only that player can stand on them
+
+
+# The kindness tracker (social.py) scores what the two players do to each other. The game does not
+# use it (nothing in play is good or bad); only the legacy kindness benchmark turns it on
+# (legacy_social(), which also sets BUDDY_TRACK_SOCIAL=1 for its worker processes).
+TRACK_SOCIAL = os.environ.get("BUDDY_TRACK_SOCIAL") == "1"
+
+
+def legacy_social() -> None:
+    global TRACK_SOCIAL
+    os.environ["BUDDY_TRACK_SOCIAL"] = "1"
+    TRACK_SOCIAL = True
 
 
 @dataclass
@@ -274,9 +287,10 @@ class World:
         self.dilemmas: dict[int, dict] = {}
         self.dil: dict[int, dict] = {}
         if self.social_rules:
-            from .social import Kindness
+            if TRACK_SOCIAL:  # the old kindness benchmark only: the game itself scores nothing
+                from .social import Kindness
 
-            self.social = Kindness()
+                self.social = Kindness()
             self.dilemmas = {i: ch["dilemma"] for i, ch in enumerate(lv.chunks) if ch.get("dilemma")}
             for r, row in enumerate(lv.map):
                 for c, ch in enumerate(row):
