@@ -7,31 +7,46 @@ your partner's head, punching your partner across gaps).
 
 ## Play
 
-    scripts/play_buddy.sh [seed]         # the game: the mirroring buddy on the endless v4 tower
-    uv run buddy-play                    # the same
+    scripts/play_buddy.sh [seed]         # the game: the scripted buddy on the endless v4 tower
     uv run buddy-play --seed 3           # a different tower
-    uv run buddy-play --buddy scripted   # hand-written partner that knows every puzzle (baseline)
+    uv run buddy-play --buddy mimic      # the learned mimic plays the buddy (see "Mimic" below)
     uv run buddy-play --buddy none       # no built-in buddy: drive it yourself over the control port
+
+The screen has no words: your score (best height) and a clock that counts up. Nothing in the game
+says what is good or bad: there is no kindness score.
 
 **Moves.** A/D or arrows: move. W/Up/Space: jump (a tap is a full jump). S/Down: drop through the
 thin platform you stand on. J, X or E: **interact**:
 throw what you hold (a key, a spare energy), else punch your partner or a box in front of you (or flip
-a lever), else wave (the buddy turns to look at you).
+a lever), else wave: "hey, over here / let's go" (the buddy turns to look at you). **Hold** interact
+to say "watch me": the buddy watches you, and the mimic models count those moments more.
 R restarts the room, Esc pauses (Q quits). Your best height is kept in `data/record.json`.
+Every game is recorded for the mimic (`data/mimic/sessions/human/`, local only; `--no-record` to skip).
 
 **Three pieces** (`ports.py`, local TCP, one JSON object per line):
 
 - **the game** (`play.py`): your window and your moves. It never waits more than a few ms on the buddy.
-- **the data port** (47001): every frame, `{"f", "a": both players' [left, right, jump, interact],
+- **the data port** (47001): every frame, `{"f", "a": both players' [left, right, jump, interact, down],
   "ev": events, "s": compact state}`; room restarts as `{"f", "reset"}`. A new listener first gets
   `{"hello": {seed, rooms, buddy}}` and the replay so far, so it can rebuild the exact game
   (`World(load_level(seed, rooms))` stepped with the same actions: the simulation is deterministic).
-- **the control port** (47002): `{"f": frame, "l", "r", "j", "i", "d"}` (+ optional `"say"`)
-  drives the buddy. A move that arrives late is dropped and the buddy stands still that frame.
+- **the control port** (47002): `{"f": frame, "l", "r", "j", "i", "d"}` drives the buddy. A move that arrives late is dropped and the buddy stands still that frame.
 
 The built-in buddy (`buddy.py`) is just one such client, started by the game as its own process: it
 replays the data port into its own copy of the world and plans there, so its thinking never stalls
 your frames. Write your own with `ports.Client` (see `buddy.py`, ~100 lines).
+
+## Mimic: a buddy that plays like you (`mimic/`)
+
+Learned from raw key presses only, from scratch, with no notion of good or bad anywhere. Method:
+[docs/results/MIMIC_METHOD.md](docs/results/MIMIC_METHOD.md); results: [docs/results/MIMIC.md](docs/results/MIMIC.md).
+
+    uv run buddy-play                                  # play a few games (each is recorded)
+    python -m buddy_platformer.mimic.personal          # your style vector z from your games
+    uv run buddy-play --buddy mimic                    # the buddy now plays like you
+
+Rerun the research: `scripts/run_mimic.sh data scratch style watch continual dagger gail report`
+(synthetic people stand in for players so every claim has a ground truth).
 
 ## The v4 play tower (`--rooms v4`, the default for play)
 
@@ -99,5 +114,10 @@ on the spot the buddy is heading for.
   the bot's jump planner does the moving. Retrains in a child process while you play
 - `learn.py` the older per-frame key-press learner (a baseline)
 - `evaluate.py` trains every model on your logs and lets each play both characters
-- `play.py` the game; `ports.py` the data and control ports; `buddy.py` the built-in buddy process
+- `play.py` the game; `ports.py` the data and control ports; `buddy.py` the built-in buddy process;
+  `hud.py` the wordless HUD
+- `mimic/` learning to play like a person: `session.py` / `record.py` (play logs), `users.py` /
+  `synth.py` (synthetic people), `dataset.py`, `models.py` (prior, logreg, MLP, CNN, GRU),
+  `style.py` (style encoder), `continual.py`, `closed.py` / `dagger.py` / `gail.py` (closed loop:
+  DAgger teacher-student, GAIL + PPO actor-critic), `experiments.py`, `personal.py`
 - `render.py` (classic look, juice, HUD), `styles.py` (cozy / neon / paper), `heights.py` (cozy's biomes by altitude), `logger.py`, `harness.py`, `simulate.py` (research tools)
