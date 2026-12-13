@@ -637,6 +637,19 @@ class Renderer:
         pygame.draw.polygon(s, glow, [(ax - 4, ay), (ax + 4, ay), (ax, ay + 5)])
         pygame.draw.rect(s, glow, (ax - 1, ay - 5, 3, 5))
 
+    def draw_solo_mark(self, s, r, cy, charge):
+        """The solo door (v5): an hourglass over it, and a bar beside it that fills while you wait."""
+        x, y, w, h = r[0], r[1] - cy, r[2], r[3]
+        cx, top = x + w // 2, y - 9
+        col = (240, 214, 150)
+        pygame.draw.polygon(s, col, [(cx - 3, top), (cx + 3, top), (cx, top + 3)])
+        pygame.draw.polygon(s, col, [(cx - 3, top + 6), (cx + 3, top + 6), (cx, top + 3)])
+        bx = x + w + 2
+        pygame.draw.rect(s, (40, 32, 28), (bx, y + 2, 3, h - 4))
+        fill = int((h - 4) * max(0.0, min(1.0, charge)))
+        if fill:
+            pygame.draw.rect(s, col, (bx, y + 2 + (h - 4) - fill, 3, fill))
+
     def draw_teleporter_end(self, s, tp, end, cy: int, frame: int, charge: float) -> None:
         rx, ry, rw, rh = Teleporter.door_rect(end)
         x, y = rx, ry - cy
@@ -866,6 +879,8 @@ class Renderer:
                     if p.tele_charge and r[0] <= cx <= r[0] + r[2] and r[1] <= cyy <= r[1] + r[3]:
                         charge = max(charge, p.tele_charge / world.door_frames(tp, end))
                 self.draw_teleporter_end(s, tp, end, cy, fr, charge)
+                if getattr(tp, "slow", False) and end == tp.a:
+                    self.draw_solo_mark(s, r, cy, charge)
 
         for ch in getattr(world, "chutes", ()):
             if world.chute_open(ch):

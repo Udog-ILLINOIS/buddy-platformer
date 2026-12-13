@@ -684,10 +684,30 @@ HINTS.update({
 # v4 (the play tower, build_v4): the v3 rooms and teaching order, endless, biome quirks in the climbs
 TEACH_ORDER_V4 = TEACH_ORDER_V3[:5] + [spring_gate] + TEACH_ORDER_V3[5:]
 ROOMS_V4 = list(TEACH_ORDER_V4)
-ROOM_SETS = {"v1": TEACH_ORDER, "v2": TEACH_ORDER_V2, "v3": TEACH_ORDER_V3, "v4": TEACH_ORDER_V4}
-THROW_CAP_ROOMS = ("v3", "v4", "solo")  # room sets played with the short key throw
-SOCIAL_ROOMS = ("v3", "v4", "solo")     # room sets with the social rules (levels.Level.social) and berries
-QUIRK_ROOMS = ("v4",)                   # room sets whose climbs take their biome's quirk (zones.py)
+ROOM_SETS = {"v1": TEACH_ORDER, "v2": TEACH_ORDER_V2, "v3": TEACH_ORDER_V3, "v4": TEACH_ORDER_V4,
+             "v5": TEACH_ORDER_V4}
+THROW_CAP_ROOMS = ("v3", "v4", "v5", "solo")  # room sets played with the short key throw
+SOCIAL_ROOMS = ("v3", "v4", "v5", "solo")     # room sets with the social rules (levels.Level.social) and berries
+QUIRK_ROOMS = ("v4", "v5")                    # room sets whose climbs take their biome's quirk (zones.py)
+
+
+def add_solo_door(b: CB) -> CB:
+    """v5: every puzzle room can be done alone, just slower. A slow door ("Y") stands in a bottom corner
+    (reachable from the floor) and takes config.SOLO_DOOR_FRAMES of standing in it; it comes out on top
+    of the room's ceiling ("y", over solid slab, next to the room's own way out). Teamwork stays faster."""
+    h = b.h
+    col = next((c for c in (1, W - 2) if b.g[h - 2][c] == "." and b.g[h - 3][c] == "."), None)
+    if col is None:
+        raise ValueError(f"{b.name}: no free corner for the solo door")
+    # where the room's own way out is: its exit door, or the opening in the ceiling
+    outs = [c for c in range(W) if b.above[c] == "t"] or [c for c in range(1, W - 1) if b.g[0][c] != "#"] or [W // 2]
+    target = outs[0]
+    spots = sorted((c for c in range(1, W - 1) if b.above[c] == "." and b.g[0][c] == "#"), key=lambda c: abs(c - target))
+    if not spots:
+        raise ValueError(f"{b.name}: no free spot on the ceiling for the solo door's exit")
+    b.put(col, h - 2, "Y").put(spots[0], -1, "y")
+    b.solo_door = (col, h - 2)
+    return b
 
 
 # ---------------------------------------------------------------------------
@@ -795,8 +815,8 @@ def build_tower(seed: int = 0, n_puzzles: int = 40, rooms: str = "v1") -> Level:
     """rooms: "v1" = the default tower, "v2" = the shorter rooms of TEACH_ORDER_V2."""
     if rooms == "solo":
         return build_solo(seed)
-    if rooms == "v4":
-        return build_v4(seed)
+    if rooms in ("v4", "v5"):
+        return build_v4(seed, solo=rooms == "v5")
     teach = TEACH_ORDER if rooms == "v1" else ROOM_SETS[rooms]
     pool = ALL_PUZZLES if rooms == "v1" else teach
     rng = random.Random(seed)
@@ -830,7 +850,7 @@ def build_tower(seed: int = 0, n_puzzles: int = 40, rooms: str = "v1") -> Level:
 V4_PUZZLES = 150  # ~4,500 tiles: hours of climbing (the tower is built up front, in ~0.1 s)
 
 
-def build_v4(seed: int, n_puzzles: int = V4_PUZZLES) -> Level:
+def build_v4(seed: int, n_puzzles: int = V4_PUZZLES, solo: bool = False) -> Level:
     """The polished play tower: the v3 rules and teaching order, then every room comes out of a
     shuffled bag (all of them before any repeats, never the same room twice in a row), and each
     climb takes the quirk of the biome it is in (zones.py: springy glade, gusty cliffs, drifting
@@ -854,6 +874,8 @@ def build_v4(seed: int, n_puzzles: int = V4_PUZZLES) -> Level:
                 if bag[0]().name == last_name:  # never the same room twice in a row
                     bag.append(bag.pop(0))
             p = bag.pop(0)()
+        if solo:  # v5 = v4 + a slow solo door in every room (no rng used: same tower otherwise)
+            add_solo_door(p)
         if rng.random() < 0.5:
             p = p.mirrored()
         last_name = p.name
@@ -874,7 +896,7 @@ def build_v4(seed: int, n_puzzles: int = V4_PUZZLES) -> Level:
                     f.g[h - 1][c] = "."
         sequence += [f, p]
         height += f.h + p.h
-    return assemble(seed, sequence, "v4")
+    return assemble(seed, sequence, "v5" if solo else "v4")
 
 
 def build_solo(seed: int, n: int = 400) -> Level:
@@ -981,7 +1003,7 @@ def assemble(seed: int, sequence: list, rooms: str = "v1") -> Level:
                 grid[r][c] = ch
     social = rooms in SOCIAL_ROOMS
     if social:
-        place_berries(seed, grid, chunks, climb_n=4 if rooms == "v4" else 2)  # v4 climbs: fuel for the way up
+        place_berries(seed, grid, chunks, climb_n=4 if rooms in ("v4", "v5") else 2)  # v4 climbs: fuel for the way up
         place_rocks(grid, chunks)
     return Level(name=f"tower_s{seed}" if rooms == "v1" else f"tower_{rooms}_s{seed}", seed=seed, map=["".join(r) for r in grid], chunks=chunks,
                  platforms=platforms, throw_cap=rooms in THROW_CAP_ROOMS,

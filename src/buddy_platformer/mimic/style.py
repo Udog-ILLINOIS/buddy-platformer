@@ -225,7 +225,6 @@ def fit_style(net: StylePolicy, train: Data, val: Data | None, steps=6000, lr=1e
     return net
 
 
-@torch.no_grad()
 def recency_frames(data: Data, seat_w, n, rng=None):
     """Up to n frame indices drawn from the seats in proportion to seat_w x length (in play order within
     each seat, evenly spaced): how much of each game goes into the style vector."""
@@ -246,6 +245,7 @@ def weighted_windows(data: Data, rng, n, length, seat_w):
     return data.x[idx], {k: v[idx] for k, v in data.y.items()}
 
 
+@torch.no_grad()
 def personalize(net: StylePolicy, data: Data, idx, watch_w=1.0, device="cpu", max_frames=8192):
     """z from the given frames of one person (subsampled evenly if there are many)."""
     net.eval()

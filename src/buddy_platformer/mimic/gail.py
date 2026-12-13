@@ -14,6 +14,7 @@
 from __future__ import annotations
 
 import argparse
+import copy
 import json
 import time
 
@@ -140,7 +141,12 @@ def run(a):
     for it in range(1, a.iters + 1):
         t0 = time.time()
         net.eval()
-        zs = {u: person_z(net, train, u, dev) for u in users}
+        # style vectors on the CPU: on the Apple GPU, 92 people x 8192 frames ran out of memory
+        cpu_net = copy.deepcopy(net).to("cpu")
+        zs = {u: person_z(cpu_net, train, u, "cpu") for u in users}
+        del cpu_net
+        if dev == "mps":
+            torch.mps.empty_cache()
         cur = MODELS / f"gail_{tag}_cur.pt"
         save_model(net, cur, train.d_in)
         jobs = []

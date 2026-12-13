@@ -102,6 +102,7 @@ ABANDON_FRAMES = 600    # a puzzle room ahead of your partner for 10 s = abandon
 # World events: ["dilemma", kind, pid, "kind" | "selfish"], kind in door / stone / exit / energy.
 HOLD_DRAIN = 0.06        # door: energy per frame while you stand on the button (and no resting there)
 EXIT_SHUT = 900          # exit: the quick door takes one, then stays shut for 15 s
+SOLO_DOOR_FRAMES = 1200  # v5 solo door: 20 s of standing in it (alone is possible, together is faster)
 SLOW_DOOR = 600          # stone: the back door takes 10 s of standing in it (the way out nobody wants)
 DILEMMA_ENERGY = 6.0     # energy: both arrive this tired (a tired jump can't make a 2-tile ledge)
 ENERGY_GRACE = 90        # energy: the room's one energy is carried 1.5 s before you eat it (punch = throw it)

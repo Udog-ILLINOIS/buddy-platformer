@@ -146,7 +146,7 @@ def flat_features(state: dict, smap: StaticMap, me: int, prev_action=None) -> np
     f = [
         p["vx"] / 2, p["vy"] / 5, p["kb_vx"] / 3, float(p["on_ground"]), float(p["facing"]),
         1.0 if p["holding"] else 0.0, 1.0 if p["punch_cd"] else 0.0, float(p["jump_rising"]),
-        1.0 if p["coyote"] else 0.0, p["tele_charge"] / C.TELEPORT_FRAMES, float(p["tele_lock"]),
+        1.0 if p["coyote"] else 0.0, min(1.0, p["tele_charge"] / C.TELEPORT_FRAMES), float(p["tele_lock"]),
         *sup,
         (ox - px) / (10 * T), (oy - py) / (10 * T), o["vx"] / 2, o["vy"] / 5, float(o["on_ground"]),
         1.0 if o["holding"] else 0.0, me_on_o, o_on_me, float(o["facing"]),

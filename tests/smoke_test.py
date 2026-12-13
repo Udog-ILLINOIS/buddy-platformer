@@ -800,6 +800,29 @@ def test_mimic_synthetic_session_replays():
     synth.OUT = old
 
 
+
+def test_every_room_solo():
+    """v5 (the play tower): every puzzle room can be left alone through its slow solo door: walk to it
+    along the floor and wait. Two towers, the first 15 rooms of each (every room template, mirrored or not)."""
+    from buddy_platformer import config as C
+    from buddy_platformer.levels import load_level
+    from buddy_platformer.world import Action, World
+
+    for seed in (0, 3):
+        lv = load_level(seed=seed, rooms="v5")
+        for ck in [i for i, c in enumerate(lv.chunks) if c["kind"] == "puzzle"][:15]:
+            w = World(load_level(seed=seed, rooms="v5"), seed=seed)
+            w.reset_chunk(ck)
+            (tp,) = [t for t in w.teleporters if t.slow and t.chunk == ck]
+            p, col, top = w.players[0], tp.a[0] + 0.5, lv.chunks[ck]["top"]
+            for _ in range(C.SOLO_DOOR_FRAMES + 600):
+                cx = (p.x + p.w / 2) / C.TILE
+                w.step([Action(left=cx > col + 0.3, right=cx < col - 0.3), Action()])
+                if (p.y + p.h) / C.TILE <= top + 1.01:
+                    break
+            assert (p.y + p.h) / C.TILE <= top + 1.01, f"seed {seed}: {lv.chunks[ck]['name']} can't be left alone"
+
+
 if __name__ == "__main__":
     tests =[(k, v) for k, v in list(globals().items()) if k.startswith("test_")]
     only = sys.argv[1:]

@@ -13,6 +13,7 @@ Map legend (one char per 16x16 tile):
   Z  lock: solid until someone carrying the key touches it (key is used up)
   K  key   X  box
   T  teleporter entrance   D  locked entrance (needs the key)   t  exit
+  Y  solo door (v5): stand in it ~20 s to come out at its y (on the ceiling): alone works, together is faster
      (paired in order within a chunk; works both ways)
   1 2  player spawns   .  empty
   b  berry (social levels only): no collision, picked up by touching it, never respawns

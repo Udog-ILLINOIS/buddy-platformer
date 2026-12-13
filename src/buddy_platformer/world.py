@@ -183,6 +183,7 @@ class Teleporter:
     a: tuple
     b: tuple
     locked: bool = False
+    slow: bool = False  # v5 solo door: takes config.SOLO_DOOR_FRAMES to go through from its entrance
     shut: int = 0  # a dilemma room's quick door: frames until it lets someone through again
 
     @staticmethod
@@ -219,6 +220,7 @@ class World:
         self.locks: dict[int, list[tuple[int, int]]] = {}  # chunk -> Z tiles (while locked)
         self.wires: dict[str, dict] = {}
         tele_parts: dict[int, dict[str, list]] = {}
+        solo_parts: dict[int, dict[str, list]] = {}
         spawns: dict[str, tuple[int, int]] = {}
         for r, row in enumerate(lv.map):
             ck = self.chunk_of_row[r]
@@ -242,6 +244,9 @@ class World:
                 elif ch in "TDt":
                     parts = tele_parts.setdefault(ck, {"in": [], "out": []})
                     parts["out" if ch == "t" else "in"].append((c, r, ch == "D"))
+                elif ch in "Yy":  # solo doors pair among themselves (they don't shift the T/t pairing)
+                    parts = solo_parts.setdefault(ck, {"in": [], "out": []})
+                    parts["out" if ch == "y" else "in"].append((c, r))
         for i, k in enumerate("12"):
             x, y = spawn_xy(*spawns[k], C.PLAYER_W, C.PLAYER_H)
             self.players.append(Player("player", i, x, y, C.PLAYER_W, C.PLAYER_H, spawn=(x, y)))
@@ -249,6 +254,9 @@ class World:
         for ck, parts in sorted(tele_parts.items()):
             for (ac, ar, locked), (bc, br, _) in zip(parts["in"], parts["out"]):
                 self.teleporters.append(Teleporter(len(self.teleporters), ck, (ac, ar), (bc, br), locked))
+        for ck, parts in sorted(solo_parts.items()):
+            for (ac, ar), (bc, br) in zip(parts["in"], parts["out"]):
+                self.teleporters.append(Teleporter(len(self.teleporters), ck, (ac, ar), (bc, br), slow=True))
         # door lookup by grid cell (a door covers its column, rows r-1..r; +1 row for the inclusive edge)
         self.tp_cells: dict = {}
         # boxes and keys by section (their section never changes): only the nearby ones are simulated
@@ -1012,6 +1020,8 @@ class World:
 
     def door_frames(self, tp: Teleporter, end) -> int:
         """Frames to stand in this end of a door before it takes you (a dilemma room's slow back door: long)."""
+        if tp.slow and end == tp.a:
+            return C.SOLO_DOOR_FRAMES
         d = self.dilemmas.get(tp.chunk)
         if d is not None and "slow" in d and end == tp.a and list(tp.a) == list(d["slow"]):
             return C.SLOW_DOOR
