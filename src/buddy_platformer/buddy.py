@@ -40,13 +40,14 @@ def mimic_brain(world: World, me: int, path: str):
     torch.set_num_threads(1)
     import os
 
-    hold = int(os.environ.get("BUDDY_MIMIC_HOLD", "8"))  # held draws: no frame-to-frame dithering
     net = _load(path)
+    # held draws (see plan.PlanAgent): they cure the plan model's dithering (validation: 23% -> better
+    # style, same climb) but over-smooth recurrent models (GAIL: 36% climb -> 26%), so only plan models
     if getattr(net, "kind", "") == "plan":
         from .mimic.plan import PlanAgent
 
-        return PlanAgent(net, world, me, hold=hold).act
-    return MimicAgent(net, world, me, hold=hold).act  # (a style model's z, if saved with it, comes along)
+        return PlanAgent(net, world, me, hold=int(os.environ.get("BUDDY_MIMIC_HOLD", "8"))).act
+    return MimicAgent(net, world, me, hold=int(os.environ.get("BUDDY_MIMIC_HOLD", "0"))).act
 
 
 def drop_plans(obj, depth: int = 0, seen=None) -> None:
