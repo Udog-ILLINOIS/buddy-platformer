@@ -11,6 +11,9 @@ mimic should pick up:
   hop        while waiting, little hops (chance per frame)
   wave       while waiting, waves at the partner (chance per frame)
   fidget     while waiting, steps a little left/right and back
+  answer     when the partner waves ("hey, over here" / "let's go"): chance to come over to them
+             (sometimes waving back first) for 1-2.5 s. Waves are how the two talk: people wave
+             while they wait (habit `wave`), and partners who answer come to them
   spam       extra jump taps while running
   clumsy     the persona's own slips: hesitates, mistimes jumps, wanders (personas.fumble)
   teach      share of the time they hold interact to say "watch me" (see below)
@@ -44,6 +47,7 @@ class Style:
     hop: float = 0.0
     wave: float = 0.0
     fidget: float = 0.0
+    answer: float = 0.0
     spam: float = 0.0
     clumsy: float = 0.0
     teach: float = 0.0
@@ -61,7 +65,7 @@ def sample_style(rng: random.Random) -> Style:
     return Style(
         coop=rng.random(),
         lag=rng.choice((0, 0, 2, 4, 6)),
-        hop=habit(0.5, 0.01, 0.05), wave=habit(0.5, 0.004, 0.02), fidget=habit(0.5, 0.01, 0.04),
+        hop=habit(0.5, 0.01, 0.05), wave=habit(0.5, 0.004, 0.02), fidget=habit(0.5, 0.01, 0.04), answer=habit(0.75, 0.3, 0.9),
         spam=habit(0.4, 0.005, 0.02), clumsy=rng.uniform(0.0, 0.5),
         teach=habit(0.7, 0.15, 0.45), sloppy=habit(0.8, 0.2, 0.5),
     )
@@ -92,6 +96,7 @@ class SynthUser:
         self.queue: deque = deque([Action()] * style.lag)
         self.still = 0               # frames the script has had me idle
         self.habit_until, self.habit_action = 0, Action()
+        self.answer_until, self.wave_back = 0, False
         self.teaching = False
         self.teach_until = 0
         self.prev = Action()
@@ -131,7 +136,22 @@ class SynthUser:
         a = Action(a.left, a.right, a.jump, a.punch, a.down)
         idle = not (a.left or a.right or a.jump or a.punch or a.down)
         self.still = self.still + 1 if idle and p.on_ground else 0
-        if f < self.habit_until:
+        o = w.players[1 - self.pid]
+        if o.wave_t == 0 and s.answer > 0 and not on_duty(w, p) and self.rng.random() < s.answer:
+            self.answer_until = f + self.rng.randint(60, 150)  # "over here": go to them
+            self.wave_back = self.rng.random() < 0.3
+        if f < self.answer_until and not on_duty(w, p):
+            dx = (o.x + o.w / 2) - (p.x + p.w / 2)
+            if self.wave_back and not p.prev_punch:
+                self.wave_back = False
+                a = Action(punch=True)
+            elif abs(dx) > 1.5 * T:
+                a = Action(left=dx < 0, right=dx > 0, jump=a.jump)
+            else:
+                a = Action()
+                self.answer_until = f  # arrived
+            idle = False
+        elif f < self.habit_until:
             a = Action(**vars(self.habit_action)) if idle else a
             if not idle:
                 self.habit_until = 0

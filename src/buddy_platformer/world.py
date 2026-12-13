@@ -94,6 +94,7 @@ class Player(Body):
     prev_punch: bool = False
     punch_cd: int = 0
     punch_timer: int = 0
+    wave_t: int = 10 ** 6  # frames since this player last waved (anyone can see a wave)
     holding: str | None = None  # e.g. "key0"
     tele_charge: int = 0
     tele_lock: bool = False  # just arrived: must step out of the door first
@@ -746,6 +747,7 @@ class World:
             elif not in_reach and lever is None:  # nothing to throw, punch or flip: wave
                 p.punch_timer = 0
                 ev.append(["wave", p.id])
+                p.wave_t = -1  # 0 after this step's tick
             else:
                 ev.append(["punch", p.id])
                 for t in self.players + self.boxes:
@@ -1370,6 +1372,8 @@ class World:
             self.best_height = max(self.best_height, self.height_of(p))
         if self.social is not None:  # reads the step, never changes it
             ev.extend(self.social.update(self, ev))
+        for p in self.players:
+            p.wave_t = min(p.wave_t + 1, 10 ** 6)
         self.frame += 1
         return ev
 
@@ -1395,7 +1399,7 @@ class World:
                     "facing": p.facing, "coyote": p.coyote, "jump_buffer": p.jump_buffer,
                     "jump_rising": p.jump_rising, "prev_jump": p.prev_jump, "prev_punch": p.prev_punch,
                     "punch_cd": p.punch_cd, "punch_timer": p.punch_timer, "holding": p.holding,
-                    "tele_charge": p.tele_charge, "tele_lock": p.tele_lock,
+                    "tele_charge": p.tele_charge, "tele_lock": p.tele_lock, "wave_t": p.wave_t,
                     "chunk": self.chunk_at(p), "height": self.height_of(p),
                 }
                 for p in self.players

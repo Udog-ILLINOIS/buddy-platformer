@@ -166,6 +166,8 @@ def flat_features(state: dict, smap: StaticMap, me: int, prev_action=None) -> np
     for q in plats:
         f += [(q["x"] + q["w"] / 2 - px) / (10 * T), (q["y"] - py) / (10 * T), q["dx"], q["dy"], 1.0]
     f += [0.0] * 5 * (2 - len(plats))
+    # a wave is how the two talk: how recently each one waved (1 = this frame, fading over ~1 s)
+    f += [float(np.exp(-o.get("wave_t", 10 ** 6) / 60)), float(np.exp(-p.get("wave_t", 10 ** 6) / 60))]
     patch = tile_patch(state, smap, me)
     return np.concatenate([np.asarray(f, np.float32), patch.reshape(-1).astype(np.float32)])
 

@@ -9,6 +9,7 @@ Moves:  A/D or Left/Right  move    W / Up / Space  jump    S / Down  drop throug
         a lever, or (nothing there) wave: the buddy looks at you.
 Keys:   R restart this room    Esc pause (Q quits)
 
+Hold J to say "watch me": the buddy watches you, and the mimic models weight those moments up.
 The screen has no words: your score (best height) and a clock that counts up, top left.
 
   --buddy scripted|idle        the built-in buddy process (default scripted)
@@ -31,6 +32,7 @@ from .levels import load_level
 from .ports import CONTROL_PORT, DATA_PORT, ControlPort, DataPort, action_to_list, compact_state
 from .hud import draw_hud, pause_card, title_card
 from .render import make_renderer
+from .mimic.users import HOLD
 from .world import Action, World
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -164,7 +166,7 @@ def run(args, world, data, control, human, bud, proc) -> None:
         for _ in range(300):
             if control.latest(world.frame, 0.01) is not None or control.connected or proc.poll() is not None:
                 break
-    paused, on_time = False, True
+    paused, on_time, held = False, True, 0
     while running:
         for e in pygame.event.get():
             if e.type == pygame.QUIT:
@@ -198,6 +200,11 @@ def run(args, world, data, control, human, bud, proc) -> None:
         got = control.latest(world.frame, BUDDY_WAIT if on_time else 0.0)
         on_time = got is not None
         actions[bud] = got or Action()
+        held = held + 1 if actions[human].punch else 0
+        if held >= HOLD:  # "watch me": the buddy watches you while you hold interact (and learns more from it)
+            renderer.life.gest[bud] = ("look", world.frame, world.frame + 4)
+            if held % 45 == HOLD % 45:
+                renderer.life.emote(bud, "alert", world.frame)
         f = world.frame
         events = world.step(actions)
         data.send({"f": f, "a": [action_to_list(a) for a in actions], "ev": events, "s": compact_state(world)})

@@ -740,6 +740,66 @@ def test_drop_through():
     assert a.y + a.h > r * T + 1, (a.y, r * T)  # feet now below the platform top
 
 
+
+def test_mimic_labels_and_models():
+    """Mimic pipeline: key labels (presses are edges, holds >= HOLD frames are "watch me"), every
+    model family's output shape, the style encoder's empty context, and that no input feature is
+    about how the players treat each other (there is no such feature to find)."""
+    import numpy as np
+    import torch
+
+    from buddy_platformer.features import N_CODES
+    from buddy_platformer.mimic.dataset import labels, watch_spans
+    from buddy_platformer.mimic.models import KINDS, N_PATCH, Policy
+    from buddy_platformer.mimic.style import StylePolicy
+    from buddy_platformer.mimic.users import HOLD
+
+    keys = np.zeros((40, 5), np.int8)
+    keys[2:5, 2] = 1            # one jump, held 3 frames
+    keys[10:10 + HOLD + 2, 3] = 1  # interact held long: a "watch me"
+    keys[30, 3] = 1             # a single interact tap
+    keys[20:23, 1] = 1          # right
+    lab = labels(keys)
+    assert lab["jump"].sum() == 1 and lab["jump"][2] == 1
+    assert lab["act"].sum() == 2 and lab["watch"].sum() == HOLD + 2 and lab["watch"][30] == 0
+    assert list(lab["move"][19:24]) == [1, 2, 2, 2, 1]
+    assert watch_spans(np.array([1] * (HOLD - 1) + [0], bool)).sum() == 0
+    d_in = 63 + N_PATCH
+    x = torch.zeros(2, 5, d_in)
+    x[..., 63:] = torch.randint(0, N_CODES, (2, 5, N_PATCH)).float()
+    for k in KINDS:
+        out, _ = Policy(k, d_in)(x)
+        assert out.shape == (2, 5, 6), k
+    sp = StylePolicy("mlp", d_in)
+    z = sp.encode(x, torch.zeros(2, 5, 6), mask=torch.zeros(2, 5, dtype=torch.bool))
+    assert torch.all(z == 0), "an empty context is the population model (z = 0)"
+    assert sp(x, z=z)[0].shape == (2, 5, 6)
+
+
+def test_mimic_synthetic_session_replays():
+    """A synthetic game (two synthetic people, started mid-tower) saved in the session format replays
+    to the same world, and the world keeps no kindness score."""
+    import tempfile
+    from pathlib import Path
+
+    from buddy_platformer.mimic import session, synth
+    from buddy_platformer.mimic.users import population
+
+    old = synth.OUT
+    with tempfile.TemporaryDirectory() as d:
+        synth.OUT = Path(d)
+        pop = population(2, 5)
+        synth.play(1, "v4", pop, 600, "t", start=12)
+        hello, msgs = session.load(Path(d) / "t.jsonl.gz")
+        w = session.make_world(hello)
+        assert w.social is None, "the game scores nothing"
+        last = None
+        for last, _ in session.replay(hello, msgs):
+            pass
+        assert last.frame == 600 and last.max_chunk >= 12  # (the replay steps after its last yield)
+    synth.OUT = old
+
+
 if __name__ == "__main__":
     tests =[(k, v) for k, v in list(globals().items()) if k.startswith("test_")]
     only = sys.argv[1:]

@@ -136,13 +136,15 @@ def episode_stats(eps):
     """per person: progress (sum), signature (mean over minutes), events per minute."""
     out = {}
     for u, ep in eps:
-        d = out.setdefault(u, {"progress": 0, "minutes": 0.0, "sig": [], "events": {}})
+        d = out.setdefault(u, {"progress": 0, "minutes": 0.0, "sig": [], "events": {}, "eps": []})
         d["progress"] += ep["progress"]
+        d["eps"].append({"progress": ep["progress"], "start": ep["job"]["start"], "seed": ep["job"]["seed"]})
         d["minutes"] += ep["frames"] / 3600
         d["sig"].append(signature(ep["keys"], ep["states"], window=min(1800, ep["frames"])))
         for k, v in ep["events"].items():
             d["events"][k] = d["events"].get(k, 0) + v
     for d in out.values():
+        d["windows"] = np.concatenate(d["sig"]).tolist()  # one row per 30 s (for the two-sample test)
         d["sig"] = np.concatenate(d["sig"]).mean(0).tolist()
         d["events"] = {k: v / d["minutes"] for k, v in d["events"].items()}
     return out
