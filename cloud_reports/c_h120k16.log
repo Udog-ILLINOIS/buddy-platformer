@@ -1,6 +1,29 @@
-Traceback (most recent call last):
-  File "<frozen runpy>", line 198, in _run_module_as_main
-  File "<frozen runpy>", line 88, in _run_code
-  File "/home/user/buddy-platformer/src/buddy_platformer/mimic/plan.py", line 26, in <module>
-    import numpy as np
-ModuleNotFoundError: No module named 'numpy'
+data: train 9,158,400 frames (424 seqs), val 518,400, test 1,382,400  (14s)
+[c_h120k16] training on 42.4 h of play, 92 people
+  step   500  train goal 2.910 keys 0.4827  val goal 4.069 keys 0.5534  (386s)
+  step  1000  train goal 4.297 keys 0.4762  val goal 3.600 keys 0.3117  (753s)
+  step  1500  train goal 3.908 keys 0.4302  val goal 3.446 keys 0.3022  (1116s)
+  step  2000  train goal 2.009 keys 0.3138  val goal 3.340 keys 0.2875  (1486s)
+  step  2500  train goal 2.849 keys 0.3697  val goal 3.305 keys 0.2838  (1849s)
+  step  3000  train goal 2.806 keys 0.3835  val goal 3.233 keys 0.2788  (2240s)
+  step  3500  train goal 3.067 keys 0.3131  val goal 3.202 keys 0.2762  (2597s)
+  step  4000  train goal 3.632 keys 0.4556  val goal 3.105 keys 0.2685  (2949s)
+  step  4500  train goal 2.530 keys 0.3006  val goal 3.129 keys 0.2681  (3295s)
+  step  5000  train goal 3.112 keys 0.3538  val goal 3.032 keys 0.2611  (3671s)
+  step  5500  train goal 3.960 keys 0.3430  val goal 3.037 keys 0.2603  (4060s)
+  step  6000  train goal 2.250 keys 0.2643  val goal 3.050 keys 0.2573  (4451s)
+  step  6500  train goal 3.035 keys 0.3909  val goal 2.956 keys 0.2557  (4799s)
+  step  7000  train goal 2.738 keys 0.2451  val goal 2.982 keys 0.2591  (5161s)
+  step  7500  train goal 3.404 keys 0.3496  val goal 3.015 keys 0.2523  (5495s)
+  step  8000  train goal 2.886 keys 0.3021  val goal 2.977 keys 0.2552  (5833s)
+  step  8500  train goal 2.897 keys 0.3648  val goal 2.951 keys 0.2517  (6206s)
+  step  9000  train goal 2.905 keys 0.2911  val goal 2.987 keys 0.2481  (6579s)
+  step  9500  train goal 2.100 keys 0.3447  val goal 2.956 keys 0.2466  (6932s)
+  step 10000  train goal 2.873 keys 0.3272  val goal 2.954 keys 0.2475  (7290s)
+  step 10500  train goal 2.970 keys 0.3995  val goal 2.954 keys 0.2493  (7640s)
+  step 11000  train goal 3.174 keys 0.3534  val goal 2.927 keys 0.2462  (8013s)
+  step 11500  train goal 3.332 keys 0.4250  val goal 2.947 keys 0.2453  (8365s)
+  step 12000  train goal 2.744 keys 0.2952  val goal 2.928 keys 0.2469  (8731s)
+  step 12399  train goal 2.088 keys 0.2871  val goal 2.958 keys 0.2448  (9001s)
+  time budget (150 min) reached at step 12399
+[val c_h120k16] own climb 15% of the people's (6/39), team 40%  style gap 0.82  moving 0.29/0.27  turns/min 22/49  jumps/min 31/28  interacts/min 4.5/4.0  (3540s)
