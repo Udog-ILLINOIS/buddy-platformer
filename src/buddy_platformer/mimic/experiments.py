@@ -26,7 +26,13 @@ from .models import KINDS, Policy
 from .train import STATS, Data, by_user, evaluate, fit
 
 VAL_USERS = {f"u0_{i:02d}" for i in range(28, 32)}
-DEVICE = {"cnn": "mps", "gru": "mps"}  # the rest train faster on the CPU
+def _accel():
+    if torch.backends.mps.is_available():
+        return "mps"
+    return "cuda" if torch.cuda.is_available() else "cpu"
+
+
+DEVICE = {"cnn": _accel(), "gru": _accel()}  # Apple GPU here, CUDA or CPU on a cloud machine
 
 
 def log(*a):

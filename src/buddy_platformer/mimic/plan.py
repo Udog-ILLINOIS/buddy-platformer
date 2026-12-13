@@ -44,13 +44,14 @@ K = 8           # action chunk (frames)
 class PlanPolicy(nn.Module):
     kind = "plan"
 
-    def __init__(self, d_in: int, hidden: int = 192, goal_dim: int = 32):
+    def __init__(self, d_in: int, hidden: int = 192, goal_dim: int = 32, horizon: int = H, chunk: int = K):
         super().__init__()
+        self.H, self.K = horizon, chunk
         self.core = Policy("gru", d_in, hidden)     # trunk + GRU; its own head is unused
         self.core.head = None
         self.goal_head = nn.Sequential(nn.Linear(hidden, hidden), nn.ReLU(), nn.Linear(hidden, NB * NB))
         self.goal_enc = nn.Sequential(nn.Linear(3, goal_dim), nn.ReLU(), nn.Linear(goal_dim, goal_dim))
-        self.act_head = nn.Sequential(nn.Linear(hidden + goal_dim, hidden), nn.ReLU(), nn.Linear(hidden, K * N_OUT))
+        self.act_head = nn.Sequential(nn.Linear(hidden + goal_dim, hidden), nn.ReLU(), nn.Linear(hidden, chunk * N_OUT))
         self.hidden = hidden
         self.z = None   # (interface parity with the style models)
 
@@ -72,7 +73,7 @@ class PlanPolicy(nn.Module):
         """goal [..., 3] = (dx, dy) to the goal in units of R tiles, and the share of H left."""
         g = self.goal_enc(goal)
         out = self.act_head(torch.cat([feat, g], -1))
-        return out.reshape(*out.shape[:-1], K, N_OUT)           # [..., K, 6]
+        return out.reshape(*out.shape[:-1], self.K, N_OUT)      # [..., K, 6]
 
     def forward(self, x, h=None, goal=None):
         """Frame-model interface (offline NLL): with no goal, the goal is 'stay where you are'."""
@@ -105,6 +106,7 @@ def plan_loss(net, x, y, pos, burn, rng, device, key_w=1.0):
     """x [B, L, D]. Learn on frames t in [burn, L-H-K): goal head on the true offset at t+H, action
     chunk on keys t..t+K-1 given a goal relabelled from the person's own future (u ~ U[1, H] frames)."""
     B, L = x.shape[:2]
+    H, K = net.H, net.K
     feat, _ = net.features(x.to(device))
     pos = pos.to(device)
     lo, hi = burn, L - H - K
@@ -138,7 +140,8 @@ def val_loss(net, data, pos, device, n=64, length=256, seed=0):
 
 
 def fit_plan(net, train: Data, val: Data | None, steps=8000, lr=1e-3, batch=24, length=192, burn=32, seed=0,
-             device="cpu", log=print, eval_every=500, goal_w=0.3, key_w=1.0):
+             device="cpu", log=print, eval_every=500, goal_w=0.3, key_w=1.0, max_minutes=0.0):
+    """max_minutes > 0: stop early when the time is up (keeping the best checkpoint so far)."""
     rng = np.random.default_rng(seed)
     torch.manual_seed(seed)
     tpos = torch.from_numpy(np.concatenate([s["pos"] for s in train.seats]))
@@ -148,6 +151,7 @@ def fit_plan(net, train: Data, val: Data | None, steps=8000, lr=1e-3, batch=24, 
     net.to(device)
     opt = torch.optim.AdamW(net.parameters(), lr=lr, weight_decay=1e-4)
     sched = torch.optim.lr_scheduler.OneCycleLR(opt, max_lr=lr, total_steps=steps, pct_start=0.05)
+    length = max(length, burn + net.H + net.K + 64)   # room to learn on, after warm-up, before the horizon
     best, best_state, t0 = float("inf"), None, time.time()
     for step in range(1, steps + 1):
         net.train()
@@ -159,13 +163,17 @@ def fit_plan(net, train: Data, val: Data | None, steps=8000, lr=1e-3, batch=24, 
         torch.nn.utils.clip_grad_norm_(net.parameters(), 1.0)
         opt.step()
         sched.step()
-        if val is not None and (step % eval_every == 0 or step == steps):
+        out_of_time = max_minutes and time.time() - t0 > 60 * max_minutes
+        if val is not None and (step % eval_every == 0 or step == steps or out_of_time):
             vg, va = val_loss(net, val, vpos, device)
             v = va + goal_w * vg
             if v < best:
                 best, best_state = v, copy.deepcopy(net.state_dict())
             log(f"  step {step:5d}  train goal {lg.item():.3f} keys {la.item():.4f}  "
                 f"val goal {vg:.3f} keys {va:.4f}  ({time.time() - t0:.0f}s)")
+        if out_of_time:
+            log(f"  time budget ({max_minutes:g} min) reached at step {step}")
+            break
     if best_state is not None:
         net.load_state_dict(best_state)
     return net
@@ -207,6 +215,7 @@ class PlanAgent:
         feat, self.h = self.net.features(torch.from_numpy(x)[None, None].to(self.device), self.h)
         feat = feat[0, 0]
         pos = self._pos()
+        H, K = self.net.H, self.net.K
         if (self.goal is None or f - self.goal[1] >= self.replan
                 or np.abs(self.goal[0] - pos).max() < T / 2):
             gp = F.softmax(self.net.goal_logits(feat) / self.temp, -1).cpu().numpy().astype(np.float64)
@@ -247,12 +256,13 @@ class PlanAgent:
 
 
 def save(net, path, d_in, extra=None):
-    torch.save({"kind": "plan", "d_in": d_in, "hidden": net.hidden, "state": net.to("cpu").state_dict(),
+    torch.save({"kind": "plan", "d_in": d_in, "hidden": net.hidden, "H": net.H, "K": net.K,
+                "state": net.to("cpu").state_dict(),
                 **(extra or {})}, path)
 
 
 def load(ck) -> PlanPolicy:
-    net = PlanPolicy(ck["d_in"], ck.get("hidden", 192))
+    net = PlanPolicy(ck["d_in"], ck.get("hidden", 192), horizon=ck.get("H", H), chunk=ck.get("K", K))
     net.load_state_dict(ck["state"])
     return net.eval()
 
@@ -265,6 +275,11 @@ def main(argv=None):
     ap.add_argument("--tag", default="plan")
     ap.add_argument("--steps", type=int, default=8000)
     ap.add_argument("--hidden", type=int, default=192)
+    ap.add_argument("--horizon", type=int, default=H, help="subgoal horizon (frames)")
+    ap.add_argument("--chunk", type=int, default=K, help="action chunk length (frames)")
+    ap.add_argument("--goal-w", type=float, default=0.3)
+    ap.add_argument("--device", default="")
+    ap.add_argument("--max-minutes", type=float, default=0.0)
     ap.add_argument("--lr", type=float, default=1e-3)
     ap.add_argument("--key-w", type=float, default=1.0)
     ap.add_argument("--seed", type=int, default=0)
@@ -273,13 +288,15 @@ def main(argv=None):
     a = ap.parse_args(argv)
     torch.set_num_threads(a.threads)
     train, val, _ = population_splits()
-    net = PlanPolicy(train.d_in, a.hidden)
-    dev = DEVICE.get("gru", "cpu")
+    net = PlanPolicy(train.d_in, a.hidden, horizon=a.horizon, chunk=a.chunk)
+    dev = a.device or ("cuda" if torch.cuda.is_available() else DEVICE.get("gru", "cpu"))
     log(f"[{a.tag}] training on {len(train) / 3600 / 60:.1f} h of play, {len(set(train.users))} people")
-    fit_plan(net, train, val, steps=a.steps, lr=a.lr, seed=a.seed, device=dev, log=log, key_w=a.key_w)
+    fit_plan(net, train, val, steps=a.steps, lr=a.lr, seed=a.seed, device=dev, log=log, key_w=a.key_w, goal_w=a.goal_w,
+             max_minutes=a.max_minutes)
     path = valloop.MODELS / f"{a.tag}.pt"
+    path.parent.mkdir(parents=True, exist_ok=True)
     save(net, path, train.d_in, {"args": vars(a)})
-    valloop.score(str(path), a.tag, workers=a.workers)
+    valloop.score(str(path), a.tag, workers=a.workers, agent={"hold": 8}, note=json.dumps(vars(a)))
 
 
 if __name__ == "__main__":
