@@ -24,6 +24,7 @@ import numpy as np
 
 os.environ.setdefault("SDL_VIDEODRIVER", "dummy")
 
+from .. import config as C  # noqa: E402
 from ..features import StaticMap, flat_features  # noqa: E402
 from . import session  # noqa: E402
 from .users import HOLD  # noqa: E402
@@ -70,11 +71,14 @@ def build(path) -> Path:
     path = Path(path)
     out = CACHE / (path.name.split(".")[0] + ".npz")
     if out.exists() and out.stat().st_mtime > path.stat().st_mtime:
-        return out
+        with np.load(out, allow_pickle=False) as z:
+            if "s0_pos" in z.files or "s1_pos" in z.files:
+                return out
     hello, msgs = session.load(path)
     seats = seats_of(hello)
     smap = None
     xs = {s: [] for s in seats}
+    pos = {s: [] for s in seats}  # player centre in pixels: labels only (subgoals), never a model input
     keys, chunks, frames = [], {s: [] for s in seats}, []
     for w, acts in session.replay(hello, msgs):
         if smap is None:
@@ -83,6 +87,8 @@ def build(path) -> Path:
         for s in seats:
             xs[s].append(flat_features(snap, smap, s).astype(np.float16))
             chunks[s].append(w.chunk_at(w.players[s]))
+            pl = w.players[s]
+            pos[s].append((pl.x + C.PLAYER_W / 2, pl.y + C.PLAYER_H / 2))
         keys.append(acts)
         frames.append(w.frame)
     keys = np.asarray(keys, np.int8)
@@ -91,6 +97,7 @@ def build(path) -> Path:
     for s in seats:
         arrays[f"s{s}_x"] = np.stack(xs[s])
         arrays[f"s{s}_chunk"] = np.asarray(chunks[s], np.int16)
+        arrays[f"s{s}_pos"] = np.asarray(pos[s], np.float32)
         for k, v in labels(keys[:, s]).items():
             arrays[f"s{s}_{k}"] = v
         meta = (hello.get("users") or [{}, {}])[s] if hello.get("users") else {}
@@ -112,6 +119,8 @@ def load_seats(paths) -> list[dict]:
         z = np.load(p, allow_pickle=False)
         for s, u in zip(z["seats"].tolist(), z["users"].tolist()):
             d = {k: z[f"s{s}_{k}"] for k in ("x", "chunk", *HEADS, "watch")}
+            if f"s{s}_pos" in z.files:
+                d["pos"] = z[f"s{s}_pos"]
             d.update(frame=z["frame"], user=str(u), seed=int(z["seed"]), name=Path(p).stem, seat=s)
             out.append(d)
     return out

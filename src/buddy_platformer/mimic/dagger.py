@@ -148,6 +148,7 @@ def episode_stats(eps):
         d = out.setdefault(u, {"progress": 0, "minutes": 0.0, "sig": [], "events": {}, "eps": [], "answers": []})
         d["answers"] += ep.get("answers", [])
         d["progress"] += ep["progress"]
+        d["team_progress"] = d.get("team_progress", 0) + ep.get("team_progress", ep["progress"])
         d["eps"].append({"progress": ep["progress"], "start": ep["job"]["start"], "seed": ep["job"]["seed"]})
         d["minutes"] += ep["frames"] / 3600
         d["sig"].append(signature(ep["keys"], ep["states"], window=min(1800, ep["frames"])))

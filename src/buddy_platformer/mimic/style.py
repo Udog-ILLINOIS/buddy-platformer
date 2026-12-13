@@ -61,6 +61,11 @@ class StylePolicy(nn.Module):
         self.z_dim = z_dim
         self.z = None  # the z used by forward() when none is given (set by personalize())
 
+    def param_groups(self):
+        enc = [p for n, p in self.named_parameters() if n.split(".")[0] in ("enc", "enc_rnn", "att", "to_z")]
+        ids = {id(p) for p in enc}
+        return [enc, [p for p in self.parameters() if id(p) not in ids]]
+
     @property
     def inp(self):
         return self.pol.inp
@@ -207,7 +212,8 @@ def fit_style(net: StylePolicy, train: Data, val: Data | None, steps=6000, lr=1e
         loss = (per * w).sum() / w.sum() + contrast * l_id
         opt.zero_grad()
         loss.backward()
-        torch.nn.utils.clip_grad_norm_(net.parameters(), 1.0)
+        for group in net.param_groups():  # clipped apart: the encoder's gradients can't drown the policy's
+            torch.nn.utils.clip_grad_norm_(group, 1.0)
         opt.step()
         if val is not None and (step % eval_every == 0 or step == steps):
             v = eval_personal(net, val, minutes=(2,), device=device, quick=True)[2]["nll"]

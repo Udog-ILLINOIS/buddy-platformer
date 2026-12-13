@@ -36,6 +36,10 @@ def _load(model_path):
 
     ck = torch.load(model_path, map_location="cpu")
     kind = ck["kind"]
+    if kind == "plan":
+        from .plan import load
+
+        return load(ck)
     if kind.startswith("style-"):
         net = StylePolicy(kind.split("-", 1)[1], ck["d_in"], ctx_win=ck.get("ctx_win", 0))
     else:
@@ -85,7 +89,12 @@ def episode(job: dict) -> dict:
         net = _NET_CACHE[key]
         if job.get("z") is not None:
             net.z = torch.tensor(job["z"], dtype=torch.float32)[None]
-        agent = MimicAgent(net, w, me, seed=rs, temperature=job.get("temperature", 1.0))
+        if getattr(net, "kind", "") == "plan":
+            from .plan import PlanAgent
+
+            agent = PlanAgent(net, w, me, seed=rs, temperature=job.get("temperature", 1.0), **job.get("agent", {}))
+        else:
+            agent = MimicAgent(net, w, me, seed=rs, temperature=job.get("temperature", 1.0))
     if job["who"] == "person" or job.get("teacher"):
         person = make_person(w, me, target, seed=rs * 7 + 2)
         if job["start"]:
@@ -122,7 +131,13 @@ def episode(job: dict) -> dict:
             if ev[0] not in PLAYER_EVENTS or len(ev) < 2 or ev[1] != me:
                 continue
             events[ev[0]] = events.get(ev[0], 0) + 1
-    out = {"progress": int(w.max_chunk - job["start"]), "max_chunk": int(w.max_chunk), "answers": answers,
+    st = np.asarray(states, np.float32)
+    own = int(st[:, 6].max()) if len(st) else job["start"]
+    own = max(own, int(w.chunk_at(w.players[me])))
+    # "progress": the highest section this player reached (its own climb). "team_progress": the highest
+    # either player reached (what the world's max_chunk counts: the partner's climb is in it too)
+    out = {"progress": own - int(job["start"]), "team_progress": int(w.max_chunk - job["start"]),
+           "own_max": own, "max_chunk": int(w.max_chunk), "answers": answers,
            "keys": np.asarray(keys, np.int8), "states": np.asarray(states, np.float32), "events": events,
            "frames": job["frames"], "job": {k: v for k, v in job.items() if k not in ("z",)}}
     if xs:

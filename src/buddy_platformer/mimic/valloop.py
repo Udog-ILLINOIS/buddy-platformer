@@ -1,0 +1,128 @@
+"""The model-search loop's yardstick: closed-loop play by held-out validation people on towers no
+model trains on (8 and 9), next to a partner, compared with those people themselves. Test people
+(population 1, towers 4-7) are kept for the very end, so choosing models never peeks at them.
+
+    python -m buddy_platformer.mimic.valloop data/mimic/models/x.pt --tag x
+Every score is appended to data/results/mimic_leaderboard.jsonl.
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import time
+
+import numpy as np
+
+from . import dataset
+from .closed import run_many, style_dict
+from .dagger import episode_stats
+from .rollout import SIG_NAMES
+from .users import population
+
+MODELS = dataset.CACHE.parent / "models"
+BOARD = dataset.CACHE.parent.parent / "results" / "mimic_leaderboard.jsonl"
+VAL_SEEDS = (8, 9)
+VAL_STARTS = (0, 12, 30, 55, 20, 40, 70, 85)  # 8 per person, alternating towers 8 and 9
+VAL_FRAMES = 3600
+_PERSON: dict = {}
+
+
+def val_people():
+    from .experiments import VAL_USERS
+
+    pop = dict(population(32, 0))
+    return {u: pop[u] for u in sorted(VAL_USERS)}
+
+
+def jobs(who, model=None, frames=VAL_FRAMES, temperature=1.0, agent=None, starts=VAL_STARTS):
+    people = val_people()
+    us = sorted(people)
+    out = []
+    for i, u in enumerate(us):
+        partner = people[us[(i + 1) % len(us)]]
+        for k, start in enumerate(starts):
+            j = {"who": who, "target": style_dict(people[u]), "partner": style_dict(partner),
+                 "seed": VAL_SEEDS[k % 2], "start": start, "frames": frames, "me": 1,
+                 "run_seed": 7000 + 100 * i + k, "record_x": False}
+            if who == "mimic":
+                j.update(model=model, z=None, temperature=temperature, agent=agent or {})
+            out.append((u, j))
+    return out
+
+
+def run(who, model=None, workers=6, frames=VAL_FRAMES, temperature=1.0, agent=None, starts=VAL_STARTS):
+    js = jobs(who, model, frames, temperature, agent, starts)
+    return episode_stats(list(zip([u for u, _ in js], run_many([j for _, j in js], workers))))
+
+
+def compare(m, p):
+    us = sorted(set(m) & set(p))
+    pm = sum(m[u]["progress"] for u in us)
+    pp = sum(p[u]["progress"] for u in us)
+    S = np.array([m[u]["sig"] for u in us])
+    P = np.array([p[u]["sig"] for u in us])
+    scale = np.maximum(P.std(0), 0.1 * np.abs(P.mean(0)) + 1e-6)
+    gap = float(np.mean(np.abs(S.mean(0) - P.mean(0)) / scale))
+    sig = {n: [round(float(a), 3), round(float(b), 3)] for n, a, b in zip(SIG_NAMES, S.mean(0), P.mean(0))}
+    ev = sorted({k for u in us for k in list(m[u]["events"]) + list(p[u]["events"])})
+    events = {k: [round(float(np.mean([m[u]["events"].get(k, 0) for u in us])), 2),
+                  round(float(np.mean([p[u]["events"].get(k, 0) for u in us])), 2)] for k in ev}
+    tm = sum(m[u].get("team_progress", 0) for u in us)
+    tp = sum(p[u].get("team_progress", 0) for u in us)
+    return {"ratio": pm / max(1, pp), "mimic_progress": pm, "person_progress": pp, "gap": gap,
+            "team_ratio": tm / max(1, tp), "metric": "own",
+            "sig": sig, "events": events}
+
+
+def score(model, tag, workers=6, frames=VAL_FRAMES, temperature=1.0, note="", agent=None, quick=False):
+    """quick: the first 4 starts only (16 episodes), for sweeps; the full set (32) for claims."""
+    t0 = time.time()
+    starts = VAL_STARTS[:4] if quick else VAL_STARTS
+    key = (frames, starts)
+    if key not in _PERSON:
+        _PERSON[key] = run("person", workers=workers, frames=frames, starts=starts)
+    m = run("mimic", model, workers, frames, temperature, agent, starts)
+    row = {"tag": tag, "model": model, "temperature": temperature, "frames": frames, "note": note,
+           "agent": agent or {}, "episodes": 4 * len(starts),
+           "time": time.strftime("%Y-%m-%d %H:%M"), **compare(m, _PERSON[key])}
+    BOARD.parent.mkdir(parents=True, exist_ok=True)
+    with open(BOARD, "a") as f:
+        f.write(json.dumps(row) + "\n")
+    s = row["sig"]
+    print(f"[val {tag}] own climb {100 * row['ratio']:.0f}% of the people's ({row['mimic_progress']}/{row['person_progress']}),"
+          f" team {100 * row['team_ratio']:.0f}%"
+          f"  style gap {row['gap']:.2f}  moving {s['moving'][0]:.2f}/{s['moving'][1]:.2f}"
+          f"  turns/min {s['turns/min'][0]:.0f}/{s['turns/min'][1]:.0f}  jumps/min {s['jumps/min'][0]:.0f}/{s['jumps/min'][1]:.0f}"
+          f"  interacts/min {s['interacts/min'][0]:.1f}/{s['interacts/min'][1]:.1f}  ({time.time() - t0:.0f}s)", flush=True)
+    return row
+
+
+def board():
+    rows = [json.loads(ln) for ln in open(BOARD)] if BOARD.exists() else []
+    rows = [r for r in rows if r.get("metric") == "own"]  # older rows counted the team's climb
+    for r in sorted(rows, key=lambda r: -r["ratio"]):
+        print(f"{100 * r['ratio']:5.0f}%  gap {r['gap']:5.2f}  eps {r.get('episodes', 16):3d}  {r['tag']:<34} {r['note']}")
+
+
+def main(argv=None):
+    ap = argparse.ArgumentParser()
+    ap.add_argument("model", nargs="?")
+    ap.add_argument("--tag", default="")
+    ap.add_argument("--workers", type=int, default=6)
+    ap.add_argument("--temperature", type=float, default=1.0)
+    ap.add_argument("--note", default="")
+    ap.add_argument("--agent", default="{}", help='agent options as JSON, e.g. {"hold": 8}')
+    ap.add_argument("--sweep", default="", help="JSON list of agent option dicts to score in turn")
+    ap.add_argument("--quick", action="store_true")
+    a = ap.parse_args(argv)
+    if not a.model:
+        board()
+        return
+    tag = a.tag or a.model.split("/")[-1]
+    for ag in (json.loads(a.sweep) if a.sweep else [json.loads(a.agent)]):
+        suffix = "".join(f"_{k}{v}" for k, v in ag.items())
+        score(a.model, tag + suffix, a.workers, temperature=a.temperature, note=a.note, agent=ag, quick=a.quick)
+
+
+if __name__ == "__main__":
+    main()
