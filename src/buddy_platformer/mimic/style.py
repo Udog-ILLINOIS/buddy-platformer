@@ -28,7 +28,7 @@ from torch import nn
 from torch.nn import functional as F
 
 from .models import N_OUT, Policy, frame_loss
-from .train import Data, evaluate
+from .train import Data, evaluate, frame_weights
 
 P_EMPTY = 0.15
 
@@ -39,13 +39,22 @@ def key_onehot(y: dict) -> torch.Tensor:
 
 
 class StylePolicy(nn.Module):
-    def __init__(self, base: str, d_in: int, z_dim: int = 16, hidden: int = 128):
+    def __init__(self, base: str, d_in: int, z_dim: int = 16, hidden: int = 128, ctx_win: int = 0):
+        """base mlp / cnn: a frame policy. base gru: the cnn's per-frame summary and z go through a GRU,
+        so the person's style can shape their timing too (reaction lag, rhythm).
+        ctx_win > 0: the encoder reads the context as runs of ctx_win consecutive frames (a small GRU
+        per run), so z can capture timing (reaction lag, hops while waiting, answering a wave), as
+        sequence-based stylometry does; 0: each context frame on its own."""
         super().__init__()
-        assert base in ("mlp", "cnn"), "the style policy uses a frame model as its trunk"
-        self.pol = Policy(base, d_in)
+        self.ctx_win = ctx_win
+        assert base in ("mlp", "cnn", "gru")
+        self.pol = Policy("cnn" if base == "gru" else base, d_in, hidden)  # its trunk sees one frame
         d = self.pol.head.in_features
+        self.rnn = nn.GRU(d + z_dim, hidden, batch_first=True) if base == "gru" else None
+        self.base = base
         self.kind = f"style-{base}"
         self.enc = nn.Sequential(nn.Linear(d + N_OUT, hidden), nn.ReLU(), nn.Linear(hidden, hidden), nn.ReLU())
+        self.enc_rnn = nn.GRU(hidden, hidden, batch_first=True) if ctx_win else None
         self.att = nn.Linear(hidden, 1)
         self.to_z = nn.Linear(hidden, z_dim)
         self.head = nn.Sequential(nn.Linear(d + z_dim, hidden), nn.ReLU(), nn.Linear(hidden, N_OUT))
@@ -58,12 +67,22 @@ class StylePolicy(nn.Module):
 
     @property
     def recurrent(self) -> bool:
-        return self.pol.recurrent
+        return self.rnn is not None
 
     def encode(self, cx, ckeys, cwatch=None, watch_w: float = 1.0, mask=None):
-        """cx [B, N, D], ckeys [B, N, 6], cwatch [B, N] -> z [B, z_dim]. mask [B, N]: frames that count."""
-        h, _ = self.pol.features(cx)
+        """cx [B, N, D], ckeys [B, N, 6], cwatch [B, N] -> z [B, z_dim]. mask [B, N]: frames that count.
+        With ctx_win, N is a whole number of runs of ctx_win consecutive frames."""
+        h = self.pol.trunk(cx)  # each context frame on its own
         e = self.enc(torch.cat([h, ckeys], -1))
+        if self.ctx_win:
+            B, N = e.shape[:2]
+            W = self.ctx_win
+            out, _ = self.enc_rnn(e.reshape(B * (N // W), W, -1))
+            e = out[:, -1].reshape(B, N // W, -1)  # one vector per run
+            if cwatch is not None:
+                cwatch = cwatch.float().reshape(B, N // W, W).mean(-1)
+            if mask is not None:
+                mask = mask.reshape(B, N // W, W).any(-1)
         logit = self.att(e).squeeze(-1)
         if cwatch is not None and watch_w != 1.0:
             logit = logit + math.log(watch_w) * cwatch.float()
@@ -77,10 +96,13 @@ class StylePolicy(nn.Module):
 
     def forward(self, x, h=None, z=None):
         z = self.z if z is None else z
-        feat, h = self.pol.features(x, h)
+        feat = self.pol.trunk(x)
         if z is None:
             z = torch.zeros(*x.shape[:-2], self.z_dim, device=x.device)
+        z = z.to(feat.device)
         zz = z[:, None].expand(*feat.shape[:-1], self.z_dim) if z.dim() == 2 else z.expand(*feat.shape[:-1], -1)
+        if self.rnn is not None:
+            feat, h = self.rnn(torch.cat([feat, zz], -1), h)
         return self.head(torch.cat([feat, zz], -1)), h
 
 
@@ -94,17 +116,35 @@ class People:
             self.by.setdefault(u, []).append(np.arange(st, st + n))
         self.users = sorted(u for u, s in self.by.items() if len(s) >= 2)
 
-    def sample(self, rng, user, n_ctx, n_tgt):
+    def sample(self, rng, user, n_ctx, n_tgt, win: int = 0, ctx_win: int = 0):
+        """Context frames from one session, targets from the person's other sessions: n_tgt frames,
+        or (win > 0) n_tgt windows of win consecutive frames (for a recurrent policy). With ctx_win the
+        context is n_ctx // ctx_win runs of ctx_win consecutive frames."""
         sess = self.by[user]
         i = rng.integers(len(sess))
-        ctx = rng.choice(sess[i], n_ctx)
-        others = np.concatenate([s for j, s in enumerate(sess) if j != i])
-        return ctx, rng.choice(others, n_tgt)
+        if ctx_win:
+            s0 = sess[i]
+            st = rng.integers(0, len(s0) - ctx_win + 1, n_ctx // ctx_win)
+            ctx = (s0[st][:, None] + np.arange(ctx_win)[None]).reshape(-1)
+        else:
+            ctx = rng.choice(sess[i], n_ctx)
+        others = [s for j, s in enumerate(sess) if j != i]
+        if win:
+            ok = [s for s in others if len(s) >= win] or [s for s in sess if len(s) >= win]
+            tg = []
+            for _ in range(n_tgt):
+                s = ok[rng.integers(len(ok))]
+                st = rng.integers(0, len(s) - win + 1)
+                tg.append(s[st:st + win])
+            return ctx, np.stack(tg)
+        return ctx, rng.choice(np.concatenate(others), n_tgt)
 
 
 def fit_style(net: StylePolicy, train: Data, val: Data | None, steps=6000, lr=1e-3, people=16, n_ctx=512,
               n_tgt=64, watch_w=1.0, seed=0, device="cpu", log=print, eval_every=500, extra=None, share=0.5,
-              fit_inputs=True):
+              fit_inputs=True, key_w=1.0, win=96, burn=32, n_win=2, contrast=0.0, tau=0.1):
+    """contrast > 0 adds an identity loss on z (InfoNCE, as in behavioural stylometry): z from one
+    stretch of a person's play must match z from another stretch of theirs better than anyone else's."""
     """extra = {person: Data} of more target frames for that person (DAgger: states the student
     visited, labelled by the person); `share` of each person's targets come from there. The context
     (what z is computed from) is always the person's own recorded play."""
@@ -119,32 +159,52 @@ def fit_style(net: StylePolicy, train: Data, val: Data | None, steps=6000, lr=1e
     best, best_state, t0 = float("inf"), None, time.time()
     for step in range(1, steps + 1):
         net.train()
-        us = rng.choice(P.users, people)
-        cs, ts = zip(*(P.sample(rng, u, n_ctx, n_tgt) for u in us))
+        us = rng.choice(P.users, people, replace=len(P.users) < people)
+        rec = net.recurrent
+        L = win + burn
+        cs, ts = zip(*(P.sample(rng, u, n_ctx, n_win if rec else n_tgt, L if rec else 0, net.ctx_win) for u in us))
         ci, ti = torch.from_numpy(np.stack(cs)), torch.from_numpy(np.stack(ts))
         cx = train.x[ci].to(device)
         cy = {k: v[ci].to(device) for k, v in train.y.items()}
-        tx = train.x[ti]
+        tx = train.x[ti]                       # [people, n_tgt, D] or [people, n_win, L, D]
         ty = {k: v[ti] for k, v in train.y.items()}
         if extra:
-            n_ex = int(round(n_tgt * share))
+            n_ex = int(round((n_win if rec else n_tgt) * share))
             for b, u in enumerate(us):
                 d = extra.get(u)
                 if d is None or n_ex == 0:
                     continue
-                jj = torch.from_numpy(rng.integers(0, len(d), n_ex))
-                tx[b, :n_ex] = d.x[jj]
+                if rec:
+                    ex, ey = d.windows(rng, n_ex, L)
+                else:
+                    jj = torch.from_numpy(rng.integers(0, len(d), n_ex))
+                    ex, ey = d.x[jj], {k: v[jj] for k, v in d.y.items()}
+                tx[b, :n_ex] = ex
                 for k in ty:
-                    ty[k][b, :n_ex] = d.y[k][jj]
+                    ty[k][b, :n_ex] = ey[k]
         tx = tx.to(device)
         ty = {k: v.to(device) for k, v in ty.items()}
         keep = torch.from_numpy(rng.random(people) > P_EMPTY).to(device)
-        mask = keep[:, None].expand(people, n_ctx)
-        z = net.encode(cx, key_onehot(cy), cy["watch"], watch_w, mask)
-        logits, _ = net(tx, z=z)  # the targets are separate moments (a frame model: no state between them)
+        z_all = net.encode(cx, key_onehot(cy), cy["watch"], watch_w)
+        z = z_all * keep[:, None].float()
+        l_id = torch.zeros((), device=device)
+        if contrast > 0:
+            c2 = torch.from_numpy(np.stack([P.sample(rng, u, n_ctx, 1, 0, net.ctx_win)[0] for u in us]))
+            y2 = {k: v[c2].to(device) for k, v in train.y.items()}
+            z2 = net.encode(train.x[c2].to(device), key_onehot(y2), y2["watch"], watch_w)
+            sim = F.normalize(z_all, dim=-1) @ F.normalize(z2, dim=-1).T / tau
+            lab = torch.arange(people, device=device)
+            l_id = 0.5 * (F.cross_entropy(sim, lab) + F.cross_entropy(sim.T, lab))
+        if rec:  # every window is a sequence of its own, with its person's z
+            zz = z[:, None].expand(people, n_win, -1).reshape(people * n_win, -1)
+            logits, _ = net(tx.reshape(people * n_win, L, -1), z=zz)
+            ty = {k: v.reshape(people * n_win, L)[:, burn:] for k, v in ty.items()}
+            logits = logits[:, burn:]
+        else:
+            logits, _ = net(tx, z=z)  # the targets are separate moments (a frame model: no state between them)
         per = frame_loss(logits, ty["move"], ty["jump"], ty["act"], ty["down"]).sum(-1)
-        w = 1.0 + (watch_w - 1.0) * ty["watch"].float()
-        loss = (per * w).sum() / w.sum()
+        w = frame_weights(ty, watch_w, key_w)
+        loss = (per * w).sum() / w.sum() + contrast * l_id
         opt.zero_grad()
         loss.backward()
         torch.nn.utils.clip_grad_norm_(net.parameters(), 1.0)
@@ -166,7 +226,14 @@ def personalize(net: StylePolicy, data: Data, idx, watch_w=1.0, device="cpu", ma
     idx = np.asarray(idx)
     if len(idx) == 0:
         return torch.zeros(1, net.z_dim, device=device)
-    if len(idx) > max_frames:
+    W = net.ctx_win
+    if W:  # runs of W consecutive frames (idx is in play order), spread evenly
+        n_runs = len(idx) // W
+        if n_runs == 0:
+            return torch.zeros(1, net.z_dim, device=device)
+        pick = np.linspace(0, n_runs - 1, min(n_runs, max_frames // W)).astype(int)
+        idx = (idx[pick * W][:, None] + np.arange(W)[None]).reshape(-1)
+    elif len(idx) > max_frames:
         idx = idx[np.linspace(0, len(idx) - 1, max_frames).astype(int)]
     ii = torch.from_numpy(idx)
     y = {k: v[ii][None].to(device) for k, v in data.y.items()}
@@ -188,10 +255,15 @@ def fit_z(net: StylePolicy, data: Data, idx, z0=None, steps=150, lr=0.05, watch_
         p.requires_grad_(False)
     try:
         for _ in range(steps):
-            ii = torch.from_numpy(rng.choice(idx, min(batch, len(idx))))
-            x = data.x[ii][None].to(device)
-            y = {k: v[ii][None].to(device) for k, v in data.y.items()}
-            logits, _ = net(x, z=z)
+            if net.recurrent:  # windows of consecutive frames (the data here is one person's)
+                x, y = data.windows(rng, max(1, batch // 128), min(128, int(data.lens.max())))
+                x, y = x.to(device), {k: v.to(device) for k, v in y.items()}
+                logits, _ = net(x, z=z.expand(len(x), -1))
+            else:
+                ii = torch.from_numpy(rng.choice(idx, min(batch, len(idx))))
+                x = data.x[ii][None].to(device)
+                y = {k: v[ii][None].to(device) for k, v in data.y.items()}
+                logits, _ = net(x, z=z)
             per = frame_loss(logits, y["move"], y["jump"], y["act"], y["down"]).sum(-1)
             w = 1.0 + (watch_w - 1.0) * y["watch"].float()
             loss = (per * w).sum() / w.sum() + 1e-3 * ((z - z0) ** 2).sum()

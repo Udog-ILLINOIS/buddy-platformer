@@ -56,17 +56,30 @@ def train_steps(net, sources, k, lr, watch_w, device, rng, params=None, extra=No
     params = list(net.parameters()) if params is None else params
     opt = torch.optim.Adam(params, lr=lr)
     net.train()
+    rec = net.recurrent
+    L, burn = 128, 32
     for _ in range(k):
         xs, ys = [], {}
         for d, share in sources:
-            n = max(1, int(round(batch * share)))
-            x, y = d.frames(rng, n)
+            if rec:  # windows of consecutive frames, the first `burn` only warm the GRU up
+                x, y = d.windows(rng, max(1, int(round(batch * share / (L - burn)))), min(L, int(d.lens.max())))
+            else:
+                x, y = d.frames(rng, max(1, int(round(batch * share))))
             xs.append(x)
             for kk, v in y.items():
                 ys.setdefault(kk, []).append(v)
+        if rec:  # windows of different sources may differ in length: cut to the shortest
+            m = min(x.shape[1] for x in xs)
+            xs = [x[:, :m] for x in xs]
+            ys = {kk: [v[:, :m] for v in vs] for kk, vs in ys.items()}
         x = torch.cat(xs).to(device)
         y = {kk: torch.cat(v).to(device) for kk, v in ys.items()}
-        logits, _ = net(x, z=z) if isinstance(net, StylePolicy) else net(x)
+        if isinstance(net, StylePolicy):
+            logits, _ = net(x, z=None if z is None else z.expand(len(x), -1))
+        else:
+            logits, _ = net(x)
+        if rec and x.shape[1] > burn:
+            logits, y = logits[:, burn:], {kk: v[:, burn:] for kk, v in y.items()}
         per = frame_loss(logits, y["move"], y["jump"], y["act"], y["down"]).sum(-1)
         w = 1.0 + (watch_w - 1.0) * y["watch"].float()
         loss = (per * w).sum() / w.sum()
@@ -84,7 +97,7 @@ def fisher(net, data: Data, device, rng, batches=40, batch=256):
     f = {n: torch.zeros_like(p) for n, p in net.named_parameters()}
     net.eval()
     for _ in range(batches):
-        x, y = data.frames(rng, batch)
+        x, y = data.windows(rng, max(1, batch // 128), 128) if net.recurrent else data.frames(rng, batch)
         x, y = x.to(device), {k: v.to(device) for k, v in y.items()}
         logits, _ = net(x)
         loss = frame_loss(logits, y["move"], y["jump"], y["act"], y["down"]).sum(-1).mean()

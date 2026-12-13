@@ -24,6 +24,7 @@ from torch.nn import functional as F
 from ..features import N_CODES, PATCH_H, PATCH_W
 
 N_PATCH = PATCH_H * PATCH_W
+OWN_MOTION = (0, 1, 2)  # features.flat_features: own vx, vy, knock-back vx
 N_OUT = 6
 KINDS = ("prior", "logreg", "mlp", "cnn", "gru")
 
@@ -38,6 +39,10 @@ class Inputs(nn.Module):
         self.register_buffer("std", torch.ones(self.ns))
         self.patch = patch
         self.emb = nn.Embedding(N_CODES, emb) if patch == "embed" else None
+        # past-motion dropout (ChauffeurNet, Bansal et al. 2018): while training, hide the player's own
+        # velocity on a share of the frames, so the model reads the scene instead of copying "I'm moving /
+        # I'm stopped" from its own motion (the copycat / inertia problem). Off unless set.
+        self.motion_dropout = 0.0
         self.d_patch = N_PATCH * (emb if patch == "embed" else N_CODES)
 
     def fit(self, x_scalar: torch.Tensor) -> None:
@@ -46,6 +51,11 @@ class Inputs(nn.Module):
 
     def split(self, x):
         s = (x[..., :self.ns].float() - self.mean) / self.std
+        if self.training and self.motion_dropout > 0:
+            hide = (torch.rand(*s.shape[:-1], 1, device=s.device) < self.motion_dropout).float()
+            keep = torch.ones(self.ns, device=s.device)
+            keep[list(OWN_MOTION)] = 0.0
+            s = s * (1 - hide * (1 - keep))  # hidden = the population's average motion
         codes = x[..., self.ns:].long().clamp(0, N_CODES - 1)
         return s, codes
 

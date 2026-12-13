@@ -40,7 +40,11 @@ def load_split(prefix: str) -> list[dict]:
 def population_splits():
     t0 = time.time()
     pop = load_split("p0")
-    train = Data([s for s in pop if s["user"] not in VAL_USERS])
+    import os
+
+    extra = [p for p in os.environ.get("MIMIC_EXTRA_POPS", "").split(",") if p]  # e.g. "p2": more people
+    more = [s for p in extra for s in load_split(p)]
+    train = Data([s for s in pop if s["user"] not in VAL_USERS] + more)
     val = Data([s for s in pop if s["user"] in VAL_USERS])
     test = Data(load_split("p1"))
     log(f"data: train {len(train):,} frames ({len(train.seats)} seqs), val {len(val):,}, test {len(test):,}"
@@ -127,23 +131,24 @@ def report_scratch():
 STYLE_MINUTES = (0, 1, 2, 5, 10)
 
 
-def style_path(base, watch_w=1.0, seed=0):
-    tag = "" if watch_w == 1.0 else f"_w{watch_w:g}"
+def style_path(base, watch_w=1.0, seed=0, contrast=0.0, ctx_win=0):
+    tag = ("" if watch_w == 1.0 else f"_w{watch_w:g}") + ("" if not contrast else f"_c{contrast:g}") + \
+        ("" if not ctx_win else f"_cw{ctx_win}")
     return dataset.CACHE.parent / "models" / f"style_{base}{tag}_s{seed}.pt"
 
 
-def get_style(base, train, val, steps, watch_w=1.0, seed=0):
+def get_style(base, train, val, steps, watch_w=1.0, seed=0, contrast=0.0, ctx_win=0):
     from .style import StylePolicy, fit_style
 
-    path = style_path(base, watch_w, seed)
-    net = StylePolicy(base, train.d_in)
+    path = style_path(base, watch_w, seed, contrast, ctx_win)
+    net = StylePolicy(base, train.d_in, ctx_win=ctx_win)
     dev = DEVICE.get(base, "cpu")
     if path.exists():
         net.load_state_dict(torch.load(path)["state"])
         return net.to(dev)
-    fit_style(net, train, val, steps=steps, watch_w=watch_w, seed=seed, device=dev, log=log)
+    fit_style(net, train, val, steps=steps, watch_w=watch_w, seed=seed, device=dev, log=log, contrast=contrast)
     path.parent.mkdir(parents=True, exist_ok=True)
-    torch.save({"kind": net.kind, "d_in": train.d_in, "state": net.to("cpu").state_dict()}, path)
+    torch.save({"kind": net.kind, "d_in": train.d_in, "state": net.to("cpu").state_dict(), "ctx_win": ctx_win}, path)
     return net.to(dev)
 
 
@@ -151,16 +156,37 @@ def run_style(a):
     from .style import eval_personal
 
     train, val, test = population_splits()
-    done = {(r["base"], r["seed"]) for r in read("style")}
+    done = {(r["base"], r["seed"], r.get("contrast", 0.0), r.get("ctx_win", 0)) for r in read("style")}
     for seed in range(a.seeds):
         for base in a.kinds.split(","):
-            if (base, seed) in done:
+            if (base, seed, a.contrast, a.ctx_win) in done:
                 continue
-            log(f"[style-{base} seed {seed}]")
-            net = get_style(base, train, val, a.steps, seed=seed)
+            log(f"[style-{base} seed {seed} contrast {a.contrast:g} ctx_win {a.ctx_win}]")
+            net = get_style(base, train, val, a.steps, seed=seed, contrast=a.contrast, ctx_win=a.ctx_win)
             res = eval_personal(net, test, STYLE_MINUTES, device=DEVICE.get(base, "cpu"))
-            append("style", {"base": base, "seed": seed, "by_minutes": {str(m): r for m, r in res.items()}})
+            append("style", {"base": base, "seed": seed, "contrast": a.contrast, "ctx_win": a.ctx_win,
+                             "identify": identify(net, test, DEVICE.get(base, "cpu")),
+                             "by_minutes": {str(m): r for m, r in res.items()}})
             log("  " + "  ".join(f"{m} min: {r['nll']:.4f}" for m, r in res.items()))
+
+
+def identify(net, data, dev):
+    """Behavioural stylometry check: z from one session of a held-out person, matched to the nearest
+    centroid of everyone's other sessions. Returns the share identified correctly (chance = 1 / people)."""
+    from .style import personalize
+
+    Z, U = [], []
+    for s in data.seats:
+        d = Data([s])
+        Z.append(personalize(net, d, np.arange(len(d)), device=dev, max_frames=4096)[0].cpu().numpy())
+        U.append(s["user"])
+    Z, U = np.array(Z), np.array(U)
+    ok = 0
+    for i in range(len(Z)):
+        others = np.arange(len(Z)) != i
+        cents = {u: Z[(U == u) & others].mean(0) for u in set(U)}
+        ok += min(cents, key=lambda u: np.linalg.norm(Z[i] - cents[u])) == U[i]
+    return {"acc": ok / len(Z), "chance": 1 / len(set(U))}
 
 
 def report_style():
@@ -168,10 +194,12 @@ def report_style():
     lines = ["### 2. Style encoder: NLL on a person's later sessions, given z from their first m minutes", ""]
     head = ["model"] + [f"{m} min" for m in STYLE_MINUTES] + ["10 min - 0 min"]
     body = []
-    for base in sorted({r["base"] for r in rows}):
-        rs = [r for r in rows if r["base"] == base]
+    for base, c, cw in sorted({(r["base"], r.get("contrast", 0.0), r.get("ctx_win", 0)) for r in rows}):
+        rs = [r for r in rows if r["base"] == base and r.get("contrast", 0.0) == c and r.get("ctx_win", 0) == cw]
         seats = {m: [s for r in rs for s in r["by_minutes"][str(m)]["seats"]] for m in STYLE_MINUTES}
-        cells = [f"style-{base} ({len(rs)} seeds)"]
+        ids = [r["identify"]["acc"] for r in rs if "identify" in r]
+        cells = [f"style-{base}{' + identity loss' if c else ''}{' + sequence encoder' if cw else ''} ({len(rs)} seeds"
+                 + (f"; identifies {100 * np.mean(ids):.0f}% of people" if ids else "") + ")"]
         for m in STYLE_MINUTES:
             g = by_user(seats[m])
             lo, hi = boot_ci(g, STATS["nll"], b=1000)
@@ -234,6 +262,93 @@ def report_watch():
                 c.append("")
             body.append(c)
     lines.append(table(head, body))
+    return "\n".join(lines)
+
+
+# -- 3b. keyframe-focused weighting (the copycat problem) ------------------------------------------
+KEY_WS = (1.0, 5.0, 20.0)
+
+
+def run_key(a):
+    train, val, test = population_splits()
+    done = {(r["kind"], r["key_w"], r["seed"]) for r in read("keyframe")}
+    for seed in range(a.seeds):
+        for kind in a.kinds.split(","):
+            for kw in KEY_WS:
+                if (kind, kw, seed) in done:
+                    continue
+                log(f"[{kind} keyframes x{kw:g} seed {seed}]")
+                net = Policy(kind, train.d_in)
+                dev = DEVICE.get(kind, "cpu")
+                fit(net, train, val, seed=seed, device=dev, log=log, key_w=kw, **train_cfg(kind, a.steps))
+                m = evaluate(net, test, device=dev, per_seat=True)
+                append("keyframe", {"kind": kind, "key_w": kw, "seed": seed, **m})
+                log("  test: " + "  ".join(f"{k} {v:.4f}" for k, v in m.items() if isinstance(v, float)))
+                path = dataset.CACHE.parent / "models" / f"keyframe_{kind}_k{kw:g}_s{seed}.pt"
+                torch.save({"kind": kind, "d_in": train.d_in, "state": net.to("cpu").state_dict()}, path)
+
+
+def report_key():
+    rows = read("keyframe")
+    lines = ["### 3b. Keyframe-focused weighting (frames where the person changes move count k times)", ""]
+    head = ["model", "k", "NLL", "move acc", "move acc at changes", "AP jump"]
+    body = []
+    for kind in sorted({r["kind"] for r in rows}):
+        for kw in KEY_WS:
+            rs = [r for r in rows if r["kind"] == kind and r["key_w"] == kw]
+            if not rs:
+                continue
+            seats = [x for r in rs for x in r["seats"]]
+            c = [kind, f"x{kw:g}"]
+            for st in ("nll", "move_acc", "switch_acc"):
+                lo, hi = boot_ci(by_user(seats), STATS[st], b=1000)
+                c.append(fmt_ci(STATS[st](seats), lo, hi, pct=st != "nll"))
+            c.append(f"{np.mean([r['ap_jump'] for r in rs]):.3f}")
+            body.append(c)
+    lines.append(table(head, body))
+    return "\n".join(lines)
+
+
+# -- 3c. past-motion dropout (the inertia problem) -------------------------------------------------
+MDS = (0.25, 0.5)
+
+
+def run_inertia(a):
+    train, val, test = population_splits()
+    done = {(r["kind"], r["md"], r["seed"]) for r in read("inertia")}
+    for seed in range(a.seeds):
+        for kind in a.kinds.split(","):
+            for md in MDS:
+                if (kind, md, seed) in done:
+                    continue
+                log(f"[{kind} motion dropout {md} seed {seed}]")
+                net = Policy(kind, train.d_in)
+                net.inp.motion_dropout = md
+                dev = DEVICE.get(kind, "cpu")
+                fit(net, train, val, seed=seed, device=dev, log=log, **train_cfg(kind, a.steps))
+                m = evaluate(net, test, device=dev, per_seat=True)
+                append("inertia", {"kind": kind, "md": md, "seed": seed, **m})
+                log("  test: " + "  ".join(f"{k} {v:.4f}" for k, v in m.items() if isinstance(v, float)))
+                path = dataset.CACHE.parent / "models" / f"inertia_{kind}_md{md:g}_s{seed}.pt"
+                torch.save({"kind": kind, "d_in": train.d_in, "state": net.to("cpu").state_dict()}, path)
+
+
+def report_inertia():
+    rows = read("inertia") + [{**r, "md": 0.0} for r in read("scratch") if r["kind"] == "gru"]
+    lines = ["### 3c. Past-motion dropout (own velocity hidden on a share of training frames)", ""]
+    body = []
+    for kind in sorted({r["kind"] for r in rows}):
+        for md in (0.0, *MDS):
+            rs = [r for r in rows if r["kind"] == kind and r["md"] == md]
+            if not rs:
+                continue
+            seats = [x for r in rs for x in r["seats"]]
+            c = [kind, f"{md:g}", len(rs)]
+            for st in ("nll", "move_acc", "switch_acc"):
+                lo, hi = boot_ci(by_user(seats), STATS[st], b=1000)
+                c.append(fmt_ci(STATS[st](seats), lo, hi, pct=st != "nll"))
+            body.append(c)
+    lines.append(table(["model", "dropout", "seeds", "NLL", "move acc", "move acc at changes"], body))
     return "\n".join(lines)
 
 
@@ -314,7 +429,8 @@ def report_continual():
 def report_closed():
     """The closed-loop rows of DAgger and GAIL runs: the last evaluated iteration of each, plus it 0."""
     lines = ["### 5. Closed loop: the mimic plays next to a partner (held-out people, unseen towers)", ""]
-    for path in sorted(RESULTS.glob("mimic_dagger_*.jsonl")) + sorted(RESULTS.glob("mimic_gail_*.jsonl")):
+    for path in (sorted(RESULTS.glob("mimic_closed_*.jsonl")) + sorted(RESULTS.glob("mimic_dagger_*.jsonl"))
+                 + sorted(RESULTS.glob("mimic_gail_*.jsonl"))):
         rows = [json.loads(ln) for ln in open(path)]
         ev = [r for r in rows if "mimic" in r]
         if not ev:
@@ -326,7 +442,9 @@ def report_closed():
     return "\n".join(lines)
 
 
-REPORTS = {"scratch": report_scratch, "style": report_style, "watch": report_watch, "continual": report_continual,
+REPORTS = {"scratch": report_scratch, "style": report_style, "watch": report_watch, "keyframe": report_key,
+           "inertia": report_inertia,
+           "continual": report_continual,
            "closed": report_closed}
 
 
@@ -349,13 +467,15 @@ def write_all():
 
 def main(argv=None):
     ap = argparse.ArgumentParser()
-    ap.add_argument("what", choices=["scratch", "style", "watch", "continual", "report"])
+    ap.add_argument("what", choices=["scratch", "style", "watch", "keyframe", "inertia", "continual", "report"])
     ap.add_argument("name", nargs="?", default="scratch")
     ap.add_argument("--methods", default="")
     ap.add_argument("--minutes", type=int, default=10)
     ap.add_argument("--k", type=int, default=100, help="gradient steps per minute of play")
     ap.add_argument("--lr", type=float, default=3e-4)
     ap.add_argument("--ewc", type=float, default=100.0)
+    ap.add_argument("--contrast", type=float, default=0.0, help="style: identity (InfoNCE) loss weight")
+    ap.add_argument("--ctx-win", type=int, default=0, help="style: encoder reads runs of this many frames")
     ap.add_argument("--kinds", default=",".join(KINDS))
     ap.add_argument("--seeds", type=int, default=3)
     ap.add_argument("--steps", type=int, default=6000)
@@ -368,7 +488,8 @@ def main(argv=None):
         else:
             print(REPORTS[a.name]())
         return
-    {"scratch": run_scratch, "style": run_style, "watch": run_watch, "continual": run_continual}[a.what](a)
+    {"scratch": run_scratch, "style": run_style, "watch": run_watch, "keyframe": run_key, "inertia": run_inertia,
+     "continual": run_continual}[a.what](a)
     print(REPORTS[a.what]())
 
 
@@ -410,9 +531,25 @@ def closed_analysis(row: dict, b: int = 2000, seed: int = 0) -> dict:
     for j, nm in enumerate(names):
         d = S[:, j] - P[:, j]
         boots = [d[rng.integers(0, n, n)].mean() for _ in range(b)]
-        corr = float(np.corrcoef(S[:, j], P[:, j])[0, 1]) if S[:, j].std() > 0 and P[:, j].std() > 0 else float("nan")
+        ok = S[:, j].std() > 0 and P[:, j].std() > 0
+        corr = float(np.corrcoef(S[:, j], P[:, j])[0, 1]) if ok else float("nan")
+        # amplification (the Drivatar problem): slope of mimic on person across people; 1 = faithful,
+        # > 1 = exaggerates people's habits, < 1 = flattens everyone towards the average
+        slope = float(np.polyfit(P[:, j], S[:, j], 1)[0]) if P[:, j].std() > 0 else float("nan")
         stats[nm] = {"mimic": float(S[:, j].mean()), "person": float(P[:, j].mean()), "bias": float(d.mean()),
-                     "ci": [float(np.percentile(boots, 2.5)), float(np.percentile(boots, 97.5))], "corr": corr}
+                     "ci": [float(np.percentile(boots, 2.5)), float(np.percentile(boots, 97.5))], "corr": corr,
+                     "slope": slope}
+    am = np.array([m[u].get("answer", np.nan) for u in us])
+    ap_ = np.array([p[u].get("answer", np.nan) for u in us])
+    ok = ~np.isnan(am) & ~np.isnan(ap_)
+    if ok.any():
+        d = am[ok] - ap_[ok]
+        boots = [d[rng.integers(0, len(d), len(d))].mean() for _ in range(b)]
+        stats["comes over when waved at (tiles)"] = {
+            "mimic": float(am[ok].mean()), "person": float(ap_[ok].mean()), "bias": float(d.mean()),
+            "ci": [float(np.percentile(boots, 2.5)), float(np.percentile(boots, 97.5))],
+            "corr": float(np.corrcoef(am[ok], ap_[ok])[0, 1]) if ok.sum() > 2 and am[ok].std() > 0 and ap_[ok].std() > 0 else float("nan"),
+            "slope": float(np.polyfit(ap_[ok], am[ok], 1)[0]) if ok.sum() > 2 and ap_[ok].std() > 0 else float("nan")}
     out["stats"] = stats
     # two-sample test on 30 s windows: can a classifier tell the mimic from the person?
     Wm = np.array([w for u in us for w in m[u]["windows"]])
@@ -442,6 +579,8 @@ def closed_table(name: str, an: dict) -> str:
             continue
         rows.append([nm, f"{st['person']:.2f}", f"{st['mimic']:.2f}",
                      f"{st['bias']:+.2f} [{st['ci'][0]:+.2f}, {st['ci'][1]:+.2f}]",
-                     "" if np.isnan(st["corr"]) else f"{st['corr']:.2f}"])
-    lines.append(table(["behaviour", "people", "their mimics", "mimic - person [95% CI]", "tracks the person (r)"], rows))
+                     "" if np.isnan(st["corr"]) else f"{st['corr']:.2f}",
+                     "" if np.isnan(st.get("slope", float("nan"))) else f"{st['slope']:.2f}"])
+    lines.append(table(["behaviour", "people", "their mimics", "mimic - person [95% CI]", "tracks the person (r)",
+                        "amplification (slope, 1 = faithful)"], rows))
     return "\n".join(lines)

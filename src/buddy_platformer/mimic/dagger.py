@@ -18,6 +18,7 @@ from __future__ import annotations
 import argparse
 import json
 import time
+from pathlib import Path
 
 import numpy as np
 import torch
@@ -25,13 +26,14 @@ import torch
 from . import dataset
 from .closed import run_many, style_dict
 from .dataset import labels
-from .experiments import RESULTS, get_style, log, population_splits
+from .experiments import DEVICE, RESULTS, get_style, log, population_splits
 from .rollout import SIG_NAMES, signature
 from .style import StylePolicy, fit_style, personalize
 from .train import Data
 from .users import population
 
 MODELS = dataset.CACHE.parent / "models"
+DAGGER_DATA = dataset.CACHE.parent / "dagger"
 TRAIN_POP, TEST_POP = 0, 1
 EVAL_STARTS = (0, 12, 30, 55)   # sections the evaluation episodes start from (test towers 4-7)
 
@@ -50,7 +52,7 @@ def person_z(net: StylePolicy, data: Data, user: str, device, first_minutes=None
 def save_model(net, path, d_in):
     path.parent.mkdir(parents=True, exist_ok=True)
     state = {k: v.detach().cpu() for k, v in net.state_dict().items()}
-    torch.save({"kind": net.kind, "d_in": d_in, "state": state}, path)
+    torch.save({"kind": net.kind, "d_in": d_in, "state": state, "ctx_win": getattr(net, "ctx_win", 0)}, path)
 
 
 # -- DAgger -------------------------------------------------------------------------------------
@@ -77,18 +79,21 @@ def collect(model_path, net, train: Data, styles: dict, users, beta, frames, wor
 
 def run_dagger(a):
     train, val, test = population_splits()
-    dev = "mps" if a.base == "cnn" else "cpu"
+    dev = DEVICE.get(a.base, "cpu")
     net = get_style(a.base, train, val, a.steps)  # iteration 0: behaviour cloning on the recorded play
-    styles = styles_of(TRAIN_POP, 32)
+    styles = {**styles_of(TRAIN_POP, 32), **styles_of(2, 64)}  # every training person, by id
     users = sorted(set(train.users))
     rng = np.random.default_rng(a.seed)
     agg: dict = {}
+    DAGGER_DATA.mkdir(parents=True, exist_ok=True)
     path0 = MODELS / f"dagger_{a.base}_it0.pt"
     save_model(net, path0, train.d_in)
     hist = []
     if a.eval:
         hist.append({"iter": 0, **evaluate_closed(path0, net, test, a, dev)})
         log(f"[it 0] {summary(hist[-1])}")
+        with open(RESULTS / f"mimic_dagger_{a.base}.jsonl", "a") as f:
+            f.write(json.dumps(hist[-1]) + "\n")
     for it in range(1, a.iters + 1):
         beta = a.beta0 * (0.5 ** (it - 1))
         t0 = time.time()
@@ -100,8 +105,12 @@ def run_dagger(a):
         extra = {u: Data(s) for u, s in agg.items()}
         log(f"[it {it}] beta {beta:.2f}: student progress {info['progress']:.1f} sections, keys agree with the "
             f"teacher {100 * info['agree_move']:.0f}% ({time.time() - t0:.0f}s); retraining")
-        fit_style(net, train, val, steps=a.retrain, lr=3e-4, extra=extra, share=a.share, seed=a.seed + it,
-                  device=dev, log=log, fit_inputs=False, eval_every=max(a.retrain // 2, 1))
+        # no early stopping on recorded play here: that would pick the checkpoint that forgot the
+        # teacher's corrections (DAgger trains on the aggregate, it doesn't select by the old data)
+        fit_style(net, train, None, steps=a.retrain, lr=a.lr, extra=extra, share=a.share, seed=a.seed + it,
+                  device=dev, log=log, fit_inputs=False, key_w=a.key_w)
+        np.savez_compressed(DAGGER_DATA / f"{a.base}_it{it}.npz",
+                            **{f"{u}__{k}": v for u, seat in new.items() for k, v in seat.items()})
         path = MODELS / f"dagger_{a.base}_it{it}.pt"
         save_model(net, path, train.d_in)
         row = {"iter": it, "beta": beta, **info}
@@ -127,7 +136,7 @@ def eval_jobs(test: Data, a, who, model_path=None, zs=None):
             job = {"who": who, "target": style_dict(styles[u]), "partner": style_dict(partner), "seed": 4 + k % 4,
                    "start": start, "frames": a.eval_frames, "me": 1, "run_seed": 1000 * i + k, "record_x": False}
             if who == "mimic":
-                job.update(model=str(model_path), z=zs[u] if zs else None)
+                job.update(model=str(model_path), z=zs[u] if zs else None, temperature=getattr(a, "temperature", 1.0))
             jobs.append((u, job))
     return jobs
 
@@ -136,7 +145,8 @@ def episode_stats(eps):
     """per person: progress (sum), signature (mean over minutes), events per minute."""
     out = {}
     for u, ep in eps:
-        d = out.setdefault(u, {"progress": 0, "minutes": 0.0, "sig": [], "events": {}, "eps": []})
+        d = out.setdefault(u, {"progress": 0, "minutes": 0.0, "sig": [], "events": {}, "eps": [], "answers": []})
+        d["answers"] += ep.get("answers", [])
         d["progress"] += ep["progress"]
         d["eps"].append({"progress": ep["progress"], "start": ep["job"]["start"], "seed": ep["job"]["seed"]})
         d["minutes"] += ep["frames"] / 3600
@@ -147,6 +157,8 @@ def episode_stats(eps):
         d["windows"] = np.concatenate(d["sig"]).tolist()  # one row per 30 s (for the two-sample test)
         d["sig"] = np.concatenate(d["sig"]).mean(0).tolist()
         d["events"] = {k: v / d["minutes"] for k, v in d["events"].items()}
+        # answering a call: tiles closer to the partner 1.5 s after they waved (mean over their waves)
+        d["answer"] = float(np.mean(d["answers"])) if d["answers"] else float("nan")
     return out
 
 
@@ -180,7 +192,9 @@ def main(argv=None):
     ap.add_argument("--base", default="cnn")
     ap.add_argument("--iters", type=int, default=4)
     ap.add_argument("--steps", type=int, default=6000, help="behaviour cloning steps (iteration 0)")
-    ap.add_argument("--retrain", type=int, default=1500)
+    ap.add_argument("--retrain", type=int, default=3000)
+    ap.add_argument("--lr", type=float, default=5e-4)
+    ap.add_argument("--key-w", type=float, default=1.0)
     ap.add_argument("--frames", type=int, default=7200, help="frames per DAgger episode")
     ap.add_argument("--beta0", type=float, default=0.5)
     ap.add_argument("--share", type=float, default=0.5)
@@ -190,9 +204,31 @@ def main(argv=None):
     ap.add_argument("--eval-eps", type=int, default=3)
     ap.add_argument("--eval-frames", type=int, default=7200)
     ap.add_argument("--threads", type=int, default=4)
+    ap.add_argument("--temperature", type=float, default=1.0)
+    ap.add_argument("--eval-model", default="", help="only evaluate this model in closed loop")
+    ap.add_argument("--personal", type=int, default=1, help="with --eval-model: use each person's z (0: z = 0)")
+    ap.add_argument("--tag", default="")
     a = ap.parse_args(argv)
     torch.set_num_threads(a.threads)
-    run_dagger(a)
+    if a.eval_model:
+        run_eval(a)
+    else:
+        run_dagger(a)
+
+
+def run_eval(a):
+    """Closed-loop evaluation of one saved model -> data/results/mimic_closed_<tag>.jsonl"""
+    from .closed import _load
+
+    _, _, test = population_splits()
+    net = _load(a.eval_model)
+    dev = "cpu"
+    personal = bool(a.personal) and isinstance(net, StylePolicy)
+    row = {"iter": 0, "model": a.eval_model, "temperature": a.temperature, "personal": personal,
+           **evaluate_closed(a.eval_model, net, test, a, dev, personal=personal)}
+    log(f"[eval {a.tag}] {summary(row)}")
+    with open(RESULTS / f"mimic_closed_{a.tag or Path(a.eval_model).stem}.jsonl", "a") as f:
+        f.write(json.dumps(row) + "\n")
 
 
 if __name__ == "__main__":

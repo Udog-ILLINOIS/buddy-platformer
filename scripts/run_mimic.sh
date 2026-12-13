@@ -6,9 +6,9 @@ cd "$(dirname "$0")/.."
 export PYTHONPATH=src SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy
 PY=.venv.nosync/bin/python
 E="$PY -m buddy_platformer.mimic.experiments"
-BASE=${BASE:-cnn}
+BASE=${BASE:-gru}
 LOGS=data/mimic/logs; mkdir -p "$LOGS"
-stages=${*:-"scratch style watch continual dagger gail report"}
+stages=${*:-"scratch style keyframe watch continual dagger gail report"}
 for s in $stages; do
   echo "== $s  $(date +%H:%M)"
   case $s in
@@ -17,8 +17,9 @@ for s in $stages; do
       $PY -m buddy_platformer.mimic.synth --users 8 --pop-seed 1 --seeds 4-7 --minutes 6 --partners 4 --jobs 8
       $PY -m buddy_platformer.mimic.dataset --jobs 8 ;;
     scratch)   $E scratch --seeds 3 --steps 6000 > $LOGS/scratch.log 2>&1 ;;
-    style)     $E style --kinds cnn,mlp --seeds 2 --steps 6000 > $LOGS/style.log 2>&1 ;;
-    watch)     $E watch --kinds mlp --seeds 2 --steps 6000 > $LOGS/watch.log 2>&1 ;;
+    style)     $E style --kinds gru,cnn --seeds 2 --steps 6000 > $LOGS/style.log 2>&1 ;;
+    keyframe)  $E keyframe --kinds gru --seeds 1 --steps 6000 > $LOGS/keyframe.log 2>&1 ;;
+    watch)     $E watch --kinds gru --seeds 1 --steps 6000 > $LOGS/watch.log 2>&1 ;;
     continual) $E continual --kinds $BASE --minutes 10 --k 100 > $LOGS/continual.log 2>&1 ;;
     dagger)    $PY -m buddy_platformer.mimic.dagger --base $BASE --iters 4 > $LOGS/dagger.log 2>&1 ;;
     gail)      $PY -m buddy_platformer.mimic.gail --init data/mimic/models/dagger_${BASE}_it4.pt --tag $BASE \

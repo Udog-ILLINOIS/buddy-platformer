@@ -14,7 +14,6 @@
 from __future__ import annotations
 
 import argparse
-import copy
 import json
 import time
 
@@ -66,6 +65,51 @@ def dec_logp(logits: torch.Tensor, dec: torch.Tensor) -> tuple[torch.Tensor, tor
     return lp, ent
 
 
+WIN, BURN = 128, 32
+
+
+def windows_of(lengths, win=WIN, burn=BURN):
+    """Index windows over the concatenated episodes: [n, win] frame indices and a mask of the frames
+    each window learns on (all of the first window of an episode; after the warm-up for the rest).
+    Consecutive windows overlap by `burn`, so every frame is learned on once (a short tail is left out)."""
+    W, M, off = [], [], 0
+    for T in lengths:
+        lo = 0
+        while lo + win <= T:
+            W.append(off + np.arange(lo, lo + win))
+            M.append(np.ones(win, bool) if lo == 0 else np.arange(win) >= burn)
+            lo += win - burn
+        off += T
+    return torch.from_numpy(np.stack(W)), torch.from_numpy(np.stack(M))
+
+
+def window_logp(net, X, Z, Dc, Wb, dev):
+    x = X[Wb].to(dev)                      # [n, win, D]
+    z = Z[Wb[:, 0]].to(dev)                # one z per window (one person per episode)
+    logits, _ = net(x, z=z)
+    lp, ent = dec_logp(logits.reshape(-1, logits.shape[-1]), Dc[Wb].reshape(-1, Dc.shape[-1]).to(dev))
+    return lp.reshape(Wb.shape), ent.reshape(Wb.shape)
+
+
+def bc_anchor(net, train, P, rng, dev, people=8):
+    """Behaviour cloning on recorded play, z from another session of the same person."""
+    rec = net.recurrent
+    cs, ts = zip(*(P.sample(rng, u, 256, 2 if rec else 32, WIN if rec else 0) for u in rng.choice(P.users, people)))
+    ci, ti = torch.from_numpy(np.stack(cs)), torch.from_numpy(np.stack(ts))
+    cy = {k: v[ci].to(dev) for k, v in train.y.items()}
+    keep = torch.from_numpy(rng.random(people) > P_EMPTY).to(dev)
+    zc = net.encode(train.x[ci].to(dev), key_onehot(cy), cy["watch"], 1.0, keep[:, None].expand(people, 256))
+    ty = {k: v[ti].to(dev) for k, v in train.y.items()}
+    if rec:
+        n = ti.shape[1]
+        tl, _ = net(train.x[ti].reshape(people * n, WIN, -1).to(dev), z=zc[:, None].expand(people, n, -1).reshape(people * n, -1))
+        tl = tl[:, BURN:]
+        ty = {k: v.reshape(people * n, WIN)[:, BURN:] for k, v in ty.items()}
+    else:
+        tl, _ = net(train.x[ti].to(dev), z=zc)
+    return frame_loss(tl, ty["move"], ty["jump"], ty["act"], ty["down"]).sum(-1).mean()
+
+
 def gae(r, v, v_last, gamma, lam):
     adv = np.zeros_like(r)
     last = 0.0
@@ -87,7 +131,7 @@ def run(a):
     opt_pi = torch.optim.Adam(net.parameters(), lr=a.lr)
     opt_v = torch.optim.Adam(critic.parameters(), lr=1e-3)
     opt_d = torch.optim.Adam(disc.parameters(), lr=3e-4)
-    styles = styles_of(TRAIN_POP, 32)
+    styles = {**styles_of(TRAIN_POP, 32), **styles_of(2, 64)}
     users = sorted(set(train.users))
     P = People(train)
     rng = np.random.default_rng(a.seed)
@@ -147,42 +191,40 @@ def run(a):
         r_all, adv = np.concatenate(R), np.concatenate(ADV)
         ret = torch.from_numpy(np.concatenate(RET)).float()
         adv = torch.from_numpy((adv - adv.mean()) / (adv.std() + 1e-8)).float()
-        old = Dc[:, 4]
-        # --- PPO (+ the behaviour-cloning anchor) and the critic
+        # --- PPO on windows of consecutive frames (a recurrent policy needs its history: each window
+        # warms the GRU up on its first BURN frames and learns on the rest). The "old" log-probs are
+        # recomputed on the same windows before the update, so the ratio starts at exactly 1.
+        W, M = windows_of([len(e["x"]) for e in eps], WIN, BURN)
+        with torch.no_grad():
+            net.eval()
+            old = torch.cat([window_logp(net, X, Z, Dc, W[s:s + 32], dev)[0].cpu() for s in range(0, len(W), 32)])
         net.train()
         critic.train()
-        n = len(X)
+        nb = max(1, a.batch // (WIN - BURN))
         stats = []
         for _ in range(a.epochs):
-            perm = torch.randperm(n)
-            for s in range(0, n, a.batch):
-                b = perm[s:s + a.batch]
-                x, z, dc = X[b].to(dev), Z[b].to(dev), Dc[b].to(dev)
-                logits, _ = net(x[:, None], z=z)
-                lp, ent = dec_logp(logits[:, 0], dc)
+            perm = torch.randperm(len(W))
+            for s in range(0, len(W), nb):
+                b = perm[s:s + nb]
+                lp, ent = window_logp(net, X, Z, Dc, W[b], dev)
+                m = M[b].to(dev)
                 ratio = (lp - old[b].to(dev)).exp()
-                A = adv[b].to(dev)
-                l_pi = -torch.min(ratio * A, ratio.clamp(1 - a.clip, 1 + a.clip) * A).mean() - a.ent * ent.mean()
-                # anchor: behaviour cloning on recorded play (z from another session of the same person)
-                ub = rng.choice(P.users, 8)
-                cs, ts = zip(*(P.sample(rng, u, 256, 32) for u in ub))
-                ci, ti = torch.from_numpy(np.stack(cs)), torch.from_numpy(np.stack(ts))
-                cy = {k: v[ci].to(dev) for k, v in train.y.items()}
-                keep = torch.from_numpy(rng.random(8) > P_EMPTY).to(dev)
-                zc = net.encode(train.x[ci].to(dev), key_onehot(cy), cy["watch"], 1.0, keep[:, None].expand(8, 256))
-                tl, _ = net(train.x[ti].to(dev), z=zc)
-                ty = {k: v[ti].to(dev) for k, v in train.y.items()}
-                l_bc = frame_loss(tl, ty["move"], ty["jump"], ty["act"], ty["down"]).sum(-1).mean()
+                A = adv[W[b]].to(dev)
+                surr = torch.min(ratio * A, ratio.clamp(1 - a.clip, 1 + a.clip) * A)
+                l_pi = -(surr * m).sum() / m.sum() - a.ent * (ent * m).sum() / m.sum()
+                l_bc = bc_anchor(net, train, P, rng, dev)
                 loss = l_pi + a.bc * l_bc
                 opt_pi.zero_grad()
                 loss.backward()
                 torch.nn.utils.clip_grad_norm_(net.parameters(), 0.5)
                 opt_pi.step()
-                lv = F.mse_loss(critic(x, z), ret[b].to(dev))
+                fi = W[b][M[b]]
+                lv = F.mse_loss(critic(X[fi].to(dev), Z[fi].to(dev)), ret[fi].to(dev))
                 opt_v.zero_grad()
                 lv.backward()
                 opt_v.step()
-                stats.append((l_pi.item(), l_bc.item(), lv.item(), ((ratio - 1).abs() > a.clip).float().mean().item()))
+                clipped = (((ratio - 1).abs() > a.clip).float() * m).sum() / m.sum()
+                stats.append((l_pi.item(), l_bc.item(), lv.item(), clipped.item()))
         st = np.mean(stats, 0)
         row = {"iter": it, "progress": prog, "reward": float(r_all.mean()), "d_fooled": 1 - float(np.mean(d_acc)),
                "l_pi": st[0], "l_bc": st[1], "l_v": st[2], "clipfrac": st[3], "secs": round(time.time() - t0)}

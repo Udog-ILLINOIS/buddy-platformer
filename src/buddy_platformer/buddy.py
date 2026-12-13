@@ -34,18 +34,11 @@ def mimic_brain(world: World, me: int, path: str):
     """A learned model plays the buddy (mimic/): it presses what the person it learned from would."""
     import torch
 
-    from .mimic.models import Policy
+    from .mimic.closed import _load
     from .mimic.rollout import MimicAgent
-    from .mimic.style import StylePolicy
 
-    ck = torch.load(path, map_location="cpu")
-    kind = ck["kind"]
-    net = StylePolicy(kind.split("-", 1)[1], ck["d_in"]) if kind.startswith("style-") else Policy(kind, ck["d_in"])
-    net.load_state_dict(ck["state"])
-    if "z" in ck:  # a style model with the person's z baked in
-        net.z = ck["z"]
     torch.set_num_threads(1)
-    return MimicAgent(net, world, me).act
+    return MimicAgent(_load(path), world, me).act  # (a style model's z, if saved with it, comes along)
 
 
 def drop_plans(obj, depth: int = 0, seen=None) -> None:

@@ -33,6 +33,12 @@ class Data:
         self.x = torch.from_numpy(np.concatenate([s["x"] for s in seats]))
         cat = lambda k: torch.from_numpy(np.concatenate([s[k] for s in seats]).astype(np.int64))
         self.y = {k: cat(k) for k in (*HEAD_NAMES, "watch")}
+        # keyframes: the person changed move this frame (the moments a copycat model gets wrong)
+        key = torch.zeros(len(self.y["move"]), dtype=torch.int64)
+        key[1:] = (self.y["move"][1:] != self.y["move"][:-1]).long()
+        st = np.concatenate([[0], np.cumsum([len(s["x"]) for s in seats])[:-1]]).astype(np.int64)
+        key[torch.from_numpy(st)] = 0
+        self.y["key"] = key
         self.lens = np.array([len(s["x"]) for s in seats])
         self.starts = np.concatenate([[0], np.cumsum(self.lens)[:-1]])
         self.users = [s["user"] for s in seats]
@@ -59,11 +65,17 @@ class Data:
         return self.x[idx], {k: v[idx] for k, v in self.y.items()}
 
 
-def batch_loss(net, x, y, watch_w=1.0, burn=0, device="cpu"):
+def frame_weights(y, watch_w=1.0, key_w=1.0):
+    """1, times watch_w inside a "watch me" hold, times key_w on a keyframe (keyframe-focused
+    imitation, Wen et al. 2021: up-weight the frames where the action changes)."""
+    return (1.0 + (watch_w - 1.0) * y["watch"].float()) * (1.0 + (key_w - 1.0) * y["key"].float())
+
+
+def batch_loss(net, x, y, watch_w=1.0, burn=0, device="cpu", key_w=1.0):
     logits, _ = net(x.to(device))
     y = {k: v.to(device) for k, v in y.items()}
     per = frame_loss(logits, y["move"], y["jump"], y["act"], y["down"]).sum(-1)
-    w = 1.0 + (watch_w - 1.0) * y["watch"].float()
+    w = frame_weights(y, watch_w, key_w)
     if burn:
         per, w = per[:, burn:], w[:, burn:]
     return (per * w).sum() / w.sum()
@@ -71,7 +83,7 @@ def batch_loss(net, x, y, watch_w=1.0, burn=0, device="cpu"):
 
 def fit(net: Policy, train: Data, val: Data | None, steps=4000, lr=1e-3, batch=512, seq_len=96, burn=32,
         watch_w=1.0, eval_every=500, seed=0, device="cpu", wd=1e-5, log=print, fit_inputs=True,
-        extra_loss=None):
+        extra_loss=None, key_w=1.0):
     """Returns the net at its best validation loss (or the last one without validation)."""
     if net.kind == "prior":
         return fit_prior(net, train, watch_w)
@@ -88,10 +100,10 @@ def fit(net: Policy, train: Data, val: Data | None, steps=4000, lr=1e-3, batch=5
         net.train()
         if net.recurrent:
             x, y = train.windows(rng, seqs, seq_len + burn)
-            loss = batch_loss(net, x, y, watch_w, burn, device)
+            loss = batch_loss(net, x, y, watch_w, burn, device, key_w)
         else:
             x, y = train.frames(rng, batch)
-            loss = batch_loss(net, x, y, watch_w, 0, device)
+            loss = batch_loss(net, x, y, watch_w, 0, device, key_w)
         if extra_loss is not None:
             loss = loss + extra_loss(net)
         opt.zero_grad()

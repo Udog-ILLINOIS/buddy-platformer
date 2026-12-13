@@ -30,7 +30,7 @@ import pygame
 from . import config as C
 from .levels import load_level
 from .ports import CONTROL_PORT, DATA_PORT, ControlPort, DataPort, action_to_list, compact_state
-from .hud import draw_hud, pause_card, title_card
+from .hud import PlayStats, draw_hud, pause_card, title_card
 from .render import make_renderer
 from .mimic.users import HOLD
 from .world import Action, World
@@ -85,9 +85,9 @@ def title_screen(win, renderer, world, human, clock, record) -> bool:
         t += 1
 
 
-def pause_screen(win, renderer, world, human) -> None:
+def pause_screen(win, renderer, world, human, stats=None) -> None:
     pygame.transform.scale(renderer.draw(world, human, False), win.get_size(), win)
-    pause_card(win)
+    pause_card(win, stats, human)
     pygame.display.flip()
 
 
@@ -167,6 +167,7 @@ def run(args, world, data, control, human, bud, proc) -> None:
             if control.latest(world.frame, 0.01) is not None or control.connected or proc.poll() is not None:
                 break
     paused, on_time, held = False, True, 0
+    stats = PlayStats()
     while running:
         for e in pygame.event.get():
             if e.type == pygame.QUIT:
@@ -182,7 +183,7 @@ def run(args, world, data, control, human, bud, proc) -> None:
                 data.send({"f": world.frame, "reset": ck})
                 renderer.follow(world, human, snap=True)
         if paused:
-            pause_screen(window, renderer, world, human)
+            pause_screen(window, renderer, world, human, stats)
             clock.tick(C.FPS)
             continue
         if renderer.take_hitstop():  # a punch landed: hold the picture a few frames
@@ -207,6 +208,7 @@ def run(args, world, data, control, human, bud, proc) -> None:
                 renderer.life.emote(bud, "alert", world.frame)
         f = world.frame
         events = world.step(actions)
+        stats.update(world, actions, events)
         data.send({"f": f, "a": [action_to_list(a) for a in actions], "ev": events, "s": compact_state(world)})
 
         sfx.update(world, events, human)

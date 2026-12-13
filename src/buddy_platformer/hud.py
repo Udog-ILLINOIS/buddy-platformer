@@ -173,13 +173,73 @@ def title_card(win, t: int, best: float) -> None:
         win.blit(img, (W / 2 - img.get_width() / 2 + 2, y + h - 18 - img.get_height() / 2))
 
 
-def pause_card(win) -> None:
+class PlayStats:
+    """How each player has been playing this game, for the pause card: no words, no judgement, just
+    the two of you side by side (so you can see what the buddy has picked up from you)."""
+
+    def __init__(self):
+        self.frames = 0
+        self.moving = [0, 0]
+        self.jumps = [0, 0]
+        self.waves = [0, 0]
+        self.close = 0
+        self.prev_jump = [False, False]
+
+    def update(self, world, actions, events) -> None:
+        self.frames += 1
+        for i, a in enumerate(actions):
+            self.moving[i] += bool(a.left or a.right)
+            self.jumps[i] += bool(a.jump and not self.prev_jump[i])
+            self.prev_jump[i] = bool(a.jump)
+        for ev in events:
+            if ev[0] == "wave" and len(ev) > 1 and ev[1] in (0, 1):
+                self.waves[ev[1]] += 1
+        a, b = world.players
+        self.close += ((a.x - b.x) ** 2 + (a.y - b.y) ** 2) ** 0.5 < 5 * C.TILE
+
+    def rows(self):
+        """per stat: (icon, [you 0..1, buddy 0..1]) on a common scale."""
+        m = max(1, self.frames) / 3600  # minutes
+        out = [("move", [v / max(1, self.frames) for v in self.moving]),
+               ("jump", [min(1.0, v / m / 60) for v in self.jumps]),   # 60 / min = full
+               ("wave", [min(1.0, v / m / 6) for v in self.waves])]     # 6 / min = full
+        return out, self.close / max(1, self.frames)
+
+
+def _stat_icon(win, kind, cx, cy) -> None:
+    if kind == "move":
+        icon_arrow(win, cx - 6, cy, (-1, 0), CREAM, 6)
+        icon_arrow(win, cx + 6, cy, (1, 0), CREAM, 6)
+    elif kind == "jump":
+        icon_arrow(win, cx, cy, (0, -1), CREAM, 8)
+    else:
+        icon_hand(win, cx, cy + 2)
+
+
+def pause_card(win, stats: PlayStats | None = None, human: int = 0) -> None:
     _veil(win)
     W, H = win.get_size()
-    w, h = 360, 120
+    rows, close = stats.rows() if stats and stats.frames > 60 else (None, 0)
+    w, h = 360, 120 + (130 if rows else 0)
     x, y = W / 2 - w / 2, H / 2 - h / 2
     panel(win, (x, y, w, h))
     icon_pause(win, W / 2, y + 34, GOLD, 16)
+    if rows:  # you (top bar) and the buddy (bottom bar), per behaviour
+        for i, (kind, vals) in enumerate(rows):
+            yy = y + 70 + 30 * i
+            _stat_icon(win, kind, x + 34, yy + 8)
+            for j, pid in enumerate((human, 1 - human)):
+                bw = round(240 * max(0.0, min(1.0, vals[pid])))
+                pygame.draw.rect(win, INK, (x + 60, yy + j * 10, 240, 8), border_radius=3)
+                if bw:
+                    pygame.draw.rect(win, PLAYER[pid], (x + 60, yy + j * 10, bw, 8), border_radius=3)
+        # together: two dots joined by a line, as long as the share of time you've been close
+        yy = y + 70 + 30 * len(rows)
+        pygame.draw.circle(win, PLAYER[human], (x + 28, yy + 8), 4)
+        pygame.draw.circle(win, PLAYER[1 - human], (x + 40, yy + 8), 4)
+        pygame.draw.rect(win, INK, (x + 60, yy + 4, 240, 8), border_radius=3)
+        pygame.draw.rect(win, GOLD, (x + 60, yy + 4, round(240 * close), 8), border_radius=3)
+        y += 130
     xx = W / 2 - 150
     for caps, ic in ((("Esc",), lambda a, b: icon_play(win, a, b, CREAM, 9)),
                      (("R",), lambda a, b: icon_restart(win, a, b)),

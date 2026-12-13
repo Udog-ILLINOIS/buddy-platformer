@@ -19,6 +19,8 @@ from multiprocessing import get_context
 
 import numpy as np
 
+from .. import config as C
+
 os.environ.setdefault("SDL_VIDEODRIVER", "dummy")
 
 # the world's events whose second field is the player who did it (counted per player, never scored)
@@ -34,12 +36,23 @@ def _load(model_path):
 
     ck = torch.load(model_path, map_location="cpu")
     kind = ck["kind"]
-    net = StylePolicy(kind.split("-", 1)[1], ck["d_in"]) if kind.startswith("style-") else Policy(kind, ck["d_in"])
+    if kind.startswith("style-"):
+        net = StylePolicy(kind.split("-", 1)[1], ck["d_in"], ctx_win=ck.get("ctx_win", 0))
+    else:
+        net = Policy(kind, ck["d_in"])
     net.load_state_dict(ck["state"])
+    if "z" in ck:
+        net.z = ck["z"]
     return net.eval()
 
 
 _NET_CACHE: dict = {}
+ANSWER_FRAMES = 90
+
+
+def _gap(w, me) -> float:
+    p, o = w.players[me], w.players[1 - me]
+    return float(((p.x - o.x) ** 2 + (p.y - o.y) ** 2) ** 0.5)
 
 
 def episode(job: dict) -> dict:
@@ -80,6 +93,7 @@ def episode(job: dict) -> dict:
     rng = np.random.default_rng(rs + 12345)
     xs, keys, tkeys, states, dec = [], [], [], [], []
     events: dict = {}
+    waves, answers = [], []  # frames the partner waved; how much closer I got in the next 1.5 s (tiles)
     for _ in range(job["frames"]):
         acts = [None, None]
         acts[1 - me] = other.act()
@@ -99,11 +113,16 @@ def episode(job: dict) -> dict:
         keys.append(action_to_list(mine))
         p, o = w.players[me], w.players[1 - me]
         states.append((p.x, p.y, p.vx, float(p.on_ground), o.x, o.y, w.chunk_at(p)))
+        if waves and w.frame - waves[0][0] >= ANSWER_FRAMES:
+            f0, d0 = waves.pop(0)
+            answers.append((d0 - _gap(w, me)) / C.TILE)
         for ev in w.step([a or Action() for a in acts]):
+            if ev[0] == "wave" and len(ev) > 1 and ev[1] == 1 - me:
+                waves.append((w.frame, _gap(w, me)))
             if ev[0] not in PLAYER_EVENTS or len(ev) < 2 or ev[1] != me:
                 continue
             events[ev[0]] = events.get(ev[0], 0) + 1
-    out = {"progress": int(w.max_chunk - job["start"]), "max_chunk": int(w.max_chunk),
+    out = {"progress": int(w.max_chunk - job["start"]), "max_chunk": int(w.max_chunk), "answers": answers,
            "keys": np.asarray(keys, np.int8), "states": np.asarray(states, np.float32), "events": events,
            "frames": job["frames"], "job": {k: v for k, v in job.items() if k not in ("z",)}}
     if xs:
