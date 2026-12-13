@@ -81,6 +81,22 @@ def coverage(m_events: dict, p_events: dict, floor=0.5, share=0.25):
     return 1 - len(missing) / len(kinds), missing
 
 
+def ratio_ci(m, p, us, b=4000, seed=0):
+    """95% bootstrap interval of (mimic climb / person climb), resampling matched episodes (same person,
+    same start, same tower)."""
+    pairs = []
+    for u in us:
+        pe = {(e["start"], e["seed"]): e["progress"] for e in p[u]["eps"]}
+        pairs += [(e["progress"], pe[(e["start"], e["seed"])]) for e in m[u]["eps"] if (e["start"], e["seed"]) in pe]
+    if not pairs:
+        return [float("nan"), float("nan")]
+    a = np.array(pairs, float)
+    rng = np.random.default_rng(seed)
+    i = rng.integers(0, len(a), (b, len(a)))
+    r = a[i, 0].sum(1) / np.maximum(1, a[i, 1].sum(1))
+    return [float(np.percentile(r, 2.5)), float(np.percentile(r, 97.5))]
+
+
 def compare(m, p):
     us = sorted(set(m) & set(p))
     pm = sum(m[u]["progress"] for u in us)
@@ -102,7 +118,7 @@ def compare(m, p):
     tp = sum(p[u].get("team_progress", 0) for u in us)
     return {"ratio": pm / max(1, pp), "mimic_progress": pm, "person_progress": pp, "gap": gap,
             "team_ratio": tm / max(1, tp), "metric": "own",
-            "match": match, "coverage": cov, "missing": missing,
+            "match": match, "coverage": cov, "missing": missing, "ratio_ci": ratio_ci(m, p, us),
             "sig": sig, "events": events}
 
 
@@ -121,7 +137,9 @@ def score(model, tag, workers=6, frames=VAL_FRAMES, temperature=1.0, note="", ag
     with open(BOARD, "a") as f:
         f.write(json.dumps(row) + "\n")
     s = row["sig"]
-    print(f"[val {tag}] own climb {100 * row['ratio']:.0f}% of the people's ({row['mimic_progress']}/{row['person_progress']}),"
+    lo, hi = row["ratio_ci"]
+    print(f"[val {tag}] own climb {100 * row['ratio']:.0f}% [{100 * lo:.0f}, {100 * hi:.0f}] of the people's "
+          f"({row['mimic_progress']}/{row['person_progress']}),"
           f" team {100 * row['team_ratio']:.0f}%"
           f"  style gap {row['gap']:.2f}  moving {s['moving'][0]:.2f}/{s['moving'][1]:.2f}"
           f"  turns/min {s['turns/min'][0]:.0f}/{s['turns/min'][1]:.0f}  jumps/min {s['jumps/min'][0]:.0f}/{s['jumps/min'][1]:.0f}"
@@ -137,7 +155,9 @@ def board():
     for r in sorted(rows, key=lambda r: -r["ratio"]):
         mt = f"{100 * r['match']:4.0f}%" if "match" in r else "   - "
         cv = f"{100 * r['coverage']:4.0f}%" if "coverage" in r else "   - "
-        print(f"climb {100 * r['ratio']:4.0f}%  match {mt}  coverage {cv}  gap {r['gap']:5.2f}  eps {r.get('episodes', 16):3d}  {r['tag']:<34} {r['note'][:40]}")
+        ci = r.get("ratio_ci")
+        ci = f"[{100 * ci[0]:3.0f},{100 * ci[1]:3.0f}]" if ci else "         "
+        print(f"climb {100 * r['ratio']:4.0f}% {ci}  match {mt}  coverage {cv}  gap {r['gap']:5.2f}  eps {r.get('episodes', 16):3d}  {r['tag']:<34} {r['note'][:40]}")
 
 
 def main(argv=None):

@@ -233,9 +233,13 @@ def run(a):
         if a.eval_every and it % a.eval_every == 0:
             path = MODELS / f"gail_{tag}_it{it}.pt"
             save_model(net, path, train.d_in)
-            ev = evaluate_closed(path, net.eval(), test, a, dev)
-            row.update(ev)
-            log(f"[gail {it}] {summary(row)}")
+            # scored on the validation people and towers (valloop), never on the test people: model
+            # selection must not peek at the final test
+            from . import valloop
+
+            v = valloop.score(str(path), f"gail_{tag}_it{it}", workers=a.workers,
+                              note=f"GAIL iter {it} from {a.init.split('/')[-1]}")
+            row.update({k: v[k] for k in ("ratio", "match", "coverage", "gap")})
         with open(out, "a") as f:
             f.write(json.dumps(row) + "\n")
     save_model(net, MODELS / f"gail_{tag}_final.pt", train.d_in)
