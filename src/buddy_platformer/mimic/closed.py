@@ -34,6 +34,19 @@ def _load(model_path):
     from .models import Policy
     from .style import StylePolicy
 
+    if str(model_path).endswith(".pkl"):  # the skill buddy (random forests over hindsight skills)
+        from .skills import load as load_skills
+
+        sk = load_skills(model_path)
+
+        class _Skills:
+            kind = "skills"
+            blob = sk["blob"]
+            z = None
+
+            def eval(self):
+                return self
+        return _Skills()
     ck = torch.load(model_path, map_location="cpu")
     kind = ck["kind"]
     if kind == "plan":
@@ -93,7 +106,11 @@ def episode(job: dict) -> dict:
         net = _NET_CACHE[key]
         if job.get("z") is not None:
             net.z = torch.tensor(job["z"], dtype=torch.float32)[None]
-        if getattr(net, "kind", "") == "prior":
+        if getattr(net, "kind", "") == "skills":
+            from .skills import SkillAgent
+
+            agent = SkillAgent(net.blob, w, me, seed=rs)
+        elif getattr(net, "kind", "") == "prior":
             from .prior import PriorAgent
 
             agent = PriorAgent(net, w, me, seed=rs, temperature=job.get("temperature", 1.0))

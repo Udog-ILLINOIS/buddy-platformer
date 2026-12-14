@@ -11,6 +11,8 @@ world and the first one that lands on the target surface is executed.
 """
 from __future__ import annotations
 
+import time
+
 from dataclasses import dataclass, field
 
 from . import config as C
@@ -110,12 +112,47 @@ def target_x(w: World, t: Target, me: int | None = None) -> float:
     return x
 
 
+class PlanPending(Exception):
+    """An anytime planner ran out of this frame's time: it carries on from there next frame."""
+
+
 class Planner:
-    """Finds an input sequence that takes player `pid` onto a target surface."""
+    """Finds an input sequence that takes player `pid` onto a target surface.
+
+    Anytime mode (live play): set `deadline` (a time.perf_counter() value) before each frame's work. A
+    search that runs past it stops with PlanPending and resumes from the same candidate next frame, so
+    planning never stalls the game. With deadline None (bots, benchmarks) nothing changes."""
 
     def __init__(self, max_frames: int = 170, allow_push: bool = False):
         self.max_frames = max_frames
         self.allow_push = allow_push  # the learned buddy may shove boxes on purpose
+        self.deadline = None
+        self._resume: dict = {}
+        self._failed: dict = {}  # anytime mode: searches that already failed (key -> frame)
+
+    def _check(self, key, i):
+        if self.deadline is not None and time.perf_counter() > self.deadline:
+            self._resume = {key: (i, None)}
+            raise PlanPending()
+
+    def _run(self, key, i, gen):
+        """Run one candidate's simulation; in anytime mode, pause it (kept for next frame) at the deadline."""
+        if self.deadline is None:
+            try:
+                while True:
+                    next(gen)
+            except StopIteration as e:
+                return e.value
+        n = 0
+        try:
+            while True:
+                next(gen)
+                n += 1
+                if n % 8 == 0 and time.perf_counter() > self.deadline:
+                    self._resume = {key: (i, gen)}
+                    raise PlanPending()
+        except StopIteration as e:
+            return e.value
 
     def candidates(self, w: World, p: Player, t: Target):
         tx = target_x(w, t, p.id)
@@ -145,6 +182,16 @@ class Planner:
                     yield ("jump", 0, d, pre, 24, vert)
 
     def simulate(self, w: World, pid: int, t: Target, cand, partner_action=NOOP, climb=False):
+        g = self._sim(w, pid, t, cand, partner_action, climb)
+        try:
+            while True:
+                next(g)
+        except StopIteration as e:
+            return e.value
+
+    def _sim(self, w: World, pid: int, t: Target, cand, partner_action=NOOP, climb=False):
+        """The simulation as a generator: it yields after every simulated frame, so an anytime search can
+        pause in the middle of one and carry on next frame; its return value is the plan or None."""
         kind, wait, d, pre, hold = cand[:5]
         vert = cand[5] if len(cand) > 5 else 0
         sim = w.clone()
@@ -174,6 +221,7 @@ class Planner:
             acts[pid] = a
             sim.step(acts)
             seq.append(a)
+            yield None
             if not self.allow_push and any(abs(b.x - x0) > 1.5 for b, (x0, _) in zip(sim.boxes, box_start)):
                 return None  # don't shove boxes around by accident
             if not p.on_ground:
@@ -195,17 +243,37 @@ class Planner:
         toward = 1 if target_x(w, t, pid) > center_x(p) else -1
         cands = [("walk", 0, toward, 0, 0)] + [("jump", 0, d, pre, 0) for pre in (6, 14, 24, 36)
                                                for d in (toward, -toward)]
-        for cand in cands:
-            seq = self.simulate(w, pid, t, cand, partner_action, climb)
+        key = ("air", pid, t.col, t.row, t.plat, t.head_of)
+        start, gen = self._resume.pop(key, (0, None))
+        for i, cand in enumerate(cands):
+            if i < start:
+                continue
+            if gen is None:
+                self._check(key, i)
+                gen = self._sim(w, pid, t, cand, partner_action, climb)
+            seq = self._run(key, i, gen)
+            gen = None
             if seq is not None:
                 return seq
         return None
 
     def plan(self, w: World, pid: int, t: Target, partner_action=NOOP, climb=False):
-        for cand in self.candidates(w, w.players[pid], t):
-            seq = self.simulate(w, pid, t, cand, partner_action, climb)
+        key = ("plan", pid, t.col, t.row, t.plat, t.head_of)
+        if self.deadline is not None and w.frame - self._failed.get(key, -10 ** 9) < 30:
+            return None  # searched in full a moment ago: don't spend frames on it again yet
+        start, gen = self._resume.pop(key, (0, None))
+        for i, cand in enumerate(self.candidates(w, w.players[pid], t)):
+            if i < start:
+                continue
+            if gen is None:
+                self._check(key, i)
+                gen = self._sim(w, pid, t, cand, partner_action, climb)
+            seq = self._run(key, i, gen)
+            gen = None
             if seq is not None:
                 return seq
+        if self.deadline is not None:
+            self._failed[key] = w.frame
         return None
 
 

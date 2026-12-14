@@ -19,7 +19,9 @@ import torch
 from torch.nn import functional as F
 
 from .. import config as C
-from ..bot import Nav, Planner, Target, at_target, feet_row, standable
+import time
+
+from ..bot import Nav, PlanPending, Planner, Target, at_target, feet_row, standable
 from ..features import StaticMap, flat_features
 from ..world import Action, World
 from .plan import bin_offset
@@ -47,6 +49,7 @@ def load_bundle(ck):
 
 class PriorAgent:
     REPLAN = 60          # re-choose a goal at least this often (frames)
+    BUDGET = 0.004       # seconds of planning per frame (the game waits 8 ms for the buddy's move)
     SNAP = 3             # look this many tiles around the sampled goal for a spot to stand on
 
     def __init__(self, bundle: PriorBundle, world: World, me: int, seed: int = 0, temperature: float = 1.0):
@@ -63,6 +66,7 @@ class PriorAgent:
         self.n = 0
         self.last_x = None
         self.last = (1, 0, 0, 0, 0.0)
+        self.fallback = Action()
 
     def _snap(self, gx, gy):
         """The standable spot nearest the sampled goal (column, standing row), or None."""
@@ -102,9 +106,19 @@ class PriorAgent:
         if (self.nav is None or arrived or self.nav.failures > 6 or self.nav.done(w, p)
                 or w.frame - self.goal_frame >= self.REPLAN):
             self._choose(feat)
-        a = self.nav.step(w, p, self.planner) if self.nav is not None and not self.nav.done(w, p) else Action()
+        a = Action()
+        if self.nav is not None and not self.nav.done(w, p):
+            # anytime planning: never more than BUDGET of this frame; the search resumes next frame
+            self.planner.deadline = time.perf_counter() + self.BUDGET
+            try:
+                a = self.nav.step(w, p, self.planner)
+            except PlanPending:
+                a = self.fallback  # still thinking: keep doing what the mimic does
+            finally:
+                self.planner.deadline = None
         # waves / interacts: the mimic's choice, thinned to the player's own rate
         m = self.mimic.act()
+        self.fallback = Action(left=m.left, right=m.right, jump=m.jump)
         self.n += 1
         if m.punch:
             self.pred_rate = (self.pred_rate or 0.0) + (1.0 - (self.pred_rate or 0.0)) / self.n
