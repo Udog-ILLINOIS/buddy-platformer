@@ -147,7 +147,9 @@ class People:
 
 def fit_style(net: StylePolicy, train: Data, val: Data | None, steps=6000, lr=1e-3, people=16, n_ctx=512,
               n_tgt=64, watch_w=1.0, seed=0, device="cpu", log=print, eval_every=500, extra=None, share=0.5,
-              fit_inputs=True, key_w=1.0, win=96, burn=32, n_win=2, contrast=0.0, tau=0.1):
+              fit_inputs=True, key_w=1.0, win=96, burn=32, n_win=2, contrast=0.0, tau=0.1, share_end=None):
+    """share_end: anneal the share of `extra` targets linearly from `share` (first step) to share_end
+    (last step): e.g. curated demonstrations phased out as training goes on."""
     """contrast > 0 adds an identity loss on z (InfoNCE, as in behavioural stylometry): z from one
     stretch of a person's play must match z from another stretch of theirs better than anyone else's."""
     """extra = {person: Data} of more target frames for that person (DAgger: states the student
@@ -174,7 +176,8 @@ def fit_style(net: StylePolicy, train: Data, val: Data | None, steps=6000, lr=1e
         tx = train.x[ti]                       # [people, n_tgt, D] or [people, n_win, L, D]
         ty = {k: v[ti] for k, v in train.y.items()}
         if extra:
-            n_ex = int(round((n_win if rec else n_tgt) * share))
+            sh = share if share_end is None else share + (share_end - share) * (step - 1) / max(1, steps - 1)
+            n_ex = int(round((n_win if rec else n_tgt) * sh))
             for b, u in enumerate(us):
                 d = extra.get(u)
                 if d is None or n_ex == 0:
