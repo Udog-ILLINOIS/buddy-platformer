@@ -280,6 +280,7 @@ def main(argv=None):
     ap.add_argument("--goal-w", type=float, default=0.3)
     ap.add_argument("--device", default="")
     ap.add_argument("--max-minutes", type=float, default=0.0)
+    ap.add_argument("--no-score", action="store_true")
     ap.add_argument("--lr", type=float, default=1e-3)
     ap.add_argument("--key-w", type=float, default=1.0)
     ap.add_argument("--seed", type=int, default=0)
@@ -296,7 +297,8 @@ def main(argv=None):
     path = valloop.MODELS / f"{a.tag}.pt"
     path.parent.mkdir(parents=True, exist_ok=True)
     save(net, path, train.d_in, {"args": vars(a)})
-    valloop.score(str(path), a.tag, workers=a.workers, agent={"hold": 8}, note=json.dumps(vars(a)))
+    if not a.no_score:
+        valloop.score(str(path), a.tag, workers=a.workers, agent={"hold": 8}, note=json.dumps(vars(a)))
 
 
 if __name__ == "__main__":

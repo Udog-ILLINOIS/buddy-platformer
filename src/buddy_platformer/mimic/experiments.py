@@ -45,8 +45,18 @@ def load_split(prefix: str) -> list[dict]:
 
 def population_splits():
     t0 = time.time()
-    pop = load_split("p0")
     import os
+
+    if os.environ.get("MIMIC_TRAIN_SPLIT"):  # e.g. "c0": train on the coded bot's play instead
+        seats = load_split(os.environ["MIMIC_TRAIN_SPLIT"])
+        names = sorted({s["name"] for s in seats})
+        held = set(names[-4:])  # the last 4 games: validation
+        train = Data([s for s in seats if s["name"] not in held])
+        val = Data([s for s in seats if s["name"] in held])
+        test = Data(load_split("p1"))
+        log(f"data ({os.environ['MIMIC_TRAIN_SPLIT']}): train {len(train):,} frames, val {len(val):,}")
+        return train, val, test
+    pop = load_split("p0")
 
     extra = [p for p in os.environ.get("MIMIC_EXTRA_POPS", "").split(",") if p]  # e.g. "p2": more people
     more = [s for p in extra for s in load_split(p)]

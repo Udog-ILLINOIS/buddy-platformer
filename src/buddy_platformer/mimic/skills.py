@@ -189,11 +189,15 @@ def main(argv=None):
     ap.add_argument("--personal", action="store_true", help="add your recorded games, weighted --you-weight")
     ap.add_argument("--you-weight", type=float, default=5.0)
     ap.add_argument("--jobs", type=int, default=6)
+    ap.add_argument("--glob", default="", help="learn from these sessions instead (e.g. sessions/coded/*.jsonl.gz)")
     a = ap.parse_args(argv)
     t0 = time.time()
-    synth = sorted((session.ROOT / "sessions" / "synth").glob("p0_*.jsonl.gz"))
-    val = {u.split("_")[1] for u in VAL_USERS}  # u0_28 -> "28": the validation people stay out
-    synth = [p for p in synth if p.name.split("_")[1] not in val]
+    if a.glob:
+        synth = sorted(session.ROOT.glob(a.glob))
+    else:
+        synth = sorted((session.ROOT / "sessions" / "synth").glob("p0_*.jsonl.gz"))
+        val = {u.split("_")[1] for u in VAL_USERS}  # u0_28 -> "28": the validation people stay out
+        synth = [p for p in synth if p.name.split("_")[1] not in val]
     rng = np.random.default_rng(0)
     synth = [synth[i] for i in sorted(rng.choice(len(synth), min(a.sessions, len(synth)), replace=False))]
     jobs = [(str(p), ("synth",)) for p in synth]

@@ -108,6 +108,7 @@ def main(argv=None):
     ap.add_argument("--threads", type=int, default=2)
     ap.add_argument("--workers", type=int, default=4)
     ap.add_argument("--seed", type=int, default=0)
+    ap.add_argument("--no-score", action="store_true")
     a = ap.parse_args(argv)
     torch.set_num_threads(a.threads)
     dev = DEVICE.get("gru", "cpu")
@@ -122,6 +123,8 @@ def main(argv=None):
     fit_style(net, train, val, steps=a.style_steps, seed=a.seed, device=dev, log=log, fit_inputs=False)
     path = valloop.MODELS / f"{a.tag}_style.pt"
     save_model(net.to("cpu"), path, train.d_in)
+    if a.no_score:
+        return
     res = eval_personal(net, val, minutes=(0, 2), device="cpu", quick=True)
     log(f"[{a.tag}] offline NLL on validation people: no z {res[0]['nll']:.4f}  z from 2 min {res[2]['nll']:.4f}")
     valloop.score(str(path), f"{a.tag}_style", workers=a.workers, note="style BC on a JEPA-pretrained encoder")
