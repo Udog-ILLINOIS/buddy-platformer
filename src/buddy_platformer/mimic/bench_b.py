@@ -48,7 +48,7 @@ def main():
            "from buddy_platformer.mimic.dagger import save_model;"
            "tr,va,_=E.population_splits(); net=StylePolicy('gru', tr.d_in);"
            "fit_style(net, tr, va, steps=1000, device=E.DEVICE['gru'], log=E.log);"
-           "save_model(net.to('cpu'), 'data/mimic/models/coded_style.pt', tr.d_in)", env=env)
+           "from pathlib import Path; save_model(net.to('cpu'), Path('data/mimic/models/coded_style.pt'), tr.d_in)", env=env)
     if not os.path.exists(f"{M}/coded_skills.pkl"):
         sh(PY, "-m", "buddy_platformer.mimic.skills", "--glob", "sessions/coded/*.jsonl.gz", "--sessions", "12",
            "--jobs", "4", "--out", f"{M}/coded_skills.pkl")
