@@ -22,6 +22,11 @@ def make_brain(kind: str, world: World, me: int, a):
         return lambda: Action()
     if kind == "mimic":
         return mimic_brain(world, me, a.model)
+    if kind == "solo":  # the selfish rule-based buddy: never waits for you, takes every solo door
+        from .bot import SoloBot
+
+        solo = SoloBot(world, me)
+        return solo.act
     from .bot import ScriptedBot
 
     bot = ScriptedBot(world, control=(me,))
@@ -83,7 +88,7 @@ def drop_plans(obj, depth: int = 0, seen=None) -> None:
 
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--kind", choices=["scripted", "idle", "mimic"], default="scripted")
+    ap.add_argument("--kind", choices=["scripted", "solo", "idle", "mimic"], default="scripted")
     ap.add_argument("--model", default="data/mimic/models/mimic.pt", help="for --kind mimic")
     ap.add_argument("--connect-timeout", type=float, default=20.0)
     a = ap.parse_args()

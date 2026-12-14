@@ -111,7 +111,7 @@ def main() -> None:
     ap.add_argument("--seed", type=int, default=0, help="which tower")
     ap.add_argument("--rooms", choices=["v3", "v4", "v5", "v6", "solo"], default="v6",
                     help="v6 = the play tower: free key throws, a slow solo door in the rooms that need one")
-    ap.add_argument("--buddy", choices=["scripted", "idle", "mimic", "none"], default="scripted")
+    ap.add_argument("--buddy", choices=["scripted", "solo", "idle", "mimic", "none"], default="scripted")
     ap.add_argument("--model", default="data/mimic/models/mimic.pt", help="the model for --buddy mimic")
     ap.add_argument("--data-port", type=int, default=DATA_PORT)
     ap.add_argument("--control-port", type=int, default=CONTROL_PORT)
