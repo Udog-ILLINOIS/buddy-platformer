@@ -31,6 +31,13 @@ def make_agent(model, w, me, seed=0):
 
     if model == "solo":
         return SoloBot(w, me).act
+    if model == "people":  # a simulated test player (population 1): one per tower, the human-pace reference
+        from .rollout import make_person
+        from .users import population
+
+        pop = population(8, 1)
+        person = make_person(w, me, pop[seed % len(pop)][1], seed=seed)
+        return lambda: person.act() or Action()
     if model == "scripted":
         bot = ScriptedBot(w, control=(me,))
         return lambda: bot.act()[me] or Action()
@@ -51,7 +58,7 @@ def make_agent(model, w, me, seed=0):
     return MimicAgent(net, w, me, seed=seed).act
 
 
-def run(model, seed, video=None, seconds=SECONDS, rooms=ROOMS):
+def run(model, seed, video=None, seconds=SECONDS, rooms=ROOMS, alone=False, partner="solo"):
     import torch
 
     torch.set_num_threads(1)
@@ -59,8 +66,20 @@ def run(model, seed, video=None, seconds=SECONDS, rooms=ROOMS):
     from ..levels import load_level
     from ..world import World
 
+    from ..world import Action
+
     w = World(load_level(seed=seed, rooms=rooms), seed=seed)
-    coded = SoloBot(w, 0)
+    if alone or partner == "none":
+        coded = lambda: Action()  # alone: the partner stands still
+    elif partner == "people":  # another simulated player (a different one from the test population)
+        from .rollout import make_person
+        from .users import population
+
+        pop = population(8, 1)
+        mate = make_person(w, 0, pop[(seed + 4) % len(pop)][1], seed=seed + 99)
+        coded = lambda: mate.act() or Action()
+    else:
+        coded = SoloBot(w, 0).act
     buddy = make_agent(model, w, 1, seed)
     ff = r = None
     if video:
@@ -79,10 +98,13 @@ def run(model, seed, video=None, seconds=SECONDS, rooms=ROOMS):
                                "-s", f"{W}x{H}", "-r", "60", "-i", "-", "-c:v", "libx264", "-pix_fmt", "yuv420p",
                                "-crf", "20", str(video)], stdin=subprocess.PIPE)
     best = [0, 0]
+    h0 = [w.height_of(p) for p in w.players]
+    high = [0.0, 0.0]
     for _ in range(seconds * 60):
-        w.step([coded.act(), buddy()])
+        w.step([coded(), buddy()])
         for i in (0, 1):
             best[i] = max(best[i], w.chunk_at(w.players[i]))
+            high[i] = max(high[i], w.height_of(w.players[i]) - h0[i])
         if ff is not None:
             import pygame
 
@@ -91,7 +113,8 @@ def run(model, seed, video=None, seconds=SECONDS, rooms=ROOMS):
     if ff is not None:
         ff.stdin.close()
         ff.wait()
-    return {"seed": seed, "model_section": best[1], "coded_section": best[0]}
+    return {"seed": seed, "model_section": best[1], "coded_section": best[0],
+            "model_height": round(high[1], 1), "coded_height": round(high[0], 1)}
 
 
 def _job(args):
@@ -104,21 +127,27 @@ def main(argv=None):
     ap.add_argument("--tag", required=True)
     ap.add_argument("--video", default="")
     ap.add_argument("--training", default="", help="what the model was trained on (for the table)")
+    ap.add_argument("--alone", action="store_true", help="no partner: the other player stands still")
+    ap.add_argument("--partner", default="solo", choices=["solo", "people", "none"])
     a = ap.parse_args(argv)
     t0 = time.time()
-    jobs = [(a.model, s, a.video if (a.video and s == TOWERS[0]) else None) for s in TOWERS]
+    jobs = [(a.model, s, a.video if (a.video and s == TOWERS[0]) else None, SECONDS, ROOMS, a.alone, a.partner)
+            for s in TOWERS]
     with get_context("spawn").Pool(len(jobs)) as pool:
         res = pool.map(_job, jobs)
     m = [x["model_section"] for x in res]
     c = [x["coded_section"] for x in res]
+    mh = [x["model_height"] for x in res]
     row = {"tag": a.tag, "model": a.model, "training": a.training, "rooms": ROOMS, "seconds": SECONDS,
            "towers": list(TOWERS), "model_sections": m, "coded_sections": c,
            "mean_model": float(np.mean(m)), "mean_coded": float(np.mean(c)), "video": a.video,
+           "model_heights": mh, "mean_height": float(np.mean(mh)), "alone": a.alone, "partner": a.partner,
            "time": time.strftime("%Y-%m-%d %H:%M")}
     OUT.parent.mkdir(parents=True, exist_ok=True)
     with open(OUT, "a") as f:
         f.write(json.dumps(row) + "\n")
-    print(f"[bench {a.tag}] reached sections {m} (mean {np.mean(m):.1f}); coded bot alongside {c} "
+    print(f"[bench {a.tag}] reached sections {m} (mean {np.mean(m):.1f}), height {mh} tiles (mean {np.mean(mh):.1f}); "
+          f"coded bot alongside {c} "
           f"(mean {np.mean(c):.1f})  ({time.time() - t0:.0f}s)", flush=True)
 
 
