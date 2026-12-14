@@ -43,6 +43,10 @@ def mimic_brain(world: World, me: int, path: str):
     net = _load(path)
     # held draws (see plan.PlanAgent): they cure the plan model's dithering (validation: 23% -> better
     # style, same climb) but over-smooth recurrent models (GAIL: 36% climb -> 26%), so only plan models
+    if getattr(net, "kind", "") == "prior":
+        from .mimic.prior import PriorAgent
+
+        return PriorAgent(net, world, me).act
     if getattr(net, "kind", "") == "plan":
         from .mimic.plan import PlanAgent
 

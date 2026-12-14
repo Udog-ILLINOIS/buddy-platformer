@@ -40,6 +40,10 @@ def _load(model_path):
         from .plan import load
 
         return load(ck)
+    if kind == "prior":
+        from .prior import load_bundle
+
+        return load_bundle(ck)
     if kind.startswith("style-"):
         net = StylePolicy(kind.split("-", 1)[1], ck["d_in"], ctx_win=ck.get("ctx_win", 0))
     else:
@@ -89,7 +93,11 @@ def episode(job: dict) -> dict:
         net = _NET_CACHE[key]
         if job.get("z") is not None:
             net.z = torch.tensor(job["z"], dtype=torch.float32)[None]
-        if getattr(net, "kind", "") == "plan":
+        if getattr(net, "kind", "") == "prior":
+            from .prior import PriorAgent
+
+            agent = PriorAgent(net, w, me, seed=rs, temperature=job.get("temperature", 1.0))
+        elif getattr(net, "kind", "") == "plan":
             from .plan import PlanAgent
 
             agent = PlanAgent(net, w, me, seed=rs, temperature=job.get("temperature", 1.0), **job.get("agent", {}))
