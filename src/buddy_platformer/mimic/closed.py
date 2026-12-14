@@ -98,7 +98,35 @@ def episode(job: dict) -> dict:
     if job["start"]:
         other.bot.stage = job["start"]
     agent = person = None
-    if job["who"] == "mimic":
+    if job["who"] == "mimic" and job["model"] == "solo":  # the selfish rule-based buddy (a baseline)
+        from ..bot import SoloBot
+
+        class _Solo:
+            def __init__(self):
+                self.bot = SoloBot(w, me)
+                self.last_x, self.last = None, (1, 0, 0, 0, 0.0)
+
+            def act(self):
+                a = self.bot.act()
+                self.last = (0 if a.left else 2 if a.right else 1, int(a.jump), int(a.punch), int(a.down), 0.0)
+                return a
+        agent = _Solo()
+    elif job["who"] == "mimic" and job["model"] == "scripted":  # the hand-coded buddy (a baseline)
+        from ..bot import ScriptedBot
+
+        class _Scripted:
+            def __init__(self):
+                self.bot = ScriptedBot(w, control=(me,))
+                self.last_x, self.last = None, (1, 0, 0, 0, 0.0)
+
+            def act(self):
+                a = self.bot.act()[me] or Action()
+                self.last = (0 if a.left else 2 if a.right else 1, int(a.jump), int(a.punch), int(a.down), 0.0)
+                return a
+        agent = _Scripted()
+        if job["start"]:
+            agent.bot.stage = job["start"]
+    elif job["who"] == "mimic":
         key = job["model"]
         if key not in _NET_CACHE:
             _NET_CACHE.clear()

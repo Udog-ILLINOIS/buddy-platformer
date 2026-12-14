@@ -685,10 +685,13 @@ HINTS.update({
 TEACH_ORDER_V4 = TEACH_ORDER_V3[:5] + [spring_gate] + TEACH_ORDER_V3[5:]
 ROOMS_V4 = list(TEACH_ORDER_V4)
 ROOM_SETS = {"v1": TEACH_ORDER, "v2": TEACH_ORDER_V2, "v3": TEACH_ORDER_V3, "v4": TEACH_ORDER_V4,
-             "v5": TEACH_ORDER_V4}
-THROW_CAP_ROOMS = ("v3", "v4", "v5", "solo")  # room sets played with the short key throw
-SOCIAL_ROOMS = ("v3", "v4", "v5", "solo")     # room sets with the social rules (levels.Level.social) and berries
-QUIRK_ROOMS = ("v4", "v5")                    # room sets whose climbs take their biome's quirk (zones.py)
+             "v5": TEACH_ORDER_V4, "v6": TEACH_ORDER_V4}
+THROW_CAP_ROOMS = ("v3", "v4", "v5", "solo")  # (v6 throws freely: no cap, no aim)  # room sets played with the short key throw
+SOCIAL_ROOMS = ("v3", "v4", "v5", "v6", "solo")     # room sets with the social rules (levels.Level.social) and berries
+QUIRK_ROOMS = ("v4", "v5", "v6")                    # room sets whose climbs take their biome's quirk (zones.py)
+
+
+V6_NO_DOOR = ("key_door", "key_relay")  # rooms a free throw makes soloable (checked in the tests)
 
 
 def add_solo_door(b: CB) -> CB:
@@ -815,8 +818,8 @@ def build_tower(seed: int = 0, n_puzzles: int = 40, rooms: str = "v1") -> Level:
     """rooms: "v1" = the default tower, "v2" = the shorter rooms of TEACH_ORDER_V2."""
     if rooms == "solo":
         return build_solo(seed)
-    if rooms in ("v4", "v5"):
-        return build_v4(seed, solo=rooms == "v5")
+    if rooms in ("v4", "v5", "v6"):
+        return build_v4(seed, solo=rooms in ("v5", "v6"), rooms=rooms)
     teach = TEACH_ORDER if rooms == "v1" else ROOM_SETS[rooms]
     pool = ALL_PUZZLES if rooms == "v1" else teach
     rng = random.Random(seed)
@@ -850,7 +853,7 @@ def build_tower(seed: int = 0, n_puzzles: int = 40, rooms: str = "v1") -> Level:
 V4_PUZZLES = 150  # ~4,500 tiles: hours of climbing (the tower is built up front, in ~0.1 s)
 
 
-def build_v4(seed: int, n_puzzles: int = V4_PUZZLES, solo: bool = False) -> Level:
+def build_v4(seed: int, n_puzzles: int = V4_PUZZLES, solo: bool = False, rooms: str = "v4") -> Level:
     """The polished play tower: the v3 rules and teaching order, then every room comes out of a
     shuffled bag (all of them before any repeats, never the same room twice in a row), and each
     climb takes the quirk of the biome it is in (zones.py: springy glade, gusty cliffs, drifting
@@ -874,7 +877,9 @@ def build_v4(seed: int, n_puzzles: int = V4_PUZZLES, solo: bool = False) -> Leve
                 if bag[0]().name == last_name:  # never the same room twice in a row
                     bag.append(bag.pop(0))
             p = bag.pop(0)()
-        if solo:  # v5 = v4 + a slow solo door in every room (no rng used: same tower otherwise)
+        if solo and not (rooms == "v6" and p.name in V6_NO_DOOR):
+            # v5 = v4 + a slow solo door in every room (no rng used: same tower otherwise). v6 throws
+            # keys freely, so the key rooms are done alone by throwing the key up and climbing after it
             add_solo_door(p)
         if rng.random() < 0.5:
             p = p.mirrored()
@@ -896,7 +901,7 @@ def build_v4(seed: int, n_puzzles: int = V4_PUZZLES, solo: bool = False) -> Leve
                     f.g[h - 1][c] = "."
         sequence += [f, p]
         height += f.h + p.h
-    return assemble(seed, sequence, "v5" if solo else "v4")
+    return assemble(seed, sequence, rooms)
 
 
 def build_solo(seed: int, n: int = 400) -> Level:
@@ -1007,7 +1012,7 @@ def assemble(seed: int, sequence: list, rooms: str = "v1") -> Level:
         place_rocks(grid, chunks)
     return Level(name=f"tower_s{seed}" if rooms == "v1" else f"tower_{rooms}_s{seed}", seed=seed, map=["".join(r) for r in grid], chunks=chunks,
                  platforms=platforms, throw_cap=rooms in THROW_CAP_ROOMS,
-                 chutes=False, social=social, quirks=rooms in QUIRK_ROOMS)
+                 chutes=False, social=social, quirks=rooms in QUIRK_ROOMS, free_throw=rooms == "v6")
 
 
 def place_rocks(grid: list, chunks: list) -> None:

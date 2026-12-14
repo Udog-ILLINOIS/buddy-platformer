@@ -27,7 +27,13 @@ VAL_FRAMES = 3600
 _PERSON: dict = {}
 
 
+ROOMS = "v4"  # --rooms v5: towers with a slow solo door in every room (needed by the solo bot)
+TEST = False  # --test: the held-out test people (population 1) on the test towers (4-7), scored once at the end
+
+
 def val_people():
+    if TEST:
+        return dict(population(8, 1))
     from .experiments import VAL_USERS
 
     pop = dict(population(32, 0))
@@ -42,8 +48,8 @@ def jobs(who, model=None, frames=VAL_FRAMES, temperature=1.0, agent=None, starts
         partner = people[us[(i + 1) % len(us)]]
         for k, start in enumerate(starts):
             j = {"who": who, "target": style_dict(people[u]), "partner": style_dict(partner),
-                 "seed": VAL_SEEDS[k % 2], "start": start, "frames": frames, "me": 1,
-                 "run_seed": 7000 + 100 * i + k, "record_x": False}
+                 "seed": (4 + k % 4) if TEST else VAL_SEEDS[k % 2], "start": start, "frames": frames, "me": 1,
+                 "run_seed": 7000 + 100 * i + k, "record_x": False, "rooms": ROOMS}
             if who == "mimic":
                 j.update(model=model, z=None, temperature=temperature, agent=agent or {})
             out.append((u, j))
@@ -126,11 +132,11 @@ def score(model, tag, workers=6, frames=VAL_FRAMES, temperature=1.0, note="", ag
     """quick: the first 4 starts only (16 episodes), for sweeps; the full set (32) for claims."""
     t0 = time.time()
     starts = VAL_STARTS[:4] if quick else VAL_STARTS
-    key = (frames, starts)
+    key = (frames, starts, ROOMS, TEST)
     if key not in _PERSON:
         _PERSON[key] = run("person", workers=workers, frames=frames, starts=starts)
     m = run("mimic", model, workers, frames, temperature, agent, starts)
-    row = {"tag": tag, "model": model, "temperature": temperature, "frames": frames, "note": note,
+    row = {"tag": tag, "split": "test" if TEST else "val", "rooms": ROOMS, "model": model, "temperature": temperature, "frames": frames, "note": note,
            "agent": agent or {}, "episodes": 4 * len(starts),
            "time": time.strftime("%Y-%m-%d %H:%M"), **compare(m, _PERSON[key])}
     BOARD.parent.mkdir(parents=True, exist_ok=True)
@@ -152,6 +158,8 @@ def score(model, tag, workers=6, frames=VAL_FRAMES, temperature=1.0, note="", ag
 def board():
     rows = [json.loads(ln) for ln in open(BOARD)] if BOARD.exists() else []
     rows = [r for r in rows if r.get("metric") == "own"]  # older rows counted the team's climb
+    for r in rows:
+        r["tag"] = ("TEST " if r.get("split") == "test" else "") + r["tag"]
     for r in sorted(rows, key=lambda r: -r["ratio"]):
         mt = f"{100 * r['match']:4.0f}%" if "match" in r else "   - "
         cv = f"{100 * r['coverage']:4.0f}%" if "coverage" in r else "   - "
@@ -170,7 +178,12 @@ def main(argv=None):
     ap.add_argument("--agent", default="{}", help='agent options as JSON, e.g. {"hold": 8}')
     ap.add_argument("--sweep", default="", help="JSON list of agent option dicts to score in turn")
     ap.add_argument("--quick", action="store_true")
+    ap.add_argument("--test", action="store_true", help="the final test: test people on test towers")
+    ap.add_argument("--rooms", default="v4")
     a = ap.parse_args(argv)
+    global TEST, ROOMS
+    TEST = a.test
+    ROOMS = a.rooms
     if not a.model:
         board()
         return

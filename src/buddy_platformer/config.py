@@ -65,6 +65,9 @@ PNG_EVERY = 6              # backup screenshot every 6 frames (10 per second)
 KEY_JUMP_MULT = 0.5
 TOSS_VX = 2.0       # an unaimed throw (no buddy in reach) is just a short toss
 TOSS_VY = 0.0
+FREE_THROW_VX = 2.0      # v6: a throw is always a small arc forward...
+FREE_THROW_VY = 3.6      # ...rising ~2.3 tiles; the thrower's own motion adds to it
+FREE_THROW_CARRY = 0.6   # share of the thrower's velocity the key keeps
 BOX_STUCK_FRAMES = 180  # a box wedged against a wall (not on a button) goes back home
 
 # Social rules (level flag `social`: room sets v3 and solo). Nothing here ever blocks progress.

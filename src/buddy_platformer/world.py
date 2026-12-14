@@ -610,8 +610,15 @@ class World:
         it = self.item(p.holding)
         it.held_by = None
         p.holding = None
-        aim = self.aim_throw(p, it)
-        if aim is None:
+        if getattr(self.level, "free_throw", False):  # v6: no homing, an arc that lands where it lands
+            aim = None
+            it.kb_vx = p.facing * C.FREE_THROW_VX + C.FREE_THROW_CARRY * p.vx
+            it.vy = -C.FREE_THROW_VY + C.FREE_THROW_CARRY * min(p.vy, 0.0)
+        else:
+            aim = self.aim_throw(p, it)
+        if getattr(self.level, "free_throw", False):
+            pass
+        elif aim is None:
             it.kb_vx, it.vy = p.facing * C.TOSS_VX + p.vx * 0.5, -C.TOSS_VY
         else:
             it.kb_vx, it.vy = aim

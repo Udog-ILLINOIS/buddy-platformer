@@ -153,6 +153,8 @@ class SkillAgent:
     def __init__(self, model_blob, world, me, seed=0):
         space = G.SpotSpace(world.level)
         self.buddy = G.GoalBuddy(world, G.GoalModel.from_blob(space, model_blob))
+        if "press_threshold" in model_blob:
+            self.buddy.PUNCH_THRESHOLD = model_blob["press_threshold"]
         self.buddy.rng = np.random.default_rng(seed)
         self.w, self.me = world, me
         self.last_x = None
@@ -206,6 +208,17 @@ def main(argv=None):
           + (f" + {len(human)} of yours x{a.you_weight:g}" if human else "") + f" ({time.time() - t0:.0f}s)")
     model = G.GoalModel(None, "forest").fit(data, {k: data[k] for k in ("w", "wl", "wk")})
     blob = model.blob()
+    # press threshold: the one at which the model presses as often as the people did (weighted like the
+    # training data), not a fixed 0.6 (presses are rare, so the forest is seldom that sure: it never pressed)
+    pk = model.puncher.predict_proba(data["Xk"])[:, 1] if model.puncher is not None else np.zeros(len(data["yk"]))
+    rate = float(np.average(data["yk"], weights=data["wk"]))
+    order = np.argsort(-pk)
+    cw = np.cumsum(data["wk"][order]) / data["wk"].sum()
+    # the buddy only considers a press every DECIDE_EVERY frames, once arrived: per check it must press
+    # DECIDE_EVERY times as often as per frame
+    share = min(0.9, rate * G.GoalBuddy.DECIDE_EVERY)
+    blob["press_threshold"] = float(pk[order][min(len(order) - 1, np.searchsorted(cw, share))])
+    print(f"press threshold {blob['press_threshold']:.3f} (matches the press rate {100 * rate:.1f}% of ground frames)")
     Path(a.out).parent.mkdir(parents=True, exist_ok=True)
     with open(a.out, "wb") as f:
         pickle.dump({"kind": "skills", "blob": blob, "games": len(synth) + len(human)}, f)

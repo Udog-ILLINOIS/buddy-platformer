@@ -109,8 +109,8 @@ def start_recorder(port: int):
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--seed", type=int, default=0, help="which tower")
-    ap.add_argument("--rooms", choices=["v3", "v4", "v5", "solo"], default="v5",
-                    help="v5 = the play tower (v4 + a slow solo door in every room)")
+    ap.add_argument("--rooms", choices=["v3", "v4", "v5", "v6", "solo"], default="v6",
+                    help="v6 = the play tower: free key throws, a slow solo door in the rooms that need one")
     ap.add_argument("--buddy", choices=["scripted", "idle", "mimic", "none"], default="scripted")
     ap.add_argument("--model", default="data/mimic/models/mimic.pt", help="the model for --buddy mimic")
     ap.add_argument("--data-port", type=int, default=DATA_PORT)

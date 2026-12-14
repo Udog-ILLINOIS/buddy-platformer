@@ -813,7 +813,7 @@ def test_every_room_solo():
         for ck in [i for i, c in enumerate(lv.chunks) if c["kind"] == "puzzle"][:15]:
             w = World(load_level(seed=seed, rooms="v5"), seed=seed)
             w.reset_chunk(ck)
-            (tp,) = [t for t in w.teleporters if t.slow and t.chunk == ck]
+            (tp,) = [t for t in w.teleporters if t.slow and t.chunk == ck]  # (v5: every room has one)
             p, col, top = w.players[0], tp.a[0] + 0.5, lv.chunks[ck]["top"]
             for _ in range(C.SOLO_DOOR_FRAMES + 600):
                 cx = (p.x + p.w / 2) / C.TILE
@@ -821,6 +821,52 @@ def test_every_room_solo():
                 if (p.y + p.h) / C.TILE <= top + 1.01:
                     break
             assert (p.y + p.h) / C.TILE <= top + 1.01, f"seed {seed}: {lv.chunks[ck]['name']} can't be left alone"
+
+
+
+def test_v6_free_throw_solo_keys():
+    """v6: no aim assist, every throw is an arc. The key rooms lose their slow door, and alone you can
+    throw the key up onto a ledge (then climb after it): some run-jump-throw from the floor lands it
+    at least 1.5 tiles higher, in both mirrorings of the key room."""
+    from buddy_platformer import config as C
+    from buddy_platformer.chunks import V6_NO_DOOR
+    from buddy_platformer.levels import load_level
+    from buddy_platformer.world import Action, World
+
+    T = C.TILE
+    for seed in (0, 3):  # the first key room is mirrored in one tower and not the other
+        lv = load_level(seed=seed, rooms="v6")
+        assert lv.free_throw
+        ck = next(i for i, c in enumerate(lv.chunks) if c.get("name") in V6_NO_DOOR)
+        w0 = World(load_level(seed=seed, rooms="v6"), seed=seed)
+        assert not [t for t in w0.teleporters if t.slow and t.chunk == ck], "key rooms have no slow door in v6"
+        found = False
+        for col in range(2, 24, 2):
+            for d in (-1, 1):
+                w = World(load_level(seed=seed, rooms="v6"), seed=seed)
+                w.reset_chunk(ck)
+                p = w.players[0]
+                key = [it for it in w.items if it.chunk == ck][0]
+                p.x, p.y = key.x - 2, key.y + key.h - p.h
+                for f in range(15):  # touching the key picks it up; punch only if that didn't happen
+                    w.step([Action(punch=f == 10 and not p.holding), Action()])
+                if not p.holding:
+                    continue
+                for _ in range(200):
+                    cx = (p.x + p.w / 2) / T
+                    if abs(cx - col - 0.5) < 0.4:
+                        break
+                    w.step([Action(left=cx > col + 0.5, right=cx < col + 0.5), Action()])
+                f0 = (p.y + p.h) / T
+                seq = [Action(right=d > 0, left=d < 0)] * 8 + [Action(right=d > 0, left=d < 0, punch=True)] + [Action()] * 150
+                for a in seq:
+                    w.step([a, Action()])
+                if key.held_by is None and (key.y + key.h) / T < f0 - 1.5:
+                    found = True
+                    break
+            if found:
+                break
+        assert found, f"seed {seed}: no free throw lands the key on a ledge"
 
 
 if __name__ == "__main__":

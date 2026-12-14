@@ -132,7 +132,7 @@ class Planner:
 
     def _check(self, key, i):
         if self.deadline is not None and time.perf_counter() > self.deadline:
-            self._resume = {key: (i, None)}
+            self._resume[key] = (i, None)
             raise PlanPending()
 
     def _run(self, key, i, gen):
@@ -149,7 +149,7 @@ class Planner:
                 next(gen)
                 n += 1
                 if n % 8 == 0 and time.perf_counter() > self.deadline:
-                    self._resume = {key: (i, gen)}
+                    self._resume[key] = (i, gen)
                     raise PlanPending()
         except StopIteration as e:
             return e.value
@@ -1007,3 +1007,54 @@ def autoplay(world: World, max_frames: int = 60 * 60 * 10, stop_stage: int | Non
                      "mirror": ck.get("mirror")}
             break
     return bot.stage, world.frame, stuck
+
+
+class SoloBot:
+    """The selfish rule-based player: assumes no partner, ever. Climbs with the jump planner; in a
+    puzzle room it goes straight to the room's slow solo door (room sets v5/v6) and waits it out. It
+    never runs a co-op recipe and never waits for anyone, so how far it gets doesn't depend on who it
+    plays with: a strong, partner-free baseline (it can only use rooms that have a solo door)."""
+
+    def __init__(self, world: World, me: int):
+        self.w, self.me = world, me
+        self.planner = Planner()
+        self.stage = world.chunk_at(world.players[me])
+        self.nav = None
+        self._begin()
+
+    def _begin(self):
+        w, p = self.w, self.w.players[self.me]
+        ck = w.level.chunks[self.stage]
+        self.nav = None
+        if ck["kind"] == "puzzle":
+            door = next((t for t in w.teleporters if t.slow and t.chunk == self.stage), None)
+            if door is not None:
+                self.nav = Nav([Target(col=door.a[0], row=door.a[1])], exact_last=True)
+        elif "paths" in ck:
+            path = [Target.of(s) for s in ck["paths"][str(self.me)]]
+            path = [t for t in path if t.row < feet_row(p)] or path[-1:]
+            self.nav = Nav(path, exact_last=False, climb=True)
+
+    def _done(self) -> bool:
+        w, p = self.w, self.w.players[self.me]
+        ck = w.level.chunks[self.stage]
+        if ck["kind"] == "puzzle":
+            return feet_row(p) <= ck["top"] and p.on_ground
+        return self.nav is None or self.nav.done(w, p)
+
+    def act(self) -> Action:
+        w, p = self.w, self.w.players[self.me]
+        here = w.chunk_at(p)
+        if here > self.stage + 1 or here < self.stage - 1:  # fell, or was carried: start from where we are
+            self.stage = here
+            self._begin()
+        if self._done() and self.stage + 1 < len(w.level.chunks):
+            self.stage += 1
+            self._begin()
+        if self.nav is None:
+            return Action()
+        if p.holding and p.punch_cd == 0:
+            return Action(punch=not p.prev_punch)  # never carry a key: it only weighs a jump down
+        if self.nav.done(w, p):
+            return Action()  # in the solo door: stand still until it takes us up
+        return self.nav.step(w, p, self.planner)
