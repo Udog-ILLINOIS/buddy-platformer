@@ -39,3 +39,8 @@ data: train 9,158,400 frames (424 seqs), val 518,400, test 1,382,400  (28s)
   step  1000  keys: human 0.1470  own 0.2133  (631s)
   step  1500  keys: human 0.1649  own 0.1871  (929s)
 [val c_h30_gcsl_gcsl_it3] own climb 38% of the people's (9/24), team 50%  style gap 2.60  moving 0.80/0.34  turns/min 67/62  jumps/min 64/29  interacts/min 5.9/5.2  (558s)
+
+# run notes (environment only; no code or settings changed)
+# - first attempt was OOM-killed while loading the data (cgroup limit ~13.4 GB, no swap); it pushed an empty log
+#   (fe21409, script at b280cd8). Fixed by adding a 16 GB swap file and rerunning at main 19f8751 (b280cd8 + job-script fix).
+# - this merge supersedes fe21409's empty log with the full run.
