@@ -144,7 +144,7 @@ def coded_game(args):
         w.reset_chunk(start)
         msgs.append({"f": w.frame, "reset": start})
     bots = [SoloBot(w, 0), SoloBot(w, 1)]
-    for _ in range(minutes * 3600):
+    for _ in range(int(minutes * 3600)):
         acts = [b.act() for b in bots]
         msgs.append({"f": w.frame, "a": [action_to_list(a) for a in acts]})
         w.step(acts)
