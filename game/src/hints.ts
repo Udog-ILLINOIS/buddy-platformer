@@ -11,7 +11,7 @@ export const HOW = [
   "4.  press [go]. he does the same moves, starting where he stands.",
   "to call him over without teaching: press [watch] twice, standing still. he keeps the moves he knows.",
   "the dotted line shows where he will go.",
-  "stuck? [hint] gives a hint. [restart] starts the room again.",
+  "slipped? hold [undo] to rewind. stuck? [hint] gives a hint, [restart] resets the room.",
 ];
 
 const onButton = (w: World, c: string) => w.buttons.some(b => b.c === c && w.bud.x + 10 > b.x * 16 + 2 && w.bud.x < b.x * 16 + 14 && Math.abs(w.bud.y + 14 - (b.y + 1) * 16) < 3);

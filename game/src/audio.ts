@@ -39,16 +39,19 @@ export const SFX: Record<string, () => Float32Array> = {
   back: () => sweep(0.22, 300, 660, sine, 9),
   press: () => { let l = 0; return render(0.22, t => { l += (noise() - l) * 0.08; return (l * 2.5 + sine(t * 110) * 0.6) * Math.exp(-t * 18); }); },
   release: () => { let l = 0; return render(0.2, t => { l += (noise() - l) * 0.08; return (l * 2 + sine(t * 80) * 0.5) * Math.exp(-t * 20); }); },
-  wind: () => { let l = 0; return render(0.2, t => { l += (noise() - l) * (0.1 + t * 2); return l * Math.exp(-t * 14); }); },
+  wind: () => { let l = 0; return render(0.7, t => { l += (noise() - l) * (0.04 + t * 0.12); return l * Math.min(1, t * 12) * Math.exp(-t * 4) * (1 - t / 0.7); }); },
   crack: () => { let l = 0; return render(0.12, t => { l += (noise() - l) * 0.5; return l * (Math.random() < 0.3 ? 1 : 0.1) * Math.exp(-t * 20); }); },
   crumble: () => { let l = 0; return render(0.35, t => { l += (noise() - l) * 0.2; return l * 1.5 * Math.exp(-t * 11); }); },
   memory: () => notes([[0, 523], [0.1, 784], [0.2, 988], [0.3, 1319], [0.45, 1568]], sine, 4, 1.6),
   exit: () => notes([[0, 392], [0.1, 523], [0.2, 659], [0.3, 784]], tri, 5, 1),
+  pat: () => notes([[0, 784], [0.06, 988], [0.14, 1175]], sine, 9, 0.5),
+  rewind: () => { let l = 0; return render(0.07, t => { l += (noise() - l) * 0.3; return (l * 0.6 + sine(t * (900 - t * 6000)) * 0.4) * Math.exp(-t * 40); }); },
+  star: () => notes([[0, 1047], [0.07, 1319], [0.14, 1568]], tri, 8, 0.7),
   wave: () => notes([[0, 880], [0.12, 880]], sine, 16, 0.3),
   menu: () => notes([[0, 660]], tri, 30, 0.1), pick: () => notes([[0, 660], [0.06, 990]], tri, 18, 0.2),
   reveal: () => notes([[0, 1175]], sine, 16, 0.2), no: () => notes([[0, 247]], tri, 14, 0.2),
 };
-const GAIN: Record<string, number> = { step: 0.12, land: 0.35, jump: 0.2, jump1: 0.16, wind: 0.25, press: 0.6, release: 0.45, die: 0.4, memory: 0.4, menu: 0.2 };
+const GAIN: Record<string, number> = { step: 0.12, land: 0.35, jump: 0.2, jump1: 0.16, wind: 0.9, press: 0.42, release: 0.45, die: 0.4, memory: 0.24, menu: 0.2, rewind: 0.16, star: 0.22 };
 
 // per zone: beat length, key, chords (scale steps from the key) and the phrase he plays: [beat, step]
 interface Song { bpm: number; key: number; scale: number[]; chords: number[]; phrases: [number, number][][]; tick: number }

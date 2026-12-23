@@ -13,7 +13,7 @@ and relatedness. Here: rooms that teach by being solvable only once you see the 
 
 | trouble | answer |
 |---|---|
-| one slip means recording it all again | short rooms; falling puts you back on your last safe floor and nothing else resets |
+| one slip means recording it all again | hold U to rewind time, lesson and all, even past a reset; short rooms; falling puts you back on your last safe floor and nothing else resets |
 | dead time in the recording | idle time at both ends is cut |
 | "what will he do?" | a dotted line shows it before you commit |
 | losing a good recording | calling him over, restarting and falling all keep the moves he knows |
@@ -34,3 +34,8 @@ a gap meant to stop you is at least 6 tiles, a wall at least 3 (6 with a jump fr
 - *Curiosity and uncertain success* predicted enjoyment better than extra effects did (Kao et al., "How does juicy game feedback motivate?"): hidden floors, chases.
 - *Peak and end* shape how the whole is remembered (Gutwin et al., CHI 2016): zones 4 and 6 end on a run, and the quiet roof comes right after the last one.
 - *Rest between puzzles:* an action room without teaching in the middle of zone 5.
+
+**Mastery and company (2026-12-23).** Every room that needs Buddy can be done with one lesson, so that is the star. A room ends with him
+hopping at the door. He can be patted, and sits down when you do; he never waves back before the roof, because that is the ending.
+Memories are photographs with a line each (`src/photos.ts`, first-draft words). Settings has game speed (50 to 100%), a clock and
+"copy play notes": time, falls, hints, resets, rewinds and lessons per room, kept only on the player's computer.

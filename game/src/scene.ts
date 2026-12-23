@@ -23,7 +23,7 @@ export const SIG: Record<string, Col> = { a: 0xf0605a, b: 0x58d0a0, d: 0xf0c84a 
 const GATE: Record<string, string> = { A: "a", B: "b", D: "d", "1": "a", "2": "b", "3": "d" };
 
 interface Part { x: number; y: number; vx: number; vy: number; g: number; life: number; max: number; c: Col; r: number }
-export interface HudKeys { move: string; jump: string; watch: string; go: string; use: string; hint: string; restart: string }
+export interface HudKeys { move: string; jump: string; watch: string; go: string; use: string; hint: string; restart: string; undo: string }
 
 export class Scene {
   back = new Fb(VW, VH + 8); fb = new Fb(VW, VH, 0);
@@ -33,15 +33,18 @@ export class Scene {
   shake = 0; ghosts: { p: Pose; x: number; y: number; f: boolean; t: number }[] = [];
   path: { x: number; y: number }[] = []; pathT = 0; shown: { x: number; y: number }[] = [];
   gate: Record<string, number> = { a: 0, b: 0, d: 0 };
-  bubble = { t: 0, s: "" }; glad = 0; flash = 0; calm = false;
-  keys: HudKeys = { move: "A D", jump: "SPACE", watch: "J", go: "K", use: "L", hint: "H", restart: "R" };
+  bubble = { t: 0, s: "" }; glad = 0; flash = 0; calm = false; still = 0; out = 0;   // still: how long you have stood still; out: 0..1, leaving the room
+  keys: HudKeys = { move: "A D", jump: "SPACE", watch: "J", go: "K", use: "L", hint: "H", restart: "R", undo: "U" };
 
   enter(w: World) {
     this.world = w; this.look = LOOKS[w.level.zone]; this.parts = []; this.ghosts = []; this.path = []; this.shown = [];
-    this.pathT = 0; this.gate = { a: 0, b: 0, d: 0 }; this.bubble.t = 0; this.glad = 0;
+    this.pathT = 0; this.gate = { a: 0, b: 0, d: 0 }; this.bubble.t = 0; this.glad = 0; this.still = 0; this.out = 0;
     this.lastX = [w.man.x, w.bud.x];
     paintRoom(this.back, w, this.look);
   }
+
+  /** Time ran backwards: show this earlier world as it was. */
+  rewound(w: World) { this.world = w; this.parts = []; this.ghosts = []; this.path = []; this.pathT = 0; this.shake = 0; this.bubble.t = 0; this.lastX = [w.man.x, w.bud.x]; for (const c of ["a", "b", "d"]) this.gate[c] = w.on(c) ? 1 : 0; }
 
   // ---------------------------------------------------------------- things that happen
   burst(x: number, y: number, n: number, c: Col, speed = 1, g = 0.05, life = 24, r = 1) {
@@ -68,6 +71,7 @@ export class Scene {
       case "go": this.burst(e.x, e.y + 7, 6, AMBER, 1, 0, 16); break;
       case "mirror": this.burst(e.x, e.y + 7, 18, 0xe8e0ff, 1.8, 0, 26); break;
       case "finish": this.glad = 20; break;
+      case "pat": this.glad = 110; sq(1, -0.22); for (let i = 0; i < 3; i++) this.parts.push({ x: e.x - 5 + i * 5, y: e.y - 4 - (i % 2) * 3, vx: (i - 1) * 0.12, vy: -0.45 - i * 0.05, g: 0, life: 52, max: 52, c: 0xff8a90, r: 9 }); break;
       case "wind": this.puff(e.x, e.y, 4); break;
       case "crumble": this.burst(e.x, e.y, 9, this.look.wood, 0.9, 0.12, 30, 2); break;
       case "memory": this.burst(e.x, e.y, 30, 0xfff4c0, 2, 0, 44); this.flash = 8; break;
@@ -82,6 +86,7 @@ export class Scene {
     for (const e of w.ev) this.event(e);
     for (const s of this.squash) { s.k += s.v; s.v = s.v * 0.62 - s.k * 0.28; }
     [w.man, w.bud].forEach((b, i) => { if (b.ground) this.walk[i] += Math.abs(b.x - this.lastX[i]); this.lastX[i] = b.x; });
+    this.still = Math.abs(w.man.vx) < 0.1 && w.man.ground && w.mode !== "watch" && w.mode !== "go" && !w.man.wave ? this.still + 1 : 0;
     if (this.shake) this.shake--; if (this.flash) this.flash--; if (this.bubble.t) this.bubble.t--; if (this.glad) this.glad--;
     this.parts = this.parts.filter(p => { p.x += p.vx; p.y += p.vy; p.vy += p.g; p.vx *= 0.96; return --p.life > 0; });
     for (const c of ["a", "b", "d"]) this.gate[c] += ((w.on(c) ? 1 : 0) - this.gate[c]) * 0.25;
@@ -104,7 +109,7 @@ export class Scene {
     if (watching || (i === 1 && w.mode === "wait")) { const d = (w.man.x - b.x) * b.face; look = d < -8 ? -1 : 0; }
     return {
       who: i as 0 | 1,
-      move: watching ? "sit" : !b.ground ? (b.vy < 0 ? "up" : "down") : Math.abs(b.vx) > 0.2 ? "walk" : "stand",
+      move: watching || (b.ground && !b.wave && Math.abs(b.vx) < 0.1 && this.still > (i ? 420 : 660)) ? "sit" : !b.ground ? (b.vy < 0 ? "up" : "down") : Math.abs(b.vx) > 0.2 ? "walk" : "stand",
       step: Math.floor(this.walk[i] / 5) % 6,
       arm: b.wave ? "wave" : "none",
       wig: Math.floor(t / 7) % 2, blink: (t + i * 70) % 190 < 6 && !watching, look, breath: Math.floor((t + i * 20) / 34) % 2,
@@ -114,7 +119,7 @@ export class Scene {
   person(b: Body, i: number) {
     const w = this.world, fb = this.fb;
     if (i === 0 ? w.dead : w.budDead) return;
-    const k = this.squash[i].k, x = Math.round(b.x) - HX, y = Math.round(b.y) - HY - OY;
+    const k = this.squash[i].k, x = Math.round(b.x) - HX, hop = i === 1 && this.out ? Math.round(Math.abs(Math.sin(this.out * 9.4)) * 7) : 0, y = Math.round(b.y) - HY - OY - hop;
     // where you will land
     if (!b.ground) {
       for (let r = Math.floor((b.y + b.h) / T); r < w.rows; r++) {
@@ -122,7 +127,7 @@ export class Scene {
         if (w.solidTile(c, r, i) || w.thinTile(c, r, i)) { const y = r * T - OY; for (let q = -4; q <= 4; q++) if ((q + 40) % 2 === 0) fb.blend(Math.round(b.x) + 5 + q, y, 0xffffff, 0.45); break; }
       }
     }
-    fb.blit(hero(this.pose(b, i)), x, y, { flip: b.face < 0, sx: 1 - k * 0.8, sy: 1 + k });
+    fb.blit(hero(this.pose(b, i)), x, y, { flip: b.face < 0, sx: 1 - k * 0.8, sy: 1 + k, a: i === 0 && this.out ? Math.max(0, 1 - this.out * 1.6) : 1 });
   }
 
   // ---------------------------------------------------------------- one picture
@@ -211,6 +216,7 @@ export class Scene {
     for (const p of this.parts) {
       const k = p.life / p.max, x = Math.round(p.x), y = Math.round(p.y) - (p.r ? OY : 0);
       if (p.r === 0) fb.blend(x, y, p.c, 0.5 * Math.min(1, k * 4, (1 - k) * 8));
+      else if (p.r === 9) { const a = Math.min(1, k * 2.5); fb.rect(x - 2, y - 1, 2, 2, p.c, a); fb.rect(x + 1, y - 1, 2, 2, p.c, a); fb.rect(x - 2, y, 5, 2, p.c, a); fb.rect(x - 1, y + 2, 3, 1, p.c, a); fb.rect(x, y + 3, 1, 1, p.c, a); }
       else fb.rect(x, y, p.r > 1 && k > 0.4 ? 2 : 1, p.r > 1 && k > 0.4 ? 2 : 1, p.c, Math.min(1, k * 2));
     }
     this.light();

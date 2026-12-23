@@ -1,8 +1,9 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { Game, OK, PAUSE, BACK, HINT, type Host } from "../src/game.ts";
+import { Game, OK, PAUSE, BACK, HINT, UNDO, type Host } from "../src/game.ts";
 import { ROOMS } from "../src/levels.ts";
 import { fresh, read, type Save } from "../src/save.ts";
+import { PHOTOS } from "../src/photos.ts";
 import { HINTS, COACH, HOW } from "../src/hints.ts";
 import { wrap } from "../src/scene.ts";
 import { DOWN, USE, WATCH } from "../src/sim.ts";
@@ -10,7 +11,7 @@ import { Player } from "./solver.ts";
 
 const cuts: string[] = [];
 let stored: Save | null = null;
-const host: Host = { save: s => { stored = structuredClone(s); }, sfx() {}, volumes() {}, keyName: a => a[0], rebind(_a, d) { d(); }, fullscreen() {}, cutscene(n, d) { cuts.push(n); d(); } };
+const host: Host = { save: s => { stored = structuredClone(s); }, sfx() {}, volumes() {}, keyName: a => a[0], rebind(_a, d) { d(); }, fullscreen() {}, copy: async () => true, cutscene(n, d) { cuts.push(n); d(); } };
 const tap = (g: Game, k: number) => { g.tick(k); g.tick(0); };
 
 test("start to ending, through the real menus", () => {
@@ -20,7 +21,7 @@ test("start to ending, through the real menus", () => {
   for (const r of ROOMS.slice(0, -1)) {
     assert.equal(g.room.id, r.id);
     const log = new Player(r).play(r.solution).log;
-    for (let guard = 0; g.room === r && guard < log.length + 60; guard++) g.tick(log[g.w.frame] ?? 0);
+    for (let guard = 0; g.room === r && guard < log.length + 120; guard++) g.tick(log[g.w.frame] ?? 0);
     assert.notEqual(g.room.id, r.id, `stuck in ${r.id}`); g.draw();
   }
   assert.ok(g.room.roof);
@@ -38,7 +39,7 @@ test("pause, skip a room, settings and back", () => {
   tap(g, DOWN); tap(g, DOWN); tap(g, OK); assert.equal(g.room.id, "1-2"); assert.equal(stored!.cleared["1-1"], undefined);
   for (let i = 0; i < 60; i++) g.tick(0);
   tap(g, PAUSE); tap(g, DOWN); tap(g, DOWN); tap(g, DOWN); tap(g, OK); assert.equal(g.screen, "settings"); g.draw();
-  for (let i = 0; i < 4; i++) tap(g, DOWN); tap(g, OK); assert.equal(g.screen, "controls"); g.draw();
+  for (let i = 0; i < 6; i++) tap(g, DOWN); tap(g, OK); assert.equal(g.screen, "controls"); g.draw();
   tap(g, BACK); tap(g, BACK); assert.equal(g.screen, "pause"); tap(g, BACK); assert.equal(g.screen, "play");
 });
 
@@ -52,6 +53,23 @@ test("restarting keeps the moves he knows", () => {
   const g = new Game(fresh(), host); tap(g, OK); g.enter(ROOMS[1]); for (let i = 0; i < 20; i++) g.tick(0);
   tap(g, WATCH); for (let i = 0; i < 20; i++) g.tick(2); g.tick(0); tap(g, WATCH);
   const n = g.w.tape.length; assert.ok(n > 10); g.restart(); assert.equal(g.w.tape.length, n);
+});
+
+test("rewinding gives back exactly the world that was, lesson and all", () => {
+  const g = new Game(fresh(), host); tap(g, OK); g.enter(ROOMS[1]); for (let i = 0; i < 40; i++) g.tick(0);
+  tap(g, WATCH); for (let i = 0; i < 30; i++) g.tick(2); g.tick(0); tap(g, WATCH);
+  const f = g.w.frame, x = g.w.man.x, n = g.w.tape.length, l = g.lessons; assert.equal(l, 1);
+  for (let i = 0; i < 80; i++) g.tick(1);
+  tap(g, WATCH); for (let i = 0; i < 10; i++) g.tick(2); tap(g, WATCH); assert.equal(g.lessons, 2);
+  while (g.w.frame > f) g.tick(UNDO);
+  g.draw(); assert.equal(g.lessons, 1); assert.equal(g.w.tape.length, n); assert.ok(Math.abs(g.w.man.x - x) < 2);
+  for (let i = 0; i < 400; i++) g.tick(UNDO); g.draw(); assert.ok(g.w.frame < 4); g.tick(0); assert.equal(g.screen, "play");
+  assert.equal(g.save.notes["1-2"].undos, 2 - 1); assert.match(g.notes(), /1-2 Watch me: NOT DONE/);
+});
+
+test("photos: every memory room has one, and every photo has a room", () => {
+  assert.deepEqual(PHOTOS.map(p => p.room), ROOMS.filter(r => r.map.some(m => m.includes("*"))).map(r => r.name));
+  const g = new Game(fresh(), host); g.save.memories = ROOMS.map(r => r.id); g.save.cleared["1-1"] = 1; g.screen = "photos"; g.draw(); g.screen = "rooms"; g.draw(); g.screen = "title"; g.draw();
 });
 
 test("the night climb runs out of light", () => {

@@ -10,7 +10,8 @@ A puzzle platformer about a creature that does what you did.
 | jump | Space, W, Z | A |
 | watch me (again to stop; twice = come here) | J or X | X |
 | your turn (again to stop him) | K or C | B |
-| wave | L or V | Y |
+| wave, or pat Buddy when you are beside him | L or V | Y |
+| rewind (hold), up to half a minute | U or Backspace | LT |
 | hint, restart the room, pause | H, R, Esc | LB, back, start |
 
     npm install
