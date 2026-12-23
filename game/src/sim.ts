@@ -1,0 +1,543 @@
+// The whole game world, with no drawing, sound or browser in it.
+//
+// The one rule: Buddy does what you did, from where he stands. He replays your *keys* through the same
+// physics. Every constant here is a multiple of 1/64, so positions are exact and the same keys from a
+// different spot give exactly the same path, shifted.
+
+export const T = 16;
+export const LEFT = 1, RIGHT = 2, JUMP = 4, DOWN = 8, USE = 16, WATCH = 32, GO = 64;
+const MOVES = LEFT | RIGHT | JUMP | DOWN | USE;
+
+export const PH = {
+  run: 1.75, accel: 0.25, airAccel: 0.1875, friction: 0.3125, airFriction: 0.125,
+  jump: 4.25, up: 0.21875, down: 0.28125, hang: 0.125, maxFall: 4.5,
+  spring: 6.5, coyote: 6, buffer: 7, w: 10, h: 14,
+  tapeMax: 720, gateHold: 12, crumble: 32, regrow: 150,
+  throwX: 1.75, throwY: 3.75, jumpHeavy: 3.125,   // the key is heavy: you can only hop with it
+};
+
+export interface Plat { x: number; y: number; w: number; dx: number; dy: number; period: number; sig?: string }
+export interface Sign { x: number; y: number; text: string }
+export interface Level {
+  id: string; name: string; zone: number; map: string[];
+  plats?: Plat[]; signs?: Sign[];
+  follow?: boolean;   // a walking room: Buddy trails after you, copying a beat late
+  lead?: string;      // the last zone: Buddy goes first. Moves he makes on his own, e.g. "R40 RJ20 .10"
+}
+
+export type Mode = "wait" | "watch" | "go" | "follow";
+export interface Ev { t: string; x: number; y: number; who?: number; s?: string }
+
+export interface Body {
+  id: number; x: number; y: number; vx: number; vy: number; w: number; h: number;
+  face: number; ground: boolean; on: number;      // on: what it stands on: -1 tile, 0/1 body, 100+ platform, -2 air
+  coyote: number; buffer: number; rising: boolean; prev: number;
+  drop: number; key: number; wave: number; safeX: number; safeY: number; ghost: boolean; tossed: number;
+}
+export interface KeyItem { x: number; y: number; vx: number; vy: number; homeX: number; homeY: number; held: number; used: boolean; cd: number; lost: number }
+interface PlatState extends Plat { px: number; py: number; ox: number; oy: number; t: number }
+
+/** "R40 RJ20 .10": hold these keys for this many frames (L R J D U, "." = nothing). */
+export function parseMoves(s: string): number[] {
+  const K: Record<string, number> = { L: LEFT, R: RIGHT, J: JUMP, D: DOWN, U: USE, ".": 0 };
+  return s.trim().split(/\s+/).flatMap(w => {
+    const m = w.match(/^([LRJDU.]+)(\d+)$/)!;
+    return Array(+m[2]).fill([...m[1]].reduce((a, c) => a | K[c], 0));
+  });
+}
+
+const mkBody = (id: number, x: number, y: number): Body => ({
+  id, x, y, vx: 0, vy: 0, w: PH.w, h: PH.h, face: 1, ground: true, on: -1, coyote: 0, buffer: 0,
+  rising: false, prev: 0, drop: 0, key: -1, wave: 0, safeX: x, safeY: y, ghost: false, tossed: 0,
+});
+
+const CH: Record<string, string> = { a: "a", b: "b", d: "d", A: "a", B: "b", D: "d", "1": "a", "2": "b", "3": "d" };
+
+export class World {
+  level: Level;
+  rows: number; cols: number;
+  grid: string[][];
+  man: Body; bud: Body;
+  mode: Mode = "wait";
+  tape: number[] = [];        // the moves Buddy knows
+  rec: number[] = [];         // the moves you are showing him now
+  mark = { x: 0, y: 0, face: 1 };
+  pos = 0;                    // where he is in the tape
+  flip = false;               // he started in front of a mirror: left is right
+  loops = 0;
+  startX = 0; startY = 0;     // where his performance began (he re-forms there if he bursts)
+  keys: KeyItem[] = [];
+  plats: PlatState[] = [];
+  sig: Record<string, number> = { a: 0, b: 0, d: 0 };  // frames of signal left (>0 = on)
+  crumble = new Map<number, number>();  // >0 shaking, <0 gone
+  locks = new Set<number>();            // opened lock cells
+  seen = new Set<number>();             // secret floor somebody has stood on
+  got = false;                // the memory in this room
+  done = false;
+  frame = 0;
+  trail: number[] = [];       // follow mode: your recent keys
+  dead = 0; budDead = 0;
+  deaths = 0;
+  ev: Ev[] = [];
+  buttons: { x: number; y: number; c: string }[] = [];
+
+  constructor(level: Level, tape: number[] = []) {
+    this.level = level;
+    this.rows = level.map.length; this.cols = level.map[0].length;
+    this.grid = level.map.map(r => [...r]);
+    this.man = mkBody(0, 0, 0); this.bud = mkBody(1, 0, 0);
+    let bx = -1, by = -1;
+    for (let r = 0; r < this.rows; r++) for (let c = 0; c < this.cols; c++) {
+      const ch = this.grid[r][c];
+      if (ch === "P") { this.place(this.man, c, r); this.grid[r][c] = "."; }
+      else if (ch === "Q") { bx = c; by = r; this.grid[r][c] = "."; }
+      else if (ch === "k") {
+        const x = c * T + 3, y = r * T + T - 8;
+        this.keys.push({ x, y, vx: 0, vy: 0, homeX: x, homeY: y, held: -1, used: false, cd: 0, lost: 0 });
+        this.grid[r][c] = ".";
+      } else if (ch === "a" || ch === "b" || ch === "d") this.buttons.push({ x: c, y: r, c: ch });
+    }
+    if (bx >= 0) this.place(this.bud, bx, by);
+    else { this.bud.x = this.man.x - 14; this.bud.y = this.man.y; if (this.hits(this.bud, this.bud.x, this.bud.y)) this.bud.x = this.man.x; }
+    this.mark = { x: this.bud.x, y: this.bud.y, face: 1 };
+    this.startX = this.bud.x; this.startY = this.bud.y;
+    this.bud.safeX = this.bud.x; this.bud.safeY = this.bud.y;
+    for (const p of level.plats ?? []) this.plats.push({ ...p, px: p.x * T, py: p.y * T, ox: 0, oy: 0, t: 0 });
+    this.tape = tape.slice();
+    if (level.lead) this.tape = parseMoves(level.lead);
+    if (level.follow) { this.mode = "follow"; this.bud.x = this.man.x; }
+  }
+
+  private place(b: Body, c: number, r: number) { b.x = c * T + 3; b.y = r * T + T - b.h; b.safeX = b.x; b.safeY = b.y; }
+
+  clone(): World {
+    const w: World = Object.create(World.prototype);
+    Object.assign(w, this);
+    w.man = { ...this.man }; w.bud = { ...this.bud };
+    w.keys = this.keys.map(k => ({ ...k })); w.plats = this.plats.map(p => ({ ...p }));
+    w.sig = { ...this.sig }; w.crumble = new Map(this.crumble); w.locks = new Set(this.locks); w.seen = new Set(this.seen);
+    w.trail = this.trail.slice(); w.rec = this.rec.slice(); w.ev = []; w.mark = { ...this.mark };
+    return w;
+  }
+
+  on(c: string) { return this.sig[c] > 0; }
+  private emit(t: string, x: number, y: number, who?: number, s?: string) { this.ev.push({ t, x, y, who, s }); }
+
+  // ---------------------------------------------------------------- what is solid
+  cell(c: number, r: number): string {
+    if (c < 0 || c >= this.cols) return "#";
+    if (r < 0) return ".";
+    if (r >= this.rows) return ".";
+    return this.grid[r][c];
+  }
+  solidTile(c: number, r: number, who: number): boolean {   // who: 0 man, 1 buddy, 2 key
+    const ch = this.cell(c, r);
+    switch (ch) {
+      case "#": return true;
+      case "A": case "B": case "D": return !this.on(CH[ch]);
+      case "1": case "2": case "3": return this.on(CH[ch]);
+      case "K": return !this.locks.has(r * this.cols + c);
+      case "o": return who === 1;     // amber glass: only Buddy can touch it
+      case "u": return who === 0;     // blue glass: only you can
+      case "i": return true;          // a floor you can't see until someone has stood on it
+      default: return false;
+    }
+  }
+  thinTile(c: number, r: number, who: number): boolean {
+    const ch = this.cell(c, r);
+    if (ch === "-") return true;
+    if (ch === "=") return who === 1;   // thin amber
+    if (ch === "c") return (this.crumble.get(r * this.cols + c) ?? 0) >= 0;
+    return false;
+  }
+  hits(b: { w: number; h: number; id?: number }, x: number, y: number, who = b.id ?? 2): boolean {
+    const c0 = Math.floor(x / T), c1 = Math.floor((x + b.w - 1 / 64) / T);
+    const r0 = Math.floor(y / T), r1 = Math.floor((y + b.h - 1 / 64) / T);
+    for (let r = r0; r <= r1; r++) for (let c = c0; c <= c1; c++) if (this.solidTile(c, r, who)) return true;
+    return false;
+  }
+  private other(b: Body): Body | null {
+    const o = b.id === 0 ? this.bud : this.man;
+    return o.ghost || b.ghost || this.mode === "follow" || this.budDead > 0 || this.dead > 0 ? null : o;
+  }
+
+  // ---------------------------------------------------------------- moving
+  /** Move sideways, stopping at walls. Whoever stands on this body comes along. Returns the distance moved. */
+  private moveX(b: Body, dx: number): number {
+    if (!dx) return 0;
+    const x0 = b.x;
+    let nx = b.x + dx;
+    if (this.hits(b, nx, b.y)) {
+      nx = dx > 0 ? Math.floor((nx + b.w - 1 / 64) / T) * T - b.w : (Math.floor(nx / T) + 1) * T;
+      if ((dx > 0 && nx < x0) || (dx < 0 && nx > x0) || this.hits(b, nx, b.y)) nx = x0;
+      b.vx = 0;
+    }
+    b.x = nx;
+    const moved = nx - x0, o = this.other(b);
+    if (o && o.on === b.id && moved) { const v = o.vx; this.moveX(o, moved); o.vx = v; }
+    return moved;
+  }
+  /** Move up: a rider is lifted too, and a rider's head on a ceiling stops the lifter. */
+  private moveUp(b: Body, dy: number): boolean {
+    let ny = b.y + dy;
+    const o = this.other(b);
+    const rider = o && o.on === b.id ? o : null;
+    if (this.hits(b, b.x, ny)) {
+      for (const n of [1, 2, 3, 4, 5]) for (const s of [1, -1])   // clipped a corner: slide around it
+        if (!this.hits(b, b.x + s * n, ny) && !this.hits(b, b.x + s * n, b.y)) { b.x += s * n; b.y = ny; return true; }
+      b.y = (Math.floor(ny / T) + 1) * T; b.vy = 0;
+      if (rider) { rider.y = b.y - rider.h; }
+      return false;
+    }
+    if (rider && this.hits(rider, rider.x, ny - rider.h)) { b.vy = 0; return false; }
+    b.y = ny;
+    if (rider) { rider.y = ny - rider.h; rider.vy = 0; }
+    return true;
+  }
+  /** Where falling from feet y0 to y1 would be stopped: [feet, what] or null. */
+  private floorUnder(b: Body, y0: number, y1: number): [number, number] | null {
+    let best: [number, number] | null = null;
+    const c0 = Math.floor(b.x / T), c1 = Math.floor((b.x + b.w - 1 / 64) / T);
+    for (let r = Math.floor(y0 / T); r <= Math.floor(y1 / T); r++) {
+      const top = r * T;
+      if (top < y0 || top > y1) continue;
+      for (let c = c0; c <= c1; c++)
+        if (this.solidTile(c, r, b.id) || (this.thinTile(c, r, b.id) && !b.drop)) { best = [top, -1]; break; }
+      if (best) break;
+    }
+    const cand = (top: number, id: number) => { if (top >= y0 && top <= y1 && (!best || top < best[0])) best = [top, id]; };
+    this.plats.forEach((p, i) => { if (!b.drop && b.x + b.w > p.px && b.x < p.px + p.w * T) cand(p.py, 100 + i); });
+    const o = this.other(b);
+    if (o && !b.drop && b.x + b.w > o.x + 1 && b.x < o.x + o.w - 1 && o.on !== b.id) cand(o.y, o.id);
+    return best;
+  }
+
+  private control(b: Body, inp: number) {
+    const press = inp & ~b.prev;
+    const dir = (inp & RIGHT ? 1 : 0) - (inp & LEFT ? 1 : 0);
+    if (dir) {
+      b.face = dir;
+      const a = b.ground ? PH.accel : PH.airAccel;
+      if (b.vx * dir < 0) b.vx += dir * (a + (b.ground ? PH.friction : PH.airFriction));
+      else b.vx += dir * a;
+      if (Math.abs(b.vx) > PH.run) b.vx = Math.sign(b.vx) * PH.run;
+    } else {
+      const f = b.ground ? PH.friction : PH.airFriction;
+      b.vx = Math.abs(b.vx) <= f ? 0 : b.vx - Math.sign(b.vx) * f;
+    }
+    if (press & JUMP) b.buffer = PH.buffer; else if (b.buffer) b.buffer--;
+    b.coyote = b.ground ? PH.coyote : Math.max(0, b.coyote - 1);
+    if (b.drop) b.drop--;
+    if ((press & DOWN) && b.ground && this.standsOnThin(b)) { b.drop = 8; b.ground = false; b.on = -2; b.coyote = 0; }
+    if (b.buffer && b.coyote) {
+      b.vy = b.key >= 0 ? -PH.jumpHeavy : -PH.jump; b.buffer = 0; b.coyote = 0; b.ground = false; b.on = -2; b.rising = true;
+      this.emit("jump", b.x + b.w / 2, b.y + b.h, b.id);
+    }
+    if (b.rising && b.vy < 0 && !(inp & JUMP)) { b.vy = Math.ceil(b.vy * 32) / 64; b.rising = false; }
+    if (b.vy >= 0) b.rising = false;
+    if (press & USE) this.use(b);
+    if (b.wave) b.wave--;
+    if (b.tossed) b.tossed--;
+    b.prev = inp;
+    // gravity: a little hang at the top of a held jump
+    const g = b.vy < -0.5 ? PH.up : b.vy < 0.5 && (inp & JUMP) ? PH.hang : PH.down;
+    b.vy = Math.min(PH.maxFall, b.vy + g);
+  }
+  private standsOnThin(b: Body): boolean {
+    if (b.on >= 0) return true;
+    const r = Math.floor((b.y + b.h) / T);
+    const c0 = Math.floor(b.x / T), c1 = Math.floor((b.x + b.w - 1 / 64) / T);
+    let thin = false;
+    for (let c = c0; c <= c1; c++) { if (this.solidTile(c, r, b.id)) return false; if (this.thinTile(c, r, b.id)) thin = true; }
+    return thin;
+  }
+
+  private physics(b: Body) {
+    this.moveX(b, b.vx);
+    const was = b.ground, vy0 = b.vy;
+    if (b.vy < 0) { this.moveUp(b, b.vy); b.ground = false; b.on = -2; }
+    else {
+      const feet = b.y + b.h;
+      const hit = this.floorUnder(b, feet, feet + b.vy);
+      if (hit) {
+        b.y = hit[0] - b.h; b.vy = 0; b.ground = true; b.on = hit[1];
+        if (!was) this.emit("land", b.x + b.w / 2, b.y + b.h, b.id, vy0 > 3 ? "hard" : "soft");
+      } else { b.y += b.vy; b.ground = false; b.on = -2; }
+      const o = this.other(b);   // whoever rides comes down with him
+      if (o && o.on === b.id && !this.hits(o, o.x, b.y - o.h) && Math.abs(o.y - (b.y - o.h)) < 8) o.y = b.y - o.h;
+    }
+    // springs sit in the lower half of their tile
+    const cx = Math.floor((b.x + b.w / 2) / T), ry = Math.floor((b.y + b.h - 1) / T);
+    if (b.vy >= 0 && this.cell(cx, ry) === "S" && b.y + b.h > ry * T + 8) {
+      b.vy = -PH.spring; b.ground = false; b.on = -2; b.rising = false; b.coyote = 0;
+      this.emit("spring", cx * T + 8, ry * T + 8, b.id);
+    }
+    if (b.ground && b.on === -1) {
+      const r = Math.floor((b.y + b.h) / T);
+      let firm = false;
+      for (const x of [b.x + 1, b.x + b.w - 1]) {
+        const c = Math.floor(x / T), i = r * this.cols + c, ch = this.cell(c, r);
+        if (ch === "c" && !this.crumble.has(i)) { this.crumble.set(i, PH.crumble); this.emit("crack", c * T + 8, r * T); }
+        if (ch === "i" && !this.seen.has(i)) { this.seen.add(i); this.emit("reveal", c * T + 8, r * T); }
+        if (ch === "#" || ch === "-") firm = true;
+      }
+      if (firm && this.solidish(b)) { b.safeX = b.x; b.safeY = b.y; }
+    }
+  }
+  /** Both feet on lasting ground and no spikes beside: a good place to come back to. */
+  private solidish(b: Body): boolean {
+    const r = Math.floor((b.y + b.h) / T);
+    for (const x of [b.x, b.x + b.w - 1]) { const ch = this.cell(Math.floor(x / T), r); if (ch !== "#" && ch !== "-") return false; }
+    const r2 = r - 1, c = Math.floor((b.x + b.w / 2) / T);
+    return this.cell(c, r2) !== "^" && this.cell(c - 1, r2) !== "^" && this.cell(c + 1, r2) !== "^";
+  }
+
+  private use(b: Body) {
+    if (b.key >= 0) {
+      const k = this.keys[b.key];
+      k.held = -1; k.x = b.x + b.w / 2 - 5; k.y = b.y - 6; k.cd = 18;
+      k.vx = b.face * PH.throwX + b.vx; k.vy = -PH.throwY + Math.min(0, b.vy) / 2;
+      if (this.hits({ w: 10, h: 7 }, k.x, k.y)) k.y = b.y + 2;
+      b.key = -1; b.tossed = 12;
+      this.emit("throw", k.x + 5, k.y, b.id);
+    } else { b.wave = 40; this.emit("wave", b.x + b.w / 2, b.y, b.id); }
+  }
+
+  private updateKeys() {
+    this.keys.forEach((k, i) => {
+      if (k.used) return;
+      if (k.cd) k.cd--;
+      if (k.held >= 0) {
+        const b = k.held === 0 ? this.man : this.bud;
+        k.x = b.x + b.w / 2 - 5; k.y = b.y - 8;
+        for (const [dc, dr] of [[1, 0], [-1, 0], [0, -1], [0, 1]]) {
+          const c = Math.floor((b.x + b.w / 2) / T) + dc, r = Math.floor((b.y + b.h / 2) / T) + dr;
+          if (this.cell(c, r) === "K" && !this.locks.has(r * this.cols + c)) { this.unlock(c, r); k.used = true; k.held = -1; b.key = -1; return; }
+        }
+        return;
+      }
+      k.vy = Math.min(PH.maxFall, k.vy + 0.1875);
+      const box = { w: 10, h: 7 };
+      if (this.hits(box, k.x + k.vx, k.y)) k.vx = -k.vx / 4; else k.x += k.vx;
+      const ny = k.y + k.vy;
+      let stop = this.hits(box, k.x, ny), top = Math.floor((ny + 7) / T) * T;
+      if (k.vy > 0) {
+        const r = Math.floor((ny + 7) / T);
+        if (r * T >= k.y + 7 - 1 / 64) for (const x of [k.x, k.x + 9]) if (this.thinTile(Math.floor(x / T), r, 2)) { stop = true; top = r * T; }
+        for (const p of this.plats) if (k.x + 10 > p.px && k.x < p.px + p.w * T && k.y + 7 <= p.py + 3 && ny + 7 >= p.py) { stop = true; top = p.py; k.x += p.ox; }
+      }
+      if (stop) {
+        if (k.vy > 0) { k.y = top - 7; if (k.vy > 1.5) this.emit("clink", k.x + 5, k.y + 7); k.vx = Math.trunc(k.vx * 32) / 64; if (Math.abs(k.vx) < 0.2) k.vx = 0; }
+        k.vy = 0;
+      } else k.y = ny;
+      const cc = Math.floor((k.x + 5) / T), rr = Math.floor((k.y + 5) / T);
+      if (k.y > this.rows * T + 8 || this.cell(cc, rr) === "^") { this.emit("poof", k.x + 5, k.y); k.x = k.homeX; k.y = k.homeY; k.vx = k.vy = 0; this.emit("poof", k.x + 5, k.y); }
+      for (const b of [this.man, this.bud]) {
+        if (b.ghost || b.key >= 0 || k.held >= 0 || (b.id === 1 && this.budDead) || this.mode === "follow" && b.id === 1) continue;
+        if (k.cd > 0 && b.tossed) continue;
+        if (k.x + 10 > b.x - 2 && k.x < b.x + b.w + 2 && k.y + 7 > b.y - 4 && k.y < b.y + b.h) {
+          k.held = b.id; b.key = i; k.vx = k.vy = 0; this.emit("grab", k.x + 5, k.y, b.id); break;
+        }
+      }
+    });
+  }
+  private unlock(c: number, r: number) {
+    const st = [[c, r]];
+    while (st.length) {
+      const [x, y] = st.pop()!, i = y * this.cols + x;
+      if (this.cell(x, y) !== "K" || this.locks.has(i)) continue;
+      this.locks.add(i); this.emit("unlock", x * T + 8, y * T + 8);
+      st.push([x + 1, y], [x - 1, y], [x, y + 1], [x, y - 1]);
+    }
+  }
+
+  // ---------------------------------------------------------------- showing and copying
+  private buddyKeys(manInput: number) {
+    const press = manInput & ~this.man.prev;
+    if (this.mode === "follow") return;
+    if ((press & WATCH) && this.level.lead) { this.emit("no", this.bud.x + 5, this.bud.y); return; }
+    if (press & WATCH) {
+      if (this.mode === "watch") this.endWatch();
+      else if (!this.dead) {
+        this.dropKey(this.bud);
+        const b = this.bud, m = this.man;
+        this.emit("poof", b.x + 5, b.y + 8, 1);
+        b.x = m.x; b.y = m.y; b.vx = b.vy = 0; b.face = m.face; b.ground = m.ground; b.on = m.on === 1 ? -2 : m.on; b.prev = 0;
+        if (m.on === 1) { m.on = -2; }
+        b.ghost = true; b.rising = false; b.buffer = 0; b.drop = 0;
+        b.coyote = m.ground ? PH.coyote : 0;
+        this.budDead = 0;
+        this.mode = "watch"; this.rec = [];
+        this.emit("watch", b.x + 5, b.y);
+      }
+    } else if (press & GO) {
+      if (this.mode === "watch") { this.endWatch(); this.start(); }
+      else if (this.mode === "go") { this.mode = "wait"; this.emit("stop", this.bud.x + 5, this.bud.y); }
+      else if (!this.budDead) this.start();
+    }
+  }
+  private endWatch() {
+    this.mode = "wait"; this.bud.ghost = false;
+    // no dead air: he starts when you started and stops when you stopped
+    let a = 0, z = this.rec.length;
+    while (a < z && !this.rec[a]) a++;
+    while (z > a && !this.rec[z - 1]) z--;
+    if (z > a) { this.tape = this.rec.slice(a, z); this.emit("learned", this.bud.x + 5, this.bud.y); }
+    else this.emit("here", this.bud.x + 5, this.bud.y);
+    this.rec = [];
+  }
+  private start() {
+    if (!this.tape.length) { this.emit("shrug", this.bud.x + 5, this.bud.y); return; }
+    this.mode = "go"; this.pos = 0; this.loops++;
+    this.startX = this.bud.x; this.startY = this.bud.y;
+    this.bud.prev = 0;
+    this.flip = this.atMirror(this.bud);
+    this.emit(this.flip ? "mirror" : "go", this.bud.x + 5, this.bud.y);
+  }
+  /** In front of a mirror he does your moves the other way round. */
+  atMirror(b: Body): boolean {
+    return this.cell(Math.floor((b.x + b.w / 2) / T), Math.floor((b.y + b.h / 2) / T)) === "m";
+  }
+  private dropKey(b: Body) {
+    if (b.key < 0) return;
+    const k = this.keys[b.key]; k.held = -1; k.cd = 0; k.vx = 0; k.vy = -1; k.x = b.x; k.y = b.y; b.key = -1;
+  }
+
+  private burst(b: Body) {
+    this.emit("die", b.x + b.w / 2, b.y + b.h / 2, b.id);
+    this.dropKey(b);
+    if (b.id === 0) {
+      this.deaths++; this.dead = 24;
+      if (this.mode === "watch") { this.mode = "wait"; this.bud.ghost = false; this.rec = []; }
+    } else { this.budDead = 30; if (this.mode === "go") this.mode = "wait"; }
+  }
+
+  // ---------------------------------------------------------------- one frame
+  step(input: number) {
+    this.ev = [];
+    if (this.done) return;
+    this.frame++;
+    const man = this.man, bud = this.bud;
+
+    for (const p of this.plats) {
+      const run = !p.sig || this.on(p.sig);
+      if (run) p.t++;
+      // smooth back and forth, snapped to 1/64 so replays stay exact
+      const k = (1 - Math.cos((p.t / p.period) * Math.PI * 2)) / 2;
+      const nx = Math.round((p.x + p.dx * k) * T * 64) / 64, ny = Math.round((p.y + p.dy * k) * T * 64) / 64;
+      p.ox = nx - p.px; p.oy = ny - p.py; p.px = nx; p.py = ny;
+    }
+    for (const b of [bud, man]) if (b.on >= 100 && b.ground) {
+      const p = this.plats[b.on - 100];
+      const v = b.vx; this.moveX(b, p.ox); b.vx = v;
+      const ny = p.py - b.h;
+      if (!this.hits(b, b.x, ny)) b.y = ny;
+    }
+
+    if (this.dead) {
+      if (--this.dead === 0) {
+        man.x = man.safeX; man.y = man.safeY; man.vx = man.vy = 0; man.ground = true; man.on = -1; man.buffer = 0;
+        this.emit("back", man.x + 5, man.y + 7, 0);
+      }
+      man.prev = input;
+    }
+    if (this.budDead && --this.budDead === 0) {
+      bud.x = this.startX; bud.y = this.startY; bud.vx = bud.vy = 0; bud.ground = false; bud.on = -2;
+      this.emit("back", bud.x + 5, bud.y + 7, 1);
+    }
+
+    if (!this.dead) this.buddyKeys(input);
+    const moves = this.dead ? 0 : input & MOVES;
+
+    // Buddy
+    if (this.mode === "watch") {
+      if (this.rec.length < PH.tapeMax) this.rec.push(moves); else this.endWatch();
+      if (bud.on >= 100 || !bud.ground) { bud.vy = Math.min(PH.maxFall, bud.vy + PH.down); this.physics(bud); }
+    } else if (this.mode === "follow") {
+      this.trail.push(moves);
+      this.control(bud, this.trail.length > 26 ? this.trail.shift()! : 0);
+      this.physics(bud);
+    } else if (!this.budDead) {
+      let k = 0;
+      if (this.mode === "go") {
+        k = this.tape[this.pos++];
+        if (this.flip) k = (k & ~(LEFT | RIGHT)) | (k & LEFT ? RIGHT : 0) | (k & RIGHT ? LEFT : 0);
+        if (this.pos >= this.tape.length) { this.mode = "wait"; this.emit("finish", bud.x + 5, bud.y); }
+      }
+      this.control(bud, k); this.physics(bud);
+    }
+    // You
+    if (!this.dead) { this.control(man, input & (MOVES | WATCH | GO)); this.physics(man); }
+    this.updateKeys();
+
+    // crumbling floors
+    for (const [i, t] of this.crumble) {
+      if (t > 1) this.crumble.set(i, t - 1);
+      else if (t === 1) { this.crumble.set(i, -PH.regrow); this.emit("crumble", (i % this.cols) * T + 8, Math.floor(i / this.cols) * T + 4); }
+      else if (t < -1) this.crumble.set(i, t + 1);
+      else this.crumble.delete(i);
+    }
+
+    // buttons
+    for (const c of ["a", "b", "d"]) {
+      const was = this.on(c);
+      if (this.sig[c]) this.sig[c]--;
+      for (const bt of this.buttons) if (bt.c === c && this.pressed(bt)) { this.sig[c] = PH.gateHold; break; }
+      if (!this.sig[c] && was && this.someoneIn(c)) this.sig[c] = 1;   // never close on someone
+      if (this.on(c) !== was) this.emit(this.on(c) ? "press" : "release", 0, 0, undefined, c);
+    }
+
+    for (const b of [man, bud]) {
+      if (b.ghost || (b.id === 0 ? this.dead : this.budDead)) continue;
+      if (b.y > this.rows * T + 4 || this.onSpikes(b)) {
+        if (b.id === 1 && this.mode === "follow") { b.x = man.x; b.y = man.y; this.trail = []; continue; }
+        this.burst(b);
+        continue;
+      }
+      const c0 = Math.floor(b.x / T), c1 = Math.floor((b.x + b.w - 1) / T), r0 = Math.floor(b.y / T), r1 = Math.floor((b.y + b.h - 1) / T);
+      for (let r = r0; r <= r1; r++) for (let c = c0; c <= c1; c++) {
+        const ch = this.cell(c, r);
+        if (ch === "*" && !this.got) { this.got = true; this.emit("memory", c * T + 8, r * T + 8, b.id); }
+        if (ch === "E" && b.id === 0 && b.ground) { this.done = true; this.emit("exit", c * T + 8, r * T + 8); }
+      }
+    }
+  }
+  pressed(bt: { x: number; y: number }): boolean {
+    const x = bt.x * T + 2, y = bt.y * T + T - 4;
+    for (const b of [this.man, this.bud]) {
+      if (b.ghost || (b.id === 0 ? this.dead : this.budDead) || (b.id === 1 && this.mode === "follow")) continue;
+      if (b.x + b.w > x && b.x < x + 12 && b.y + b.h > y && b.y < y + 4) return true;
+    }
+    return false;
+  }
+  private someoneIn(c: string): boolean {
+    for (const b of [this.man, this.bud]) {
+      if (b.ghost) continue;
+      const c0 = Math.floor(b.x / T), c1 = Math.floor((b.x + b.w - 1 / 64) / T), r0 = Math.floor(b.y / T), r1 = Math.floor((b.y + b.h - 1 / 64) / T);
+      for (let r = r0; r <= r1; r++) for (let q = c0; q <= c1; q++) { const ch = this.cell(q, r); if ("ABD".includes(ch) && CH[ch] === c) return true; }
+    }
+    return false;
+  }
+  private onSpikes(b: Body): boolean {
+    const r = Math.floor((b.y + b.h - 1) / T);
+    for (let c = Math.floor((b.x + 2) / T); c <= Math.floor((b.x + b.w - 3) / T); c++)
+      if (this.cell(c, r) === "^" && b.y + b.h > r * T + 7) return true;
+    return false;
+  }
+
+  /** Where Buddy would go if you said "go" now: a point every few frames, from a copy of the world. */
+  preview(): { x: number; y: number }[] {
+    if (!this.tape.length || this.mode !== "wait" || this.budDead) return [];
+    const w = this.clone(), out: { x: number; y: number }[] = [];
+    w.man.prev = 0;
+    w.step(GO);
+    for (let i = 0; i < this.tape.length + 50; i++) {
+      w.step(0);
+      if (w.budDead) { out.push({ x: w.bud.x + 5, y: w.bud.y + 7 }); break; }
+      if (i % 5 === 0) out.push({ x: w.bud.x + 5, y: w.bud.y + 7 });
+      if (w.mode === "wait" && w.bud.ground && w.bud.vx === 0) break;
+    }
+    out.push({ x: w.bud.x + 5, y: w.bud.y + 7 });
+    return out;
+  }
+}
