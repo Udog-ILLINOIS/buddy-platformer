@@ -1,0 +1,26 @@
+# Design notes
+
+**What it's about.** A creature copies whoever is in front of it, and everyone leaves. You taught it everything it knows, so what it
+gives you is what you gave it. On the roof it does the first thing nobody showed it: it waves.
+
+**Why this mechanic.** The story and the controls are the same sentence. It never misreads you, which is what players dislike most in
+AI companions, and when it goes wrong it went wrong because of you.
+
+**What keeps people playing.** Studies of game enjoyment point to three needs (Ryan, Rigby and Przybylski 2006): competence, autonomy
+and relatedness. Here: rooms that teach by being solvable only once you see the idea; several ways to give the same lesson; and Buddy.
+
+**Known trouble with record-and-replay games, and what we do about it**
+
+| trouble | answer |
+|---|---|
+| one slip means recording it all again | short rooms; falling puts you back on your last safe floor and nothing else resets |
+| dead time in the recording | idle time at both ends is cut |
+| "what will he do?" | a dotted line shows it before you commit |
+| losing a good recording | calling him over, restarting and falling all keep the moves he knows |
+| the partner gets stuck | "watch me" brings him to you from anywhere |
+| hopelessly stuck player | skip a room from the pause menu |
+
+**One twist per zone:** same place (1), somewhere else (2), over and over (3), with a thing to hand over (4), mirrored (5), he leads (6).
+
+**Rules for a room:** one idea; the solution is in the file and the tests play it; it can't be left without Buddy (unless marked);
+a gap meant to stop you is at least 6 tiles, a wall at least 3 (6 with a jump from his jump).

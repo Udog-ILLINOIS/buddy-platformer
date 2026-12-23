@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Buddy</title>
+<meta name="description" content="A puzzle platformer about a creature that does what you did.">
+<style>
+  html, body { margin: 0; height: 100%; background: #0c0a14; overflow: hidden; }
+  body { display: grid; place-items: center; }
+  canvas { image-rendering: pixelated; display: block; outline: none; }
+  video { position: fixed; inset: 0; width: 100%; height: 100%; background: #000; }
+  #touch { position: fixed; inset: 0; pointer-events: none; display: none; user-select: none; -webkit-user-select: none; }
+  #touch button { position: absolute; pointer-events: auto; touch-action: none; width: 60px; height: 60px; border-radius: 50%; border: 2px solid #fff6; background: #1a122099; color: #fff0d8; font: 600 12px system-ui, sans-serif; }
+</style>
+</head>
+<body>
+<canvas id="game" width="384" height="216" tabindex="0" aria-label="Buddy, a game played with the keyboard or a gamepad"></canvas>
+<div id="touch"></div>
+<script src="game.js"></script>
+</body>
+</html>

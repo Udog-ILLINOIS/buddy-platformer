@@ -1,2 +1,2 @@
 import { testZone } from "./rooms.ts";
-testZone(1);
+testZone(0, "solutions");

@@ -7,7 +7,7 @@
     "dev": "node tools/build.mjs --serve",
     "build": "node tools/build.mjs",
     "check": "tsc --noEmit",
-    "test": "node --test test/*.test.ts",
+    "test": "node --test --test-concurrency=7 test/*.test.ts",
     "shots": "node tools/shots.ts"
   },
   "devDependencies": {

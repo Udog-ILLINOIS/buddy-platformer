@@ -1,0 +1,115 @@
+// All sound is made here, from arithmetic: no files. Instruments are rendered once into buffers.
+//
+// The music is a call and an answer: his instrument plays a short phrase, and a bar later Buddy's
+// instrument plays it back. While Buddy performs, his part comes forward.
+const SR = 44100;
+type Wave = (t: number, f: number) => number;
+const sine = (p: number) => Math.sin(p * 6.28318530718), tri = (p: number) => 1 - 4 * Math.abs(((p + 0.25) % 1) - 0.5);
+
+export function render(sec: number, f: Wave, freq = 261.63): Float32Array {
+  const n = Math.floor(sec * SR), o = new Float32Array(n);
+  for (let i = 0; i < n; i++) o[i] = f(i / SR, freq) * Math.min(1, i / 60, (n - i) / 400);
+  return o;
+}
+const noise = () => Math.random() * 2 - 1;
+export const VOICES: Record<string, () => Float32Array> = {
+  you: () => render(1.6, (t, f) => (tri(t * f) * 0.6 + sine(t * f * 2) * 0.25 * Math.exp(-t * 6) + sine(t * f * 4) * 0.12 * Math.exp(-t * 14)) * Math.exp(-t * 3.2)),
+  bud: () => render(1.8, (t, f) => (sine(t * f + 0.35 * sine(t * f * 3) * Math.exp(-t * 7)) * 0.7) * Math.exp(-t * 2.6)),
+  pad: () => render(4.6, (t, f) => (sine(t * f) + 0.5 * sine(t * f * 1.004) + 0.3 * sine(t * f * 2.002) + 0.12 * sine(t * f * 3)) * 0.35 * Math.min(1, t / 0.9) * Math.min(1, (4.6 - t) / 1.4)),
+  bass: () => render(1.4, (t, f) => (sine(t * f / 2) + 0.25 * tri(t * f / 2)) * 0.7 * Math.exp(-t * 2.4)),
+  tick: () => { let l = 0; return render(0.05, t => (l = l * 0.4 + noise() * 0.6) * Math.exp(-t * 110)); },
+};
+const sweep = (sec: number, a: number, b: number, shape: (p: number) => number, decay: number) => { let p = 0; return render(sec, t => { p += (a + (b - a) * (t / sec)) / SR; return shape(p) * Math.exp(-t * decay); }); };
+const notes = (list: [number, number][], shape: (p: number) => number, decay: number, len: number) => render(len, t => list.reduce((s, [at, f]) => s + (t >= at ? shape((t - at) * f) * Math.exp(-(t - at) * decay) * Math.min(1, (t - at) * 200) : 0), 0));
+export const SFX: Record<string, () => Float32Array> = {
+  jump: () => sweep(0.16, 230, 520, tri, 12),
+  jump1: () => sweep(0.16, 340, 700, sine, 12),
+  land: () => { let l = 0; return render(0.09, t => { l += (noise() - l) * 0.12; return l * 2.2 * Math.exp(-t * 45); }); },
+  step: () => { let l = 0; return render(0.04, t => { l += (noise() - l) * 0.25; return l * Math.exp(-t * 90); }); },
+  spring: () => sweep(0.32, 180, 900, p => sine(p + 0.2 * sine(p * 0.5)), 7),
+  watch: () => notes([[0, 523], [0.09, 659]], sine, 10, 0.4),
+  learned: () => notes([[0, 523], [0.08, 659], [0.16, 784]], sine, 9, 0.5),
+  here: () => notes([[0, 587], [0.07, 880]], sine, 12, 0.3),
+  go: () => notes([[0, 784], [0.07, 1047]], sine, 11, 0.35),
+  stop: () => notes([[0, 659], [0.08, 440]], sine, 12, 0.3),
+  shrug: () => notes([[0, 330], [0.12, 294]], tri, 10, 0.35),
+  finish: () => notes([[0, 1047]], sine, 14, 0.25),
+  mirror: () => notes([[0, 1319], [0.06, 988], [0.12, 784], [0.18, 659]], sine, 8, 0.6),
+  die: () => { let l = 0, p = 0; return render(0.4, t => { p += (420 - 800 * t) / SR; l += (noise() - l) * 0.3; return (tri(p) * 0.5 + l) * Math.exp(-t * 9); }); },
+  back: () => sweep(0.22, 300, 660, sine, 9),
+  press: () => { let l = 0; return render(0.22, t => { l += (noise() - l) * 0.08; return (l * 2.5 + sine(t * 110) * 0.6) * Math.exp(-t * 18); }); },
+  release: () => { let l = 0; return render(0.2, t => { l += (noise() - l) * 0.08; return (l * 2 + sine(t * 80) * 0.5) * Math.exp(-t * 20); }); },
+  grab: () => notes([[0, 988], [0.05, 1319]], tri, 14, 0.25),
+  throw: () => { let l = 0; return render(0.2, t => { l += (noise() - l) * (0.1 + t * 2); return l * Math.exp(-t * 14); }); },
+  clink: () => notes([[0, 2093], [0, 2637]], sine, 30, 0.16),
+  unlock: () => notes([[0, 392], [0.06, 523], [0.12, 659], [0.2, 1047]], tri, 8, 0.7),
+  crack: () => { let l = 0; return render(0.12, t => { l += (noise() - l) * 0.5; return l * (Math.random() < 0.3 ? 1 : 0.1) * Math.exp(-t * 20); }); },
+  crumble: () => { let l = 0; return render(0.35, t => { l += (noise() - l) * 0.2; return l * 1.5 * Math.exp(-t * 11); }); },
+  memory: () => notes([[0, 523], [0.1, 784], [0.2, 988], [0.3, 1319], [0.45, 1568]], sine, 4, 1.6),
+  exit: () => notes([[0, 392], [0.1, 523], [0.2, 659], [0.3, 784]], tri, 5, 1),
+  wave: () => notes([[0, 880], [0.12, 880]], sine, 16, 0.3),
+  menu: () => notes([[0, 660]], tri, 30, 0.1), pick: () => notes([[0, 660], [0.06, 990]], tri, 18, 0.2),
+  reveal: () => notes([[0, 1175]], sine, 16, 0.2), no: () => notes([[0, 247]], tri, 14, 0.2),
+};
+const GAIN: Record<string, number> = { step: 0.12, land: 0.35, jump: 0.2, jump1: 0.16, clink: 0.2, press: 0.6, release: 0.45, die: 0.4, memory: 0.4, menu: 0.2 };
+
+// per zone: beat length, key, chords (scale steps from the key) and the phrase he plays: [beat, step]
+interface Song { bpm: number; key: number; scale: number[]; chords: number[]; phrases: [number, number][][]; tick: number }
+const MAJ = [0, 2, 4, 5, 7, 9, 11], DOR = [0, 2, 3, 5, 7, 9, 10], LYD = [0, 2, 4, 6, 7, 9, 11], MIN = [0, 2, 3, 5, 7, 8, 10];
+export const SONGS: Song[] = [
+  { bpm: 76, key: 53, scale: MAJ, chords: [0, 5, 3, 4], tick: 0, phrases: [[[0, 4], [1, 2], [1.5, 3], [2, 4], [3, 7]], [[0, 5], [1, 4], [2, 2]], [[0, 5], [0.5, 7], [1, 8], [2, 7], [3, 5]], [[0, 4], [1.5, 3], [2, 1]]] },
+  { bpm: 84, key: 50, scale: DOR, chords: [0, 3, 6, 4], tick: 0.5, phrases: [[[0, 0], [0.5, 2], [1, 4], [2, 6], [2.5, 4]], [[0, 5], [1, 3], [2.5, 2]], [[0, 6], [0.5, 8], [1.5, 7], [2, 6]], [[0, 4], [1, 5], [2, 4], [3, 1]]] },
+  { bpm: 108, key: 57, scale: DOR, chords: [0, 0, 3, 4], tick: 1, phrases: [[[0, 0], [0.5, 4], [1, 2], [1.5, 4], [2, 0], [2.5, 4]], [[0, 7], [1, 6], [2, 4]], [[0, 3], [0.5, 5], [1, 7], [1.5, 5], [2, 3]], [[0, 4], [1, 6], [2, 8], [3, 7]]] },
+  { bpm: 92, key: 55, scale: LYD, chords: [0, 1, 5, 4], tick: 0.4, phrases: [[[0, 4], [0.5, 7], [1.5, 6], [2, 4]], [[0, 8], [1, 7], [2, 5], [3, 4]], [[0, 7], [1, 9], [2, 8]], [[0, 6], [0.5, 4], [1, 2], [2.5, 4]]] },
+  { bpm: 70, key: 49, scale: MIN, chords: [0, 5, 2, 6], tick: 0.3, phrases: [[[0, 7], [1, 4], [2, 2], [3, 4]], [[0, 7], [1, 9], [2, 7]], [[0, 4], [1, 6], [2, 9], [3, 6]], [[0, 8], [1.5, 6], [2.5, 3]]] },
+  { bpm: 66, key: 53, scale: MAJ, chords: [3, 4, 5, 0], tick: 0, phrases: [[[0, 7], [1, 9], [2, 11]], [[0, 8], [1, 11], [2, 10], [3, 8]], [[0, 9], [1, 7], [2, 4]], [[0, 7], [1, 4], [1.5, 3], [2, 4], [3, 7]]] },
+];
+
+export class Sound {
+  ctx: AudioContext | null = null; master!: GainNode; mus!: GainNode; fx!: GainNode; budBus!: GainNode; echo!: GainNode;
+  buf = new Map<string, AudioBuffer>();
+  music = 0.6; effects = 0.8; zone = -1; next = 0; bar = 0; busy = false; duck = 1;
+
+  /** Browsers only allow sound after a key press. */
+  start() {
+    if (this.ctx) { if (this.ctx.state === "suspended") void this.ctx.resume(); return; }
+    try { this.ctx = new AudioContext(); } catch { return; }
+    const c = this.ctx, lim = c.createDynamicsCompressor(); lim.connect(c.destination);
+    const g = (to: AudioNode, v: number) => { const n = c.createGain(); n.gain.value = v; n.connect(to); return n; };
+    this.master = g(lim, 0.9); this.mus = g(this.master, this.music); this.fx = g(this.master, this.effects);
+    const d = c.createDelay(1), fb = g(d, 0.32), lp = c.createBiquadFilter(); d.delayTime.value = 0.33; lp.frequency.value = 1800; d.connect(lp); lp.connect(fb); lp.connect(this.mus);
+    this.echo = g(d, 0.35); this.budBus = g(this.mus, 0.4); this.budBus.connect(this.echo);
+    for (const set of [VOICES, SFX]) for (const [k, f] of Object.entries(set)) { const s = f(), b = c.createBuffer(1, s.length, SR); b.getChannelData(0).set(s); this.buf.set(k, b); }
+    this.next = c.currentTime + 0.1;
+  }
+  setVolumes(music: number, effects: number) { this.music = music; this.effects = effects; if (this.ctx) { this.mus.gain.value = music; this.fx.gain.value = effects; } }
+  private play(k: string, at: number, rate: number, vol: number, to: AudioNode, pan = 0) {
+    const c = this.ctx!, s = c.createBufferSource(), g = c.createGain(); s.buffer = this.buf.get(k)!; s.playbackRate.value = rate; g.gain.value = vol;
+    s.connect(g); if (pan) { const p = c.createStereoPanner(); p.pan.value = pan; g.connect(p); p.connect(to); } else g.connect(to); s.start(at);
+  }
+  sfx(k: string, who = 0, pan = 0) {
+    if (!this.ctx || !this.buf.has(k)) return;
+    if (who === 1 && k === "jump") k = "jump1";
+    const vary = k === "jump" || k === "jump1" || k === "land" || k === "step" ? 0.94 + Math.random() * 0.12 : 1;
+    this.play(k, this.ctx.currentTime, vary, (GAIN[k] ?? 0.32) * (who === 1 ? 0.75 : 1), this.fx, pan);
+  }
+  /** Keep the music a little ahead. Call every frame. */
+  tick(zone: number, performing: boolean) {
+    const c = this.ctx; if (!c || c.state !== "running") return;
+    if (zone !== this.zone) { this.zone = zone; this.bar = 0; this.next = Math.max(this.next, c.currentTime + 0.15); }
+    this.budBus.gain.setTargetAtTime(performing ? 1 : 0.42, c.currentTime, 0.15);
+    if (zone < 0) return;
+    if (this.next < c.currentTime - 0.5) this.next = c.currentTime + 0.1;   // the tab was asleep
+    while (this.next < c.currentTime + 0.35) { this.playBar(SONGS[zone], this.bar++, this.next); this.next += (60 / SONGS[zone].bpm) * 4; }
+  }
+  private playBar(s: Song, bar: number, at: number) {
+    const beat = 60 / s.bpm, hz = (step: number, oct = 0) => 2 ** ((s.key + s.scale[((step % 7) + 7) % 7] + 12 * (Math.floor(step / 7) + oct) - 60) / 12);
+    const ch = s.chords[Math.floor(bar / 2) % s.chords.length], half = bar % 2, sect = Math.floor(bar / 16) % 3;
+    if (!half) for (const [i, n] of [0, 2, 4].entries()) this.play("pad", at, hz(ch + n), 0.13, this.mus, (i - 1) * 0.4);
+    this.play("bass", at, hz(ch, -1), 0.34, this.mus); this.play("bass", at + beat * 2.5, hz(ch + (half ? 4 : 0), -1), 0.2, this.mus);
+    for (let i = 0; i < 8; i++) if (s.tick && (i % 2 || s.tick > 0.8)) this.play("tick", at + i * beat / 2, i % 4 === 2 ? 0.8 : 1.2, 0.1 * s.tick, this.mus, i % 2 ? 0.3 : -0.3);
+    if (sect === 2 && bar % 4 < 2) return;     // let it breathe
+    const ph = s.phrases[Math.floor(bar / 2) % s.phrases.length];
+    for (const [b, n] of ph) this.play(half ? "bud" : "you", at + b * beat, hz(n, half ? 1 : 0), half ? 0.3 : 0.24, half ? this.budBus : this.mus, half ? 0.25 : -0.25);
+  }
+}
