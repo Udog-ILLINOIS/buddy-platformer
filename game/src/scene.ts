@@ -68,8 +68,7 @@ export class Scene {
       case "go": this.burst(e.x, e.y + 7, 6, AMBER, 1, 0, 16); break;
       case "mirror": this.burst(e.x, e.y + 7, 18, 0xe8e0ff, 1.8, 0, 26); break;
       case "finish": this.glad = 20; break;
-      case "grab": this.burst(e.x, e.y, 8, 0xffe080, 1.1, 0.02, 18); break;
-      case "unlock": this.shake = 4; this.burst(e.x, e.y, 14, 0xffe080, 1.6, 0.06, 28, 2); break;
+      case "wind": this.puff(e.x, e.y, 4); break;
       case "crumble": this.burst(e.x, e.y, 9, this.look.wood, 0.9, 0.12, 30, 2); break;
       case "memory": this.burst(e.x, e.y, 30, 0xfff4c0, 2, 0, 44); this.flash = 8; break;
       case "press": case "release": this.shake = Math.max(this.shake, 2); break;
@@ -107,7 +106,7 @@ export class Scene {
       who: i as 0 | 1,
       move: watching ? "sit" : !b.ground ? (b.vy < 0 ? "up" : "down") : Math.abs(b.vx) > 0.2 ? "walk" : "stand",
       step: Math.floor(this.walk[i] / 5) % 6,
-      arm: b.key >= 0 ? "hold" : b.tossed ? "throw" : b.wave ? "wave" : "none",
+      arm: b.wave ? "wave" : "none",
       wig: Math.floor(t / 7) % 2, blink: (t + i * 70) % 190 < 6 && !watching, look, breath: Math.floor((t + i * 20) / 34) % 2,
       glad: i === 1 ? this.glad > 0 : b.wave > 0,
     };
@@ -165,14 +164,17 @@ export class Scene {
         if (ch !== "=" && w.cell(c - 1, r) !== ch) fb.rect(x, y, 1, T, col, 0.6);
         if (ch !== "=" && w.cell(c + 1, r) !== ch) fb.rect(x + 15, y, 1, T, col, 0.6);
         if ((c + r) % 3 === 0) for (let q = 0; q < (ch === "=" ? 3 : 6); q++) fb.blend(x + 9 - q, y + 2 + q, 0xffffff, 0.35);
-      } else if (ch === "c") {
+      } else if (ch === "c" || (ch === "j" && w.seen.has(i))) {
         const k = w.crumble.get(i) ?? 0; if (k < 0) { if (k > -20 && t % 4 < 2) fb.frame(x + 1, y, 14, 5, L.wood); continue; }
         const j = k > 0 ? Math.round(Math.sin(t * 1.7 + c) * 1) : 0;
         fb.rect(x + 1, y + j, 14, 5, mix(L.wood, INK, 0.2)); fb.rect(x + 1, y + j, 14, 1, mix(L.wood, 0xffffff, 0.3)); fb.set(x + 5, y + 2 + j, INK); fb.set(x + 6, y + 3 + j, INK); fb.set(x + 11, y + 2 + j, INK);
-      } else if (ch === "K") {
-        if (w.locks.has(i)) continue;
-        fb.rect(x, y, T, T, 0x7a5228); fb.rect(x + 1, y, 14, T, 0xc08a3c); fb.rect(x + 1, y, 2, T, 0xe8b85c); fb.rect(x, y + 15, T, 1, 0x7a5228);
-        if (w.cell(c, r - 1) !== "K") { fb.disc(x + 7.5, y + 7, 3, INK); fb.rect(x + 7, y + 8, 2, 5, INK); }
+      } else if (ch === "w" || ch === "x" || ch === "y") {
+        const on = w.blows(ch), low = w.cell(c, r + 1) !== ch, col = ch === "w" ? 0xe8f4ff : mix(SIG[ch === "x" ? "a" : "b"], 0xffffff, 0.45);
+        if (on) {   // rising streaks in one long loop per column
+          fb.rect(x, y, T, T, col, 0.2); if (w.cell(c - 1, r) !== ch) fb.rect(x, y, 1, T, col, 0.45); if (w.cell(c + 1, r) !== ch) fb.rect(x + 15, y, 1, T, col, 0.45);
+          for (let q = 0; q < 4; q++) { const v = 1.4 + ((c * 7 + q * 5) % 4) * 0.4, sx = x + 2 + q * 4; for (let py = 0; py < T; py++) { const k = ((r * T + py + t * v + hash(c, q) * 48) % 48 + 48) % 48; if (k < 14) fb.blend(sx, y + py, 0xffffff, 0.95 - k * 0.06); } }
+        }
+        if (low && w.cell(c, r + 1) === "#") { fb.rect(x + 1, y + 13, 14, 3, INK); for (let q = 0; q < 4; q++) fb.rect(x + 2 + q * 3 + (q > 1 ? 1 : 0), y + 14, 2, 1, on ? col : mix(col, INK, 0.55)); if (ch !== "w") pips(fb, x + 8, y + 10, ch === "x" ? "a" : "b"); }
       } else if (ch === "S") {
         fb.rect(x + 2, y + 13, 12, 3, mix(L.wood, INK, 0.5)); for (let q = 0; q < 3; q++) fb.rect(x + 4, y + 10 + q, 8, 1, q % 2 ? 0x807890 : 0xd0c8e0); fb.rect(x + 2, y + 8, 12, 2, 0xf07068);
       } else if (ch === "^") {
@@ -204,7 +206,6 @@ export class Scene {
     }
     for (const g of this.ghosts) fb.blit(hero(g.p), Math.round(g.x) - HX, Math.round(g.y) - HY - OY, { flip: g.f, a: g.t / 80, tint: AMBER });
 
-    for (const k of w.keys) if (!k.used) drawKey(fb, Math.round(k.x), Math.round(k.y) - OY + (k.held < 0 && k.vy === 0 ? 0 : 0), t);
     this.person(w.bud, 1); this.person(w.man, 0);
 
     for (const p of this.parts) {
@@ -234,9 +235,8 @@ export class Scene {
     for (let r = 0; r < w.rows; r++) for (let c = 0; c < w.cols; c++) {
       const ch = w.grid[r][c];
       if (ch === "E") add(c * T + 8, r * T + 4, 90, 0.65 + 0.04 * Math.sin(this.t / 11)); else if (ch === "a" || ch === "b" || ch === "d") add(c * T + 8, r * T + 12, 34, 0.4);
-      else if (ch === "*" && !w.got) add(c * T + 8, r * T + 8, 44, 0.5); else if (ch === "m") add(c * T + 8, r * T, 48, 0.4); else if ("ABDK".includes(ch)) add(c * T + 8, r * T + 8, 26, 0.12);
+      else if (ch === "*" && !w.got) add(c * T + 8, r * T + 8, 44, 0.5); else if (ch === "m") add(c * T + 8, r * T, 48, 0.4); else if ("ABD".includes(ch)) add(c * T + 8, r * T + 8, 26, 0.12);
     }
-    for (const k of w.keys) if (!k.used) add(k.x + 5, k.y + 3, 40, 0.4);
     const tr = (L.tint >> 16) / 255, tg = ((L.tint >> 8) & 255) / 255, tb = (L.tint & 255) / 255, p = this.fb.p;
     for (let y = 0; y < VH; y++) for (let x = 0; x < VW; x++) {
       // bands of light with a dithered edge, so it still looks drawn
@@ -298,11 +298,6 @@ export function wrap(s: string, width: number, keys: HudKeys): string[] {
 /** One, two or three dots, so buttons and gates pair up without relying on colour. */
 function pips(fb: Fb, cx: number, y: number, s: string) { const n = s === "a" ? 1 : s === "b" ? 2 : 3; for (let i = 0; i < n; i++) fb.rect(cx - n * 1.5 + i * 3 + 0.5, y, 2, 2, INK); }
 
-export function drawKey(fb: Fb, x: number, y: number, t: number) {
-  const c = 0xffd860, g = t % 90 < 6 ? 0xffffff : 0xfff0a8;
-  fb.rect(x - 1, y - 1, 12, 9, INK, 0.5);
-  fb.rect(x, y + 1, 4, 5, c); fb.rect(x + 1, y, 2, 7, c); fb.rect(x + 1, y + 2, 2, 3, INK); fb.rect(x + 4, y + 3, 6, 1, c); fb.rect(x + 4, y + 2, 6, 1, g); fb.rect(x + 7, y + 4, 1, 2, c); fb.rect(x + 9, y + 4, 1, 3, c);
-}
 function drawExit(fb: Fb, x: number, y: number, t: number, L: Look) {
   // a lit doorway with steps going up
   fb.rect(x - 2, y - 10, 20, 26, INK); fb.rect(x - 1, y - 9, 18, 25, mix(L.wood, INK, 0.25)); fb.rect(x + 1, y - 7, 14, 23, 0xffe8b0);

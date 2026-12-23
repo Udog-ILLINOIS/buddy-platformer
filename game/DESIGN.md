@@ -21,7 +21,16 @@ and relatedness. Here: rooms that teach by being solvable only once you see the 
 | unclear instructions | a line on top says what each key does now; new ideas are explained in words |
 | hopelessly stuck player | two or three hints per room on H, then skip from the pause menu |
 
-**One twist per zone:** same place (1), somewhere else (2), over and over (3), with a thing to hand over (4), mirrored (5), he leads (6).
+**One twist per zone:** same place (1), somewhere else (2), over and over (3), in the wind (4), mirrored (5), he leads (6).
 
 **Rules for a room:** one idea; the solution is in the file and the tests play it; it can't be left without Buddy (unless marked);
 a gap meant to stop you is at least 6 tiles, a wall at least 3 (6 with a jump from his jump).
+
+**The later zones (reworked 2026-12-23).** The key rooms are gone: they were errands, not discoveries. What replaced them follows:
+
+- *Introduce, develop, twist, conclude* (Hayashida's four steps for Mario levels). Zone 4: ride the wind; he holds it for you; the same
+  walk becomes a flight; you lift each other; then a run with everything in it.
+- *A catch in each puzzle:* the obvious reading has to be wrong ("I can't get to that wind" - but he can).
+- *Curiosity and uncertain success* predicted enjoyment better than extra effects did (Kao et al., "How does juicy game feedback motivate?"): hidden floors, chases.
+- *Peak and end* shape how the whole is remembered (Gutwin et al., CHI 2016): zones 4 and 6 end on a run, and the quiet roof comes right after the last one.
+- *Rest between puzzles:* an action room without teaching in the middle of zone 5.

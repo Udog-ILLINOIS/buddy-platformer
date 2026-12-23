@@ -2,25 +2,25 @@
 // the real simulation, so a room's solution can be written as a few plain steps and checked for real.
 import { World, T, LEFT, RIGHT, JUMP, DOWN, USE, WATCH, GO, type Level } from "../src/sim.ts";
 
-const ACTS = [0, LEFT, RIGHT, JUMP, LEFT | JUMP, RIGHT | JUMP, DOWN], THROWS = [...ACTS, USE];
+const ACTS = [0, LEFT, RIGHT, JUMP, LEFT | JUMP, RIGHT | JUMP, DOWN];
 const q = (v: number, s: number) => Math.round(v / s);
 
-function key(w: World, coarse: number, throws: boolean): string {
+function key(w: World, coarse: number): string {
   const m = w.man, b = w.bud;
-  return [q(m.x, coarse), q(m.y, 3), q(m.vx, 0.6), q(m.vy, 0.9), m.coyote ? 1 : 0, m.prev & JUMP, m.key,
-    w.on("a") ? 1 : 0, w.on("b") ? 1 : 0, w.on("d") ? 1 : 0, w.locks.size, w.got ? 1 : 0, ...(throws ? w.keys.flatMap(k => [q(k.x, 10), q(k.y, 10), k.held]) : []),
+  return [q(m.x, coarse), q(m.y, 3), q(m.vx, 0.6), q(m.vy, 0.9), m.coyote ? 1 : 0, m.prev & JUMP,
+    w.on("a") ? 1 : 0, w.on("b") ? 1 : 0, w.on("d") ? 1 : 0, w.got ? 1 : 0,
     w.mode === "follow" ? 0 : q(b.x, 8), w.mode === "follow" ? 0 : q(b.y, 8), w.mode === "go" ? q(w.frame, 8) : w.plats.length ? q(w.plats[0].t % w.plats[0].period, 8) : 0, w.crumble.size ].join();
 }
 
 /** Search for inputs that make `goal` true. Returns null if nothing within the budget does. */
-export function search(w0: World, goal: (w: World) => boolean, tx?: number, ty?: number, budget = 60000, coarse = 3, hold = 4, throws = false, info?: { full: boolean }): number[] | null {
+export function search(w0: World, goal: (w: World) => boolean, tx?: number, ty?: number, budget = 60000, coarse = 3, hold = 4, info?: { full: boolean }): number[] | null {
   if (goal(w0)) return [];
   type N = { w: World; path: N | null; a: number; g: number };
   const heur = (w: World) => tx === undefined ? 0 : (Math.abs(w.man.x + 5 - tx) / 1.75 + Math.abs(w.man.y + 14 - ty!) / 2) / hold * (w0.plats.length ? 2 : 1);   // with moving platforms: greedy, any way there will do
   const buckets: N[][] = [];
   let cur = 0;
   const push = (n: N) => { const f = Math.max(cur, Math.floor(n.g + heur(n.w))); (buckets[f] ??= []).push(n); };
-  const seen = new Set<string>([key(w0, coarse, throws)]);
+  const seen = new Set<string>([key(w0, coarse)]);
   push({ w: w0, path: null, a: 0, g: 0 });
   let count = 0;
   for (let f = 0; f < buckets.length; f++) {
@@ -28,7 +28,7 @@ export function search(w0: World, goal: (w: World) => boolean, tx?: number, ty?:
     const bk = buckets[f];
     while (bk?.length) {
       const n = bk.pop()!;
-      for (const a of throws ? THROWS : ACTS) {
+      for (const a of ACTS) {
         const w = n.w.clone();
         const deaths = w.deaths;
         let hit = -1;
@@ -40,7 +40,7 @@ export function search(w0: World, goal: (w: World) => boolean, tx?: number, ty?:
           for (let p: N | null = n; p && p.path; p = p.path) out.unshift(...Array(hold).fill(p.a));
           return out;
         }
-        const k = key(w, coarse, throws);
+        const k = key(w, coarse);
         if (seen.has(k)) continue;
         seen.add(k); push(nn);
         if (++count > budget) { if (info) info.full = false; return null; }
@@ -117,6 +117,6 @@ export class Player {
 export function soloable(level: Level, budget = 150000): "yes" | "searched" | "gave up" {
   const w = new World(level), info = { full: true };
   for (let i = 0; i < 20; i++) w.step(0);
-  if (search(w, x => x.done, undefined, undefined, budget, 5, 6, w.keys.length > 0, info)) return "yes";
+  if (search(w, x => x.done, undefined, undefined, budget, 5, 6, info)) return "yes";
   return info.full ? "searched" : "gave up";
 }

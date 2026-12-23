@@ -6,7 +6,7 @@ import type { World } from "./sim.ts";
 export const HOW = [
   "buddy copies your moves. you teach him, then he repeats them.",
   "1.  press [watch]. buddy comes to you and watches.",
-  "2.  do the moves: walk, jump, throw.",
+  "2.  do the moves: walk, jump, anything.",
   "3.  press [watch] again to stop. now he knows them.",
   "4.  press [go]. he does the same moves, starting where he stands.",
   "to call him over without teaching: press [watch] twice, standing still. he keeps the moves he knows.",
@@ -30,10 +30,15 @@ export const COACH: Record<string, (w: World) => string | null> = {
   "Amber": () => "only buddy can stand on amber glass. you fall through it.",
   "Thin ice": () => "blue glass is the opposite: it holds you, but not buddy.",
   "Again": () => "he starts from wherever he stopped, so you can press [go] again and again.",
-  "Heavy": w => w.man.key >= 0 ? "a key makes you heavy: low jumps. press [use] to throw it." : "walk into the key to pick it up. it opens the lock.",
+  "Lift off": () => "step into the wind. it lifts you, and you can steer.",
+  "Hold the wind": () => "this wind blows only while someone stands on the button with the same dots.",
+  "Keep up": w => w.loops ? null : "the floor is hidden, and it breaks after a moment. press [go] and stay close behind him!",
   "The other way round": () => "in front of a mirror buddy does your moves the other way: left is right.",
   "He goes first": w => w.mode === "go" ? "watch where he walks." : "this time he knows the way. press [go]",
 };
+
+/** Rooms whose line follows what you do. The others are gone after a few seconds. */
+export const STAY = new Set(["Watch me", "Leg up", "He goes first", "Keep up"]);
 
 export const HINTS: Record<string, string[]> = {
   "Come in": ["jump up the platforms: right first, then back left to the doorway."],
@@ -56,11 +61,11 @@ export const HINTS: Record<string, string[]> = {
   "Elevator": ["the amber steps zigzag like the wooden ones. ride him up.", "press [watch] before the wooden steps, climb right and then left, press [watch].", "call him with [watch] twice before the amber steps. stand on his head and press [go], twice."],
   "Low bridge": ["ride buddy over the amber. the blue block stops you, not him.", "teach him a short walk on the left. call him at the edge, stand on his head and press [go], again and again.", "when you reach the blue block, let him walk under it while you jump over it and land on him again."],
   "Baton": ["you and buddy open doors for each other: one lesson, three turns.", "bottom left: press [watch], walk onto the first button, press [watch]. climb up and press [go].", "each time a door opens, go to the next upper button, stand on it and press [go] again."],
-  "Heavy": ["you can't climb with the key. but you can throw it.", "stand a few steps before the ledge and press [use]. the key lands up there. climb after it and carry it to the lock."],
-  "Throw first": ["with the key you can't jump the gap. so the key goes first.", "at the edge press [use] to throw it over, then jump after it."],
-  "Hand it over": ["the blue wall stops you, not buddy and not the key.", "teach him: walk right, walk back left, press [use] while facing left. the walk must be as long as from the wall to the key.", "call him at the wall with [watch] twice, step back, press [go]. he fetches the key and throws it to you."],
-  "Downstairs neighbour": ["buddy can throw the key up through the blue glass to you.", "teach him: one step right, then [use]. call him just left of the key with [watch] twice.", "stand on the blue glass above him and press [go]. catch the key and throw it up to the lock."],
-  "Errand": ["buddy can carry a key across the amber and open the lock himself.", "teach him a long walk: from the left wall to the edge of the amber. call him at the edge with [watch] twice.", "pick up the key and throw it to him from a few steps left. press [go]. he opens the lock and stands on the button."],
+  "Lift off": ["the wind carries you to the top of its column. push sideways to step off.", "ride the first wind onto the ledge. run right and jump into the second wind, then float over to the doorway."],
+  "Hold the wind": ["buddy can hold the button while you fly.", "press [watch] left of the button, walk onto it, press [watch] . press [go] and step into the wind."],
+  "Same walk, other sky": ["you can't get to that wind, but buddy can walk through blue glass. what happens to a long walk right when there is wind in the way?", "press [watch] near the door, run right, and keep pushing against the glass for about two seconds. press [watch] .", "at the glass press [watch] twice, then [go] . he walks into the wind, floats up and lands on the button."],
+  "Up you go": ["first he lifts you, then you lift him. one short walk does all of his part.", "teach him the walk from the start onto the button and press [go] . float up on the left.", "stand on the upper button and press [go] : he walks into his wind. when he floats at the top press [go] once more. he steps onto the last button."],
+  "Don't look down": ["the cracked floor breaks soon after you touch it, but it grows back. keep moving.", "right along the bottom, up the wind, back left over the cracked floor, up the other wind, and right to the doorway."],
   "Hall of springs": ["the springs throw you up. steer while you fly.", "left spring, then right to the low spring, then the one on the right, then left to the doorway."],
   "The other way round": ["the amber steps on the left are the wooden steps on the right, turned around.", "press [watch] at the start, climb the wooden steps to the right, press [watch] on top.", "stand in front of the mirror, press [watch] twice, then [go]. he climbs left."],
   "Mirror stair": ["at every mirror he turns around. so one lesson goes right, left, right, left.", "on the wooden step: press [watch] before it, jump onto it, press [watch].", "call him just before the first amber step, stand on his head and press [go] four times. then jump to the right."],
@@ -68,16 +73,16 @@ export const HINTS: Record<string, string[]> = {
   "There and back": ["one lesson, two ways: first turned around by the mirror, then straight.", "press [watch] at the mirror, walk right about as far as you can, press [watch]. back at the mirror press [watch] twice.", "climb up on the left and press [go] : he opens the first door. go in and press [go] again: he walks to the second button."],
   "He goes first": ["there is a floor you can't see. buddy knows it.", "press [go] and follow where he walked."],
   "Do as he does": ["the steps are hidden. press [go] and watch where he lands.", "do the same jumps he did. steps he touched stay visible."],
-  "One more thing": ["everything at once: a climb, a mirror, a key and a ride.", "teach him the hop onto the wooden step. call him with [watch] twice just before the first amber step.", "fetch the key, jump onto his head, and press [go] each time he stops. he turns at the mirror. at the top, walk to the lock."],
+  "One more thing": ["everything at once: a climb, a mirror and a ride. and only he can reach the last button.", "teach him the hop onto the wooden step. call him with [watch] twice just before the first amber step.", "stand on his head and press [go] each time he stops. he turns at the mirror. at the top he holds the door for you."],
+  "Keep up": ["press [go] and follow right behind him. the floor he shows you breaks, then grows back.", "right over the hidden floor, up the wind, then left again to the doorway. floor you have seen stays visible."],
 };
 
 /** What the keys do at this moment, for the line along the top. */
 export function cue(w: World, roof: boolean): string {
   if (roof || w.dead) return "";
-  const thrown = w.man.key >= 0 ? "   [use] throw" : "";
-  if (w.mode === "follow") return "buddy just follows you here" + thrown;
+  if (w.mode === "follow") return "buddy just follows you here";
   if (w.level.lead) return w.mode === "go" ? "buddy is showing the way" : "[go] buddy shows the way";
-  if (w.mode === "watch") return w.rec.some(k => k) ? "teaching...   [watch] stop   [go] stop, and he starts" + thrown : "teaching: now move   or [watch] again: just come here";
-  if (w.mode === "go") return "buddy is copying you   [go] stop him" + thrown;
-  return (w.tape.length ? "[go] buddy does your moves   [watch] teach new moves" : "[watch] teach buddy") + thrown;
+  if (w.mode === "watch") return w.rec.some(k => k) ? "teaching...   [watch] stop   [go] stop, and he starts" : "teaching: now move   or [watch] again: just come here";
+  if (w.mode === "go") return "buddy is copying you   [go] stop him";
+  return (w.tape.length ? "[go] buddy does your moves   [watch] teach new moves" : "[watch] teach buddy");
 }

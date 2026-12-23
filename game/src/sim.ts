@@ -12,8 +12,8 @@ export const PH = {
   run: 1.75, accel: 0.25, airAccel: 0.1875, friction: 0.3125, airFriction: 0.125,
   jump: 4.25, up: 0.21875, down: 0.28125, hang: 0.125, maxFall: 4.5,
   spring: 6.5, coyote: 6, buffer: 7, w: 10, h: 14,
-  tapeMax: 720, gateHold: 12, crumble: 32, regrow: 150,
-  throwX: 1.75, throwY: 3.75, jumpHeavy: 3.125,   // the key is heavy: you can only hop with it
+  tapeMax: 720, gateHold: 12, crumble: 32, crumbleSlow: 70, regrow: 150,
+  wind: 0.53125, windMax: 2.5,
 };
 
 export interface Plat { x: number; y: number; w: number; dx: number; dy: number; period: number; sig?: string }
@@ -32,9 +32,8 @@ export interface Body {
   id: number; x: number; y: number; vx: number; vy: number; w: number; h: number;
   face: number; ground: boolean; on: number;      // on: what it stands on: -1 tile, 0/1 body, 100+ platform, -2 air
   coyote: number; buffer: number; rising: boolean; prev: number;
-  drop: number; key: number; wave: number; safeX: number; safeY: number; ghost: boolean; tossed: number;
+  drop: number; wave: number; safeX: number; safeY: number; ghost: boolean; air: boolean;   // air: in the wind
 }
-export interface KeyItem { x: number; y: number; vx: number; vy: number; homeX: number; homeY: number; held: number; used: boolean; cd: number; lost: number }
 interface PlatState extends Plat { px: number; py: number; ox: number; oy: number; t: number }
 
 /** "R40 RJ20 .10": hold these keys for this many frames (L R J D U, "." = nothing). */
@@ -48,7 +47,7 @@ export function parseMoves(s: string): number[] {
 
 const mkBody = (id: number, x: number, y: number): Body => ({
   id, x, y, vx: 0, vy: 0, w: PH.w, h: PH.h, face: 1, ground: true, on: -1, coyote: 0, buffer: 0,
-  rising: false, prev: 0, drop: 0, key: -1, wave: 0, safeX: x, safeY: y, ghost: false, tossed: 0,
+  rising: false, prev: 0, drop: 0, wave: 0, safeX: x, safeY: y, ghost: false, air: false,
 });
 
 const CH: Record<string, string> = { a: "a", b: "b", d: "d", A: "a", B: "b", D: "d", "1": "a", "2": "b", "3": "d" };
@@ -66,11 +65,9 @@ export class World {
   flip = false;               // he started in front of a mirror: left is right
   loops = 0;
   startX = 0; startY = 0;     // where his performance began (he re-forms there if he bursts)
-  keys: KeyItem[] = [];
   plats: PlatState[] = [];
   sig: Record<string, number> = { a: 0, b: 0, d: 0 };  // frames of signal left (>0 = on)
   crumble = new Map<number, number>();  // >0 shaking, <0 gone
-  locks = new Set<number>();            // opened lock cells
   seen = new Set<number>();             // secret floor somebody has stood on
   got = false;                // the memory in this room
   done = false;
@@ -91,11 +88,7 @@ export class World {
       const ch = this.grid[r][c];
       if (ch === "P") { this.place(this.man, c, r); this.grid[r][c] = "."; }
       else if (ch === "Q") { bx = c; by = r; this.grid[r][c] = "."; }
-      else if (ch === "k") {
-        const x = c * T + 3, y = r * T + T - 8;
-        this.keys.push({ x, y, vx: 0, vy: 0, homeX: x, homeY: y, held: -1, used: false, cd: 0, lost: 0 });
-        this.grid[r][c] = ".";
-      } else if (ch === "a" || ch === "b" || ch === "d") this.buttons.push({ x: c, y: r, c: ch });
+      else if (ch === "a" || ch === "b" || ch === "d") this.buttons.push({ x: c, y: r, c: ch });
     }
     if (bx >= 0) this.place(this.bud, bx, by);
     else { this.bud.x = this.man.x - 14; this.bud.y = this.man.y; if (this.hits(this.bud, this.bud.x, this.bud.y)) this.bud.x = this.man.x; }
@@ -114,8 +107,8 @@ export class World {
     const w: World = Object.create(World.prototype);
     Object.assign(w, this);
     w.man = { ...this.man }; w.bud = { ...this.bud };
-    w.keys = this.keys.map(k => ({ ...k })); w.plats = this.plats.map(p => ({ ...p }));
-    w.sig = { ...this.sig }; w.crumble = new Map(this.crumble); w.locks = new Set(this.locks); w.seen = new Set(this.seen);
+    w.plats = this.plats.map(p => ({ ...p }));
+    w.sig = { ...this.sig }; w.crumble = new Map(this.crumble); w.seen = new Set(this.seen);
     w.trail = this.trail.slice(); w.rec = this.rec.slice(); w.ev = []; w.mark = { ...this.mark };
     return w;
   }
@@ -136,7 +129,6 @@ export class World {
       case "#": return true;
       case "A": case "B": case "D": return !this.on(CH[ch]);
       case "1": case "2": case "3": return this.on(CH[ch]);
-      case "K": return !this.locks.has(r * this.cols + c);
       case "o": return who === 1;     // amber glass: only Buddy can touch it
       case "u": return who === 0;     // blue glass: only you can
       case "i": return true;          // a floor you can't see until someone has stood on it
@@ -147,7 +139,7 @@ export class World {
     const ch = this.cell(c, r);
     if (ch === "-") return true;
     if (ch === "=") return who === 1;   // thin amber
-    if (ch === "c") return (this.crumble.get(r * this.cols + c) ?? 0) >= 0;
+    if (ch === "c" || ch === "j") return (this.crumble.get(r * this.cols + c) ?? 0) >= 0;
     return false;
   }
   hits(b: { w: number; h: number; id?: number }, x: number, y: number, who = b.id ?? 2): boolean {
@@ -230,19 +222,25 @@ export class World {
     if (b.drop) b.drop--;
     if ((press & DOWN) && b.ground && this.standsOnThin(b)) { b.drop = 8; b.ground = false; b.on = -2; b.coyote = 0; }
     if (b.buffer && b.coyote) {
-      b.vy = b.key >= 0 ? -PH.jumpHeavy : -PH.jump; b.buffer = 0; b.coyote = 0; b.ground = false; b.on = -2; b.rising = true;
+      b.vy = -PH.jump; b.buffer = 0; b.coyote = 0; b.ground = false; b.on = -2; b.rising = true;
       this.emit("jump", b.x + b.w / 2, b.y + b.h, b.id);
     }
     if (b.rising && b.vy < 0 && !(inp & JUMP)) { b.vy = Math.ceil(b.vy * 32) / 64; b.rising = false; }
     if (b.vy >= 0) b.rising = false;
-    if (press & USE) this.use(b);
+    if (press & USE) { b.wave = 40; this.emit("wave", b.x + b.w / 2, b.y, b.id); }
     if (b.wave) b.wave--;
-    if (b.tossed) b.tossed--;
     b.prev = inp;
     // gravity: a little hang at the top of a held jump
     const g = b.vy < -0.5 ? PH.up : b.vy < 0.5 && (inp & JUMP) ? PH.hang : PH.down;
     b.vy = Math.min(PH.maxFall, b.vy + g);
+    const air = this.windy(b);
+    if (air && b.vy > -PH.windMax) b.vy = Math.max(-PH.windMax, b.vy - PH.wind);
+    if (air && !b.air) this.emit("wind", b.x + b.w / 2, b.y + b.h, b.id);
+    b.air = air;
   }
+  /** Is the middle of this body in a wind that is blowing? */
+  windy(b: Body): boolean { return this.blows(this.cell(Math.floor((b.x + b.w / 2) / T), Math.floor((b.y + b.h / 2) / T))); }
+  blows(ch: string): boolean { return ch === "w" || (ch === "x" && this.on("a")) || (ch === "y" && this.on("b")); }
   private standsOnThin(b: Body): boolean {
     if (b.on >= 0) return true;
     const r = Math.floor((b.y + b.h) / T);
@@ -277,8 +275,8 @@ export class World {
       let firm = false;
       for (const x of [b.x + 1, b.x + b.w - 1]) {
         const c = Math.floor(x / T), i = r * this.cols + c, ch = this.cell(c, r);
-        if (ch === "c" && !this.crumble.has(i)) { this.crumble.set(i, PH.crumble); this.emit("crack", c * T + 8, r * T); }
-        if (ch === "i" && !this.seen.has(i)) { this.seen.add(i); this.emit("reveal", c * T + 8, r * T); }
+        if ((ch === "c" || ch === "j") && !this.crumble.has(i)) { this.crumble.set(i, ch === "j" ? PH.crumbleSlow : PH.crumble); this.emit("crack", c * T + 8, r * T); }
+        if ((ch === "i" || ch === "j") && !this.seen.has(i)) { this.seen.add(i); this.emit("reveal", c * T + 8, r * T); }
         if (ch === "#" || ch === "-") firm = true;
       }
       if (firm && this.solidish(b)) { b.safeX = b.x; b.safeY = b.y; }
@@ -292,65 +290,6 @@ export class World {
     return this.cell(c, r2) !== "^" && this.cell(c - 1, r2) !== "^" && this.cell(c + 1, r2) !== "^";
   }
 
-  private use(b: Body) {
-    if (b.key >= 0) {
-      const k = this.keys[b.key];
-      k.held = -1; k.x = b.x + b.w / 2 - 5; k.y = b.y - 6; k.cd = 18;
-      k.vx = b.face * PH.throwX + b.vx; k.vy = -PH.throwY + Math.min(0, b.vy) / 2;
-      if (this.hits({ w: 10, h: 7 }, k.x, k.y)) k.y = b.y + 2;
-      b.key = -1; b.tossed = 12;
-      this.emit("throw", k.x + 5, k.y, b.id);
-    } else { b.wave = 40; this.emit("wave", b.x + b.w / 2, b.y, b.id); }
-  }
-
-  private updateKeys() {
-    this.keys.forEach((k, i) => {
-      if (k.used) return;
-      if (k.cd) k.cd--;
-      if (k.held >= 0) {
-        const b = k.held === 0 ? this.man : this.bud;
-        k.x = b.x + b.w / 2 - 5; k.y = b.y - 8;
-        for (const [dc, dr] of [[1, 0], [-1, 0], [0, -1], [0, 1]]) {
-          const c = Math.floor((b.x + b.w / 2) / T) + dc, r = Math.floor((b.y + b.h / 2) / T) + dr;
-          if (this.cell(c, r) === "K" && !this.locks.has(r * this.cols + c)) { this.unlock(c, r); k.used = true; k.held = -1; b.key = -1; return; }
-        }
-        return;
-      }
-      k.vy = Math.min(PH.maxFall, k.vy + 0.1875);
-      const box = { w: 10, h: 7 };
-      if (this.hits(box, k.x + k.vx, k.y)) k.vx = -k.vx / 4; else k.x += k.vx;
-      const ny = k.y + k.vy;
-      let stop = this.hits(box, k.x, ny), top = Math.floor((ny + 7) / T) * T;
-      if (k.vy > 0) {
-        const r = Math.floor((ny + 7) / T);
-        if (r * T >= k.y + 7 - 1 / 64) for (const x of [k.x, k.x + 9]) if (this.thinTile(Math.floor(x / T), r, 2)) { stop = true; top = r * T; }
-        for (const p of this.plats) if (k.x + 10 > p.px && k.x < p.px + p.w * T && k.y + 7 <= p.py + 3 && ny + 7 >= p.py) { stop = true; top = p.py; k.x += p.ox; }
-      }
-      if (stop) {
-        if (k.vy > 0) { k.y = top - 7; if (k.vy > 1.5) this.emit("clink", k.x + 5, k.y + 7); k.vx = Math.trunc(k.vx * 32) / 64; if (Math.abs(k.vx) < 0.2) k.vx = 0; }
-        k.vy = 0;
-      } else k.y = ny;
-      const cc = Math.floor((k.x + 5) / T), rr = Math.floor((k.y + 5) / T);
-      if (k.y > this.rows * T + 8 || this.cell(cc, rr) === "^") { this.emit("poof", k.x + 5, k.y); k.x = k.homeX; k.y = k.homeY; k.vx = k.vy = 0; this.emit("poof", k.x + 5, k.y); }
-      for (const b of [this.man, this.bud]) {
-        if (b.ghost || b.key >= 0 || k.held >= 0 || (b.id === 1 && this.budDead) || this.mode === "follow" && b.id === 1) continue;
-        if (k.cd > 0 && b.tossed) continue;
-        if (k.x + 10 > b.x - 2 && k.x < b.x + b.w + 2 && k.y + 7 > b.y - 4 && k.y < b.y + b.h) {
-          k.held = b.id; b.key = i; k.vx = k.vy = 0; this.emit("grab", k.x + 5, k.y, b.id); break;
-        }
-      }
-    });
-  }
-  private unlock(c: number, r: number) {
-    const st = [[c, r]];
-    while (st.length) {
-      const [x, y] = st.pop()!, i = y * this.cols + x;
-      if (this.cell(x, y) !== "K" || this.locks.has(i)) continue;
-      this.locks.add(i); this.emit("unlock", x * T + 8, y * T + 8);
-      st.push([x + 1, y], [x - 1, y], [x, y + 1], [x, y - 1]);
-    }
-  }
-
   // ---------------------------------------------------------------- showing and copying
   private buddyKeys(manInput: number) {
     const press = manInput & ~this.man.prev;
@@ -359,7 +298,6 @@ export class World {
     if (press & WATCH) {
       if (this.mode === "watch") this.endWatch();
       else if (!this.dead) {
-        this.dropKey(this.bud);
         const b = this.bud, m = this.man;
         this.emit("poof", b.x + 5, b.y + 8, 1);
         b.x = m.x; b.y = m.y; b.vx = b.vy = 0; b.face = m.face; b.ground = m.ground; b.on = m.on === 1 ? -2 : m.on; b.prev = 0;
@@ -398,14 +336,8 @@ export class World {
   atMirror(b: Body): boolean {
     return this.cell(Math.floor((b.x + b.w / 2) / T), Math.floor((b.y + b.h / 2) / T)) === "m";
   }
-  private dropKey(b: Body) {
-    if (b.key < 0) return;
-    const k = this.keys[b.key]; k.held = -1; k.cd = 0; k.vx = 0; k.vy = -1; k.x = b.x; k.y = b.y; b.key = -1;
-  }
-
   private burst(b: Body) {
     this.emit("die", b.x + b.w / 2, b.y + b.h / 2, b.id);
-    this.dropKey(b);
     if (b.id === 0) {
       this.deaths++; this.dead = 24;
       if (this.mode === "watch") { this.mode = "wait"; this.bud.ghost = false; this.rec = []; }
@@ -468,7 +400,6 @@ export class World {
     }
     // You
     if (!this.dead) { this.control(man, input & (MOVES | WATCH | GO)); this.physics(man); }
-    this.updateKeys();
 
     // crumbling floors
     for (const [i, t] of this.crumble) {

@@ -83,7 +83,7 @@ function held(): number {
 
 if (matchMedia("(pointer: coarse)").matches) {
   const box = document.getElementById("touch")!; box.style.display = "block";
-  for (const [label, code, css] of [["\u25c0", "ArrowLeft", "left:14px;bottom:20px"], ["\u25b6", "ArrowRight", "left:88px;bottom:20px"], ["\u25bc", "ArrowDown", "left:51px;bottom:92px"], ["jump", "Space", "right:14px;bottom:20px"], ["watch", "KeyX", "right:88px;bottom:20px"], ["go", "KeyC", "right:14px;bottom:92px"], ["throw", "KeyV", "right:88px;bottom:92px"], ["hint", "KeyH", "right:88px;top:12px"], ["II", "Escape", "right:14px;top:12px"]]) {
+  for (const [label, code, css] of [["\u25c0", "ArrowLeft", "left:14px;bottom:20px"], ["\u25b6", "ArrowRight", "left:88px;bottom:20px"], ["\u25bc", "ArrowDown", "left:51px;bottom:92px"], ["jump", "Space", "right:14px;bottom:20px"], ["watch", "KeyX", "right:88px;bottom:20px"], ["go", "KeyC", "right:14px;bottom:92px"], ["wave", "KeyV", "right:88px;bottom:92px"], ["hint", "KeyH", "right:88px;top:12px"], ["II", "Escape", "right:14px;top:12px"]]) {
     const el = document.createElement("button"); el.textContent = label; el.style.cssText = css;
     const on = (e: Event) => { e.preventDefault(); sound.start(); if (video) { video.onended?.(new Event("ended")); return; } down.add(code); tapped.add(code); }, off = () => down.delete(code);
     el.addEventListener("pointerdown", on); el.addEventListener("pointerup", off); el.addEventListener("pointercancel", off); el.addEventListener("pointerleave", off); box.append(el);

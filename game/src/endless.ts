@@ -34,6 +34,9 @@ const PATTERNS: Pattern[] = [
   { from: 3, make: n => {   // fall through my floor
     const a = n(8, 11), len = n(4, 6), b = n(a + 1, a + len - 1), w = n(17, 19), g = new Grid().box(0, 10, 23, 12, "#").box(a, 10, a + len, 10, "u").box(a - 1, 11, a + len + 1, 12, ".").put(b, 12, "a").box(w, 1, w, 7, "#").box(w, 8, w, 9, "A").put(3, 9, "P").put(21, 9, "E");
     return { g, name: "Thin ice", solution: `${b},9 w t40 w x` }; } },
+  { from: 4, make: n => {   // hold the wind for me
+    const b = n(7, 10), w = n(13, 16), top = n(4, 7), g = new Grid().box(w, top - 1, w + 1, 12, "x").box(w + 2, top, 22, 12, "#").put(3, 12, "P").put(b, 12, "a").put(21, top - 1, "E");
+    return { g, name: "Hold the wind", solution: `4,12 w ${b},12 w g . x` }; } },
   { from: 5, make: n => {   // the same hop, again and again
     const k = n(3, 4), s = n(9, 10), g = new Grid().box(0, 10, 4, 10, "#").box(4, 11, 4, 12, "A").put(2, 12, "E").put(6, 12, "P").put(8, 11, "--");
     for (let i = 1; i <= k; i++) g.put(Math.min(21, s + i * 3 - 1), 13 - i * 2, "==");

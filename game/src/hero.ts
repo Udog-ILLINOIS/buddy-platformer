@@ -6,7 +6,7 @@ export interface Pose {
   who: 0 | 1;
   move: "stand" | "walk" | "up" | "down" | "sit";
   step: number;               // walk frame 0-5
-  arm: "none" | "wave" | "hold" | "throw";
+  arm: "none" | "wave";
   wig: number; blink: boolean; look: number; breath: number; glad: boolean;
 }
 const INK = 0x2c1a28;
@@ -69,8 +69,6 @@ export function hero(p: Pose): Fb {
   else { px(0, 8 + u, 2, 3, P.scarf); px(0, 10 + u, 2, 1, P.scarf2); }
   // near arm
   if (p.arm === "wave") { px(9, 3 + u, 2, 5, P.coat); px(9 + p.wig, 1 + u, 2, 2, P.skin); }
-  else if (p.arm === "hold") { px(0, 2 + u, 2, 5, P.coat); px(9, 2 + u, 2, 5, P.coat); px(0, u, 2, 2, P.skin); px(9, u, 2, 2, P.skin); }
-  else if (p.arm === "throw") { px(8, 7 + u, 4, 2, P.coat); px(12, 6 + u, 2, 2, P.skin); }
   else if (air) { px(9, 5, 2, 3, P.coat); px(10, 3, 2, 2, P.skin); }
   else { px(7, 7 + u + (swing > 0 ? 0 : 0), 2, 4, P.coatSh); px(7 + swing, 11 + u, 2, 1, P.skin); }
   const out = s.outlined(INK);
