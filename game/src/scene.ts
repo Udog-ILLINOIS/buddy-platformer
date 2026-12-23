@@ -23,7 +23,7 @@ export const SIG: Record<string, Col> = { a: 0xf0605a, b: 0x58d0a0, d: 0xf0c84a 
 const GATE: Record<string, string> = { A: "a", B: "b", D: "d", "1": "a", "2": "b", "3": "d" };
 
 interface Part { x: number; y: number; vx: number; vy: number; g: number; life: number; max: number; c: Col; r: number }
-export interface HudKeys { move: string; jump: string; watch: string; go: string; use: string }
+export interface HudKeys { move: string; jump: string; watch: string; go: string; use: string; hint: string; restart: string }
 
 export class Scene {
   back = new Fb(VW, VH + 8); fb = new Fb(VW, VH, 0);
@@ -34,7 +34,7 @@ export class Scene {
   path: { x: number; y: number }[] = []; pathT = 0; shown: { x: number; y: number }[] = [];
   gate: Record<string, number> = { a: 0, b: 0, d: 0 };
   bubble = { t: 0, s: "" }; glad = 0; flash = 0; calm = false;
-  keys: HudKeys = { move: "A D", jump: "SPACE", watch: "J", go: "K", use: "L" };
+  keys: HudKeys = { move: "A D", jump: "SPACE", watch: "J", go: "K", use: "L", hint: "H", restart: "R" };
 
   enter(w: World) {
     this.world = w; this.look = LOOKS[w.level.zone]; this.parts = []; this.ghosts = []; this.path = []; this.shown = [];
@@ -264,7 +264,7 @@ export class Scene {
   }
   /** The moves he knows, as a little strip of film along the top. */
   private strip(tape: number[], at: number, hurry: boolean) {
-    const fb = this.fb, W = 150, x0 = (VW - W) / 2, y0 = 1, k = W / PH.tapeMax, live = this.world.mode === "watch";
+    const fb = this.fb, W = 150, x0 = (VW - W) / 2, y0 = 14, k = W / PH.tapeMax, live = this.world.mode === "watch";
     fb.rect(x0 - 3, y0 - 1, W + 6, 11, INK, 0.75);
     const row = (bit: number, y: number, h: number, c: Col) => { let s = -1; for (let i = 0; i <= tape.length; i++) { const on = i < tape.length && (tape[i] & bit) !== 0; if (on && s < 0) s = i; if (!on && s >= 0) { fb.rect(x0 + Math.floor(s * k), y0 + y, Math.max(1, Math.round((i - s) * k)), h, c, live || at < 0 || i <= at ? 1 : 0.55); s = -1; } } };
     row(RIGHT, 5, 3, 0xffa85a); row(LEFT, 5, 3, 0x7ac0f0); row(JUMP, 1, 3, 0xfff0c0); row(USE, 0, 9, 0xf4e060);
@@ -273,15 +273,26 @@ export class Scene {
     fb.rect(x0 + W, y0, 1, 9, 0x6a5a70);
   }
   private sign(x: number, y: number, s: string) {
-    const fb = this.fb, parts = s.split(/(\[\w+\])/).filter(Boolean);
-    const wd = parts.reduce((a, p) => a + (p[0] === "[" ? textW(this.keys[p.slice(1, -1) as keyof HudKeys]) + 9 : textW(p) + 3), 0);
-    let cx = Math.max(20, Math.min(VW - 20 - wd, x - wd / 2));
-    const bob = Math.round(Math.sin(this.t / 26));
-    for (const p of parts) {
-      if (p[0] === "[") { const k = this.keys[p.slice(1, -1) as keyof HudKeys], kw = textW(k) + 6; fb.rect(cx, y - 2 + bob, kw, 11, INK); fb.rect(cx + 1, y - 1 + bob, kw - 2, 7, 0xfff0d8); fb.rect(cx + 1, y + 6 + bob, kw - 2, 2, 0xc8a888); text(fb, k, cx + 3, y + bob, INK); cx += kw + 3; }
-      else cx = text(fb, p, cx, y + bob, 0xfff0d8, 1, INK) + 3;
-    }
+    const wd = richW(s, this.keys);
+    rich(this.fb, s, Math.max(20, Math.min(VW - 20 - wd, x - wd / 2)), y + Math.round(Math.sin(this.t / 26)), this.keys);
   }
+}
+
+// Text with key caps in it: "press [watch] now".
+const keyOf = (p: string, keys: HudKeys) => p[0] === "[" ? keys[p.slice(1, -1) as keyof HudKeys] : undefined;
+const split = (s: string) => s.split(/(\[\w+\])/).filter(Boolean);
+export const richW = (s: string, keys: HudKeys) => split(s).reduce((a, p) => { const k = keyOf(p, keys); return a + (k !== undefined ? textW(k) + 8 : textW(p) + 1); }, 0);
+export function rich(fb: Fb, s: string, x: number, y: number, keys: HudKeys, c: Col = 0xfff0d8) {
+  for (const p of split(s)) {
+    const k = keyOf(p, keys);
+    if (k === undefined) { x = text(fb, p, x, y, c, 1, INK); continue; }
+    const kw = textW(k) + 6; fb.rect(x, y - 2, kw, 11, INK); fb.rect(x + 1, y - 1, kw - 2, 7, 0xfff0d8); fb.rect(x + 1, y + 6, kw - 2, 2, 0xc8a888); text(fb, k, x + 3, y, INK); x += kw + 2;
+  }
+}
+export function wrap(s: string, width: number, keys: HudKeys): string[] {
+  const out: string[] = []; let line = "";
+  for (const word of s.split(" ")) { const next = line ? `${line} ${word}` : word; if (line && richW(next, keys) > width) { out.push(line); line = word; } else line = next; }
+  return [...out, line];
 }
 
 /** One, two or three dots, so buttons and gates pair up without relying on colour. */

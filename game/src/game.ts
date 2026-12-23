@@ -4,7 +4,8 @@ import { Fb, mix, bayer, hash, text, textC, textW } from "./gfx.ts";
 import { hero, HX, HY, type Pose } from "./hero.ts";
 import { ROOMS, ZONES, type Room } from "./levels.ts";
 import { floor, NIGHT } from "./endless.ts";
-import { Scene, VW, VH, LOOKS, paintBack } from "./scene.ts";
+import { HINTS, HOW, COACH, cue } from "./hints.ts";
+import { Scene, VW, VH, LOOKS, paintBack, rich, richW, wrap } from "./scene.ts";
 import { World, LEFT, RIGHT, JUMP, DOWN, USE } from "./sim.ts";
 import { fresh, type Save } from "./save.ts";
 
@@ -14,16 +15,16 @@ export interface Host {
   cutscene(name: "intro" | "halfway" | "ending", done: () => void): void;
 }
 interface Item { label: string; value?: () => string; act?: () => void; side?: (d: number) => void; off?: boolean }
-export const UP = 1 << 10, OK = 1 << 11, BACK = 1 << 12, RESTART = 1 << 13, PAUSE = 1 << 14;   // menu keys, beside the world's own
+export const UP = 1 << 10, OK = 1 << 11, BACK = 1 << 12, RESTART = 1 << 13, PAUSE = 1 << 14, HINT = 1 << 15;   // menu keys, beside the world's own
 const INK = 0x1a1220, PAPER = 0xfff0d8, DIM = 0x9a8898;
-type Screen = "title" | "play" | "pause" | "rooms" | "settings" | "controls" | "end" | "cut" | "nightover";
+type Screen = "title" | "play" | "pause" | "rooms" | "settings" | "controls" | "how" | "end" | "cut" | "nightover";
 
 export class Game {
   fb = new Fb(VW, VH, 0); scene = new Scene(); save: Save; host: Host;
   screen: Screen = "title"; from: Screen = "title"; t = 0; sel = 0; prev = 0;
   room: Room = ROOMS[0]; w: World; card = 0; zoneCard = 0;
   slide: { old: Fb; t: number } | null = null;
-  roomTime = 0; waved = 0; endT = 0; ask = 0; stuck = 0;
+  roomTime = 0; waved = 0; endT = 0; ask = 0; stuck = 0; hint = 0;   // how many hints of this room are open
   night: { seed: number; n: number; light: number; cells: number } | null = null;
   zone = 5;    // which music
   private titleBg = new Fb(VW, VH, 0);
@@ -41,14 +42,14 @@ export class Game {
     for (let x = 0; x < VW; x++) { const h = 178 - Math.floor(hash(x, 4) * 5); this.titleBg.rect(x, h, 1, VH - h, 0x191022); }
     this.syncKeys();
   }
-  syncKeys() { const k = (a: string) => this.host.keyName(a); this.scene.keys = { move: `${k("left")} ${k("right")}`, jump: k("jump"), watch: k("watch"), go: k("go"), use: k("use") }; }
+  syncKeys() { const k = (a: string) => this.host.keyName(a); this.scene.keys = { move: `${k("left")} ${k("right")}`, jump: k("jump"), watch: k("watch"), go: k("go"), use: k("use"), hint: k("hint"), restart: k("restart") }; }
 
   // ---------------------------------------------------------------- going places
   enter(room: Room, slide = false) {
     const old = slide ? this.snapshot() : null;
     this.room = room; this.w = new World(room); this.scene.enter(this.w);
     this.slide = old ? { old, t: 0 } : null;
-    this.screen = "play"; this.roomTime = 0; this.waved = 0; this.stuck = 0; this.zone = room.zone; this.card = 150;
+    this.screen = "play"; this.roomTime = 0; this.waved = 0; this.stuck = 0; this.hint = 0; this.zone = room.zone; this.card = 150;
     this.zoneCard = !this.night && room.id.endsWith("-1") && room.zone >= 0 ? 190 : 0;
     if (!this.night) { this.save.at = room.id; this.host.save(this.save); }
     this.syncKeys();
@@ -90,29 +91,31 @@ export class Game {
         { label: started ? (s.finished && s.at === "1-1" ? "climb again" : "continue") : "start", act: () => { this.night = null; const r = ROOMS.find(r => r.id === s.at) ?? ROOMS[0]; if (!started) this.play("intro", () => this.enter(r)); else this.enter(r); } },
         ...(started ? [{ label: "rooms", act: () => { go("rooms")(); this.sel = Math.max(0, ROOMS.findIndex(r => r.id === s.at)); } }] : []),
         { label: "night climb", act: () => this.startNight(), off: !s.cleared["3-1"], value: () => s.cleared["3-1"] ? (s.best ? `best ${s.best}` : "") : "after room 3-1" },
-        { label: "settings", act: go("settings") },
+        { label: "how to play", act: go("how") }, { label: "settings", act: go("settings") },
       ];
       case "pause": return [
         { label: "resume", act: () => { this.screen = "play"; } },
         ...(this.night ? [] : [{ label: "restart room", act: () => { this.restart(); this.screen = "play"; } }, { label: "skip this room", act: () => { this.host.sfx("exit"); this.advance(); }, off: this.room.roof }]),
-        { label: "settings", act: go("settings") }, { label: "leave", act: () => this.toTitle() },
+        { label: "settings", act: go("settings") }, { label: "how to play", act: go("how") }, { label: "leave", act: () => this.toTitle() },
       ];
       case "settings": return [
         { label: "music", value: () => pct(set.music), side: vol("music") }, { label: "sounds", value: () => pct(set.effects), side: vol("effects") },
         { label: "screen shake", value: () => set.shake ? "< on >" : "< off >", side: () => { set.shake = !set.shake; }, act: () => { set.shake = !set.shake; } },
+        { label: "button help", value: () => set.prompts ? "< on >" : "< off >", side: () => { set.prompts = !set.prompts; }, act: () => { set.prompts = !set.prompts; } },
         { label: "controls", act: go("controls") }, { label: "full screen", act: () => this.host.fullscreen() },
         { label: this.ask ? "really? press again" : "erase progress", act: () => { if (!this.ask) this.ask = 180; else { const keep = s.settings; Object.assign(s, fresh(), { settings: keep }); this.ask = 0; this.toTitle(); } } },
         { label: "back", act: () => this.back() },
       ];
-      case "controls": return [...["left", "right", "down", "jump", "watch", "go", "use", "restart"].map(a => ({ label: ({ use: "throw / wave", go: "your turn", watch: "watch me" } as Record<string, string>)[a] ?? a, value: () => this.host.keyName(a), act: () => this.host.rebind(a, () => this.syncKeys()) })), { label: "back", act: () => { this.screen = "settings"; this.sel = 3; } }];
+      case "controls": return [...["left", "right", "down", "jump", "watch", "go", "use", "restart", "hint"].map(a => ({ label: ({ use: "throw / wave", go: "buddy copies you", watch: "teach buddy" } as Record<string, string>)[a] ?? a, value: () => this.host.keyName(a), act: () => this.host.rebind(a, () => this.syncKeys()) })), { label: "back", act: () => { this.screen = "settings"; this.sel = 4; } }];
+      case "how": return [{ label: "back", act: () => this.back() }];
       case "nightover": return [{ label: "again", act: () => this.startNight() }, { label: "leave", act: () => this.toTitle() }];
       default: return [];
     }
   }
   private back() {
     this.host.save(this.save);
-    if (this.screen === "controls") { this.screen = "settings"; this.sel = 3; }
-    else if (this.screen === "settings" || this.screen === "rooms") { this.screen = this.from === "pause" ? "pause" : "title"; this.sel = 0; }
+    if (this.screen === "controls") { this.screen = "settings"; this.sel = 4; }
+    else if (this.screen === "settings" || this.screen === "how" || this.screen === "rooms") { this.screen = this.from === "pause" ? "pause" : "title"; this.sel = 0; }
     else if (this.screen === "pause") this.screen = "play";
     else if (this.screen === "nightover") this.toTitle();
   }
@@ -151,6 +154,7 @@ export class Game {
     if (press & PAUSE) { this.screen = "pause"; this.sel = 0; this.host.sfx("menu"); return; }
     if ((press & RESTART) && !this.night) { this.restart(); return; }
     if ((press & RESTART) && this.night) { this.restart(); }
+    if (press & HINT && !this.night) { this.hint = (this.hint + 1) % ((HINTS[this.room.name]?.length ?? 0) + 1); this.host.sfx("menu"); }
     const w = this.w, s = this.scene;
     if (this.card) this.card--; if (this.zoneCard) this.zoneCard--;
     this.roomTime++; this.save.time++; this.stuck++;
@@ -189,6 +193,7 @@ export class Game {
     if (this.screen === "pause") this.panel("paused");
     if (this.screen === "settings") this.panel("settings");
     if (this.screen === "controls") this.panel("controls");
+    if (this.screen === "how") this.drawHow();
     if (this.screen === "nightover") this.panel(`${this.night!.n} floors`, this.night!.n >= this.save.best && this.night!.n > 0 ? "your highest yet" : `best ${this.save.best}`);
     return fb;
   }
@@ -208,8 +213,33 @@ export class Game {
     } else if (this.zoneCard) {
       const a = Math.min(1, this.zoneCard / 30, (190 - this.zoneCard) / 20), z = ZONES[this.room.zone];
       fb.rect(0, 70, VW, 44, INK, a * 0.72); textC(fb, z.name, VW / 2, 79, mix(INK, PAPER, a), 3); textC(fb, z.sub, VW / 2, 101, mix(INK, 0xffb060, a));
-    } else if (this.card > 20) { const a = Math.min(1, (this.card - 20) / 25); text(fb, `${this.room.id}  ${this.room.name}`, 8, VH - 9, mix(LOOKS[this.room.zone].wall, PAPER, a), 1, INK); }
-    if (this.stuck > 60 * 150 && !this.night && this.stuck % 1200 < 300) textC(fb, `stuck? ${this.host.keyName("restart")} starts the room again. pause to skip it`, VW / 2, 16, PAPER, 1, INK);
+    } else if (this.card > 20) { const a = Math.min(1, (this.card - 20) / 25); text(fb, `${this.room.id}  ${this.room.name}`, 6, 2 + (this.save.settings.prompts ? 13 : 0), mix(LOOKS[this.room.zone].wall, PAPER, a), 1, INK); }
+    if (this.screen === "play") this.drawHelp();
+  }
+  /** The words over the room: what the keys do now, what to do next, and any hint asked for. */
+  private drawHelp() {
+    const fb = this.fb, keys = this.scene.keys, w = this.w, hints = HINTS[this.room.name] ?? [];
+    if (this.save.settings.prompts && !this.night) {
+      const c = cue(w, !!this.room.roof);
+      if (c) { fb.rect(0, 0, VW, 12, INK, 0.8); rich(fb, c, Math.round((VW - richW(c, keys)) / 2), 3, keys); if (hints.length) { const h = "[hint] hint"; rich(fb, h, VW - 5 - richW(h, keys), 3, keys, DIM); } }
+    }
+    if (this.night || this.zoneCard) return;
+    const coach = COACH[this.room.name]?.(w), late = this.stuck > 60 * 60 && this.stuck % 1200 < 360;
+    const body = this.hint ? hints[this.hint - 1] : coach ?? (late && hints.length ? "stuck? press [hint] for a hint." : null);
+    if (!body) return;
+    const head = this.hint ? `hint ${this.hint} of ${hints.length}` : "", foot = this.hint < hints.length ? "[hint] next hint" : "[hint] close";
+    const lines = wrap(body, 270, keys), wd = Math.max(...lines.map(l => richW(l, keys)), head ? 150 : 0) + 16, h = lines.length * 13 + 5 + (head ? 13 : 0);
+    const x = Math.round((VW - wd) / 2), y = w.man.y < 96 ? VH - 20 - h : 28;   // out of your way
+    fb.rect(x, y, wd, h, INK, 0.88); fb.frame(x + 1, y + 1, wd - 2, h - 2, head ? 0xffc070 : 0x6f4a46);
+    if (head) { text(fb, head, x + 8, y + 6, 0xffc070); rich(fb, foot, x + wd - 8 - richW(foot, keys), y + 6, keys, DIM); }
+    lines.forEach((l, i) => rich(fb, l, x + 8, y + 6 + (head ? 13 : 0) + i * 13, keys));
+  }
+  private drawHow() {
+    const fb = this.fb, keys = this.scene.keys, x = 34, w = VW - 68;
+    fb.rect(0, 0, VW, VH, INK, 0.55); fb.rect(x, 8, w, 200, INK); fb.rect(x + 1, 9, w - 2, 198, 0x33222f); fb.frame(x + 3, 11, w - 6, 194, 0x6f4a46);
+    textC(fb, "how to play", VW / 2, 18, 0xffc070, 2);
+    let y = 38; HOW.forEach((s, i) => { for (const l of wrap(s, w - 32, keys)) { rich(fb, l, x + 16, y, keys, i === 0 ? 0xffc070 : PAPER); y += 13; } y += i === 0 || i === 4 ? 6 : 2; });
+    textC(fb, "> back", VW / 2, 194, 0xffffff);
   }
   private figure(who: 0 | 1, x: number, y: number, o: Partial<Pose> = {}, flip = false) {
     this.fb.blit(hero({ who, move: "stand", step: 0, arm: "none", wig: Math.floor(this.t / 9) % 2, blink: (this.t + who * 77) % 210 < 6, look: 0, breath: Math.floor((this.t + who * 30) / 36) % 2, glad: false, ...o }), x - HX, y - 14 - HY, { flip });
@@ -223,7 +253,7 @@ export class Game {
     if (this.screen !== "title") return;
     const it = this.items(); this.sel = Math.min(this.sel, it.length - 1);
     it.forEach((m, i) => { const y = 88 + i * 13, on = i === this.sel, c = m.off ? 0x74406c : on ? 0xffffff : 0x3a1f48; if (on) { text(fb, ">", 56 + Math.round(Math.sin(this.t / 8)), y, 0xffffff, 1, 0x3a1f48); } text(fb, m.label, 66, y, c, 1, on ? 0x3a1f48 : -1); const v = m.value?.(); if (v) text(fb, v, 74 + textW(m.label), y, m.off ? 0x74406c : 0xc05a5a); });
-    const k = (a: string) => this.host.keyName(a); textC(fb, `${k("jump")} choose   ${k("watch")} ${k("go")} ${k("use")} his cues`, VW / 2, 204, 0x7a5a78);
+    const k = (a: string) => this.host.keyName(a); textC(fb, `${k("jump")} choose   ${k("watch")} ${k("go")} ${k("use")} to work with buddy`, VW / 2, 204, 0x7a5a78);
   }
   private panel(title: string, sub = "") {
     const fb = this.fb, it = this.items(), h = 34 + it.length * 12 + (sub ? 10 : 0), w = 176, x = (VW - w) / 2, y = Math.round((VH - h) / 2);

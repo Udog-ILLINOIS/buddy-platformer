@@ -41,7 +41,6 @@ const Z1: Room[] = [
       "########################",
     ] },
   { id: "1-2", name: "Watch me", zone: 0,
-    signs: [{ x: 4, y: 9, text: "[watch] watch me" }, { x: 13, y: 9, text: "[go] your turn" }],
     memory: "8,12 w t5 w J12 t30 J20 t20",
     solution: "5,12 w 11,12 g . x",
     map: [
@@ -61,7 +60,6 @@ const Z1: Room[] = [
       "########################",
     ] },
   { id: "1-3", name: "Leg up", zone: 0,
-    signs: [{ x: 6, y: 9, text: "[watch] twice: come here" }],
     solution: "12,12 w t5 w x",
     map: [
       "########################",
@@ -134,7 +132,6 @@ const Z1: Room[] = [
       "########################",
     ] },
   { id: "1-6", name: "Two is taller", zone: 0,
-    signs: [{ x: 3, y: 9, text: "show him a jump. stand on him. [go]" }],
     solution: "6,12 w J30 t20 w 6,12 J12 t30 g t14 x",
     map: [
       "########################",
@@ -306,7 +303,6 @@ const Z3: Room[] = [
       "########^^^^^^^^^^^^^^^#",
     ] },
   { id: "3-1", name: "Again", zone: 2,
-    signs: [{ x: 8, y: 7, text: "[go] and [go] and [go]" }],
     solution: "6,12 w 9,10 w 10,12 w t5 w g . g . g . g . x",
     map: [
       "########################",
@@ -401,7 +397,6 @@ const Z3: Room[] = [
 
 const Z4: Room[] = [
   { id: "4-1", name: "Heavy", zone: 3, needsBuddy: false,
-    signs: [{ x: 7, y: 8, text: "[use] throw" }],
     solution: "6,12 8,12 R3 u t60 x",
     map: [
       "########################",
@@ -588,7 +583,6 @@ const Z5: Room[] = [
 
 const Z6: Room[] = [
   { id: "6-1", name: "He goes first", zone: 5, needsBuddy: false, lead: ".40 R140",
-    signs: [{ x: 4, y: 8, text: "[go] show me" }],
     solution: "t200 x",
     map: [
       "########################",

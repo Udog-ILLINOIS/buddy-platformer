@@ -18,7 +18,8 @@ and relatedness. Here: rooms that teach by being solvable only once you see the 
 | "what will he do?" | a dotted line shows it before you commit |
 | losing a good recording | calling him over, restarting and falling all keep the moves he knows |
 | the partner gets stuck | "watch me" brings him to you from anywhere |
-| hopelessly stuck player | skip a room from the pause menu |
+| unclear instructions | a line on top says what each key does now; new ideas are explained in words |
+| hopelessly stuck player | two or three hints per room on H, then skip from the pause menu |
 
 **One twist per zone:** same place (1), somewhere else (2), over and over (3), with a thing to hand over (4), mirrored (5), he leads (6).
 

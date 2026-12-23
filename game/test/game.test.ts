@@ -1,8 +1,10 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { Game, OK, PAUSE, BACK, type Host } from "../src/game.ts";
+import { Game, OK, PAUSE, BACK, HINT, type Host } from "../src/game.ts";
 import { ROOMS } from "../src/levels.ts";
 import { fresh, read, type Save } from "../src/save.ts";
+import { HINTS, COACH, HOW } from "../src/hints.ts";
+import { wrap } from "../src/scene.ts";
 import { DOWN, USE, WATCH } from "../src/sim.ts";
 import { Player } from "./solver.ts";
 
@@ -36,7 +38,7 @@ test("pause, skip a room, settings and back", () => {
   tap(g, DOWN); tap(g, DOWN); tap(g, OK); assert.equal(g.room.id, "1-2"); assert.equal(stored!.cleared["1-1"], undefined);
   for (let i = 0; i < 60; i++) g.tick(0);
   tap(g, PAUSE); tap(g, DOWN); tap(g, DOWN); tap(g, DOWN); tap(g, OK); assert.equal(g.screen, "settings"); g.draw();
-  tap(g, DOWN); tap(g, DOWN); tap(g, DOWN); tap(g, OK); assert.equal(g.screen, "controls"); g.draw();
+  for (let i = 0; i < 4; i++) tap(g, DOWN); tap(g, OK); assert.equal(g.screen, "controls"); g.draw();
   tap(g, BACK); tap(g, BACK); assert.equal(g.screen, "pause"); tap(g, BACK); assert.equal(g.screen, "play");
 });
 
@@ -56,6 +58,19 @@ test("the night climb runs out of light", () => {
   const g = new Game(fresh(), host); g.save.cleared["3-1"] = 1; g.startNight();
   for (let i = 0; i < 3700 && g.screen === "play"; i++) g.tick(0);
   assert.equal(g.screen, "nightover"); g.draw(); g.tick(0); tap(g, OK); assert.equal(g.screen, "play");
+});
+
+test("every room but the roof has hints, all of them fit and use real keys", () => {
+  const names = new Set(ROOMS.map(r => r.name)), g = new Game(fresh(), host);
+  for (const n of [...Object.keys(HINTS), ...Object.keys(COACH)]) assert.ok(names.has(n), `no room called ${n}`);
+  const words = [...HOW, ...Object.values(HINTS).flat()];
+  for (const s of words) { for (const m of s.matchAll(/\[(\w+)\]/g)) assert.ok(m[1] in g.scene.keys, m[0]); assert.ok(wrap(s, 270, g.scene.keys).length <= 4, s); }
+  for (const r of ROOMS) {
+    if (r.roof) continue;
+    const n = HINTS[r.name]?.length; assert.ok(n, r.name);
+    g.enter(r); for (let i = 1; i <= n; i++) { tap(g, HINT); assert.equal(g.hint, i); g.draw(); }
+    tap(g, HINT); assert.equal(g.hint, 0);
+  }
 });
 
 test("a broken save doesn't stop the game", () => { for (const s of [null, "", "{", "[]", '{"cleared":5,"memories":3}', '{"settings":{"binds":{}}}']) { const g = new Game(read(s), host); g.draw(); tap(g, OK); } });
