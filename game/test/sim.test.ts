@@ -8,7 +8,7 @@ const flat = (n = 40) => wide(["#" + ".".repeat(n) + "#", ...Array(8).fill("#" +
 
 test("he does exactly what you did, from the same place", () => {
   const w = new World(flat());
-  const seq = [WATCH, 0, ...Array(30).fill(RIGHT), ...Array(20).fill(RIGHT | JUMP), ...Array(10).fill(LEFT), ...Array(70).fill(0), WATCH, 0];
+  const seq = [WATCH, 0, ...Array(30).fill(RIGHT), ...Array(20).fill(RIGHT | JUMP), ...Array(10).fill(LEFT), ...Array(70).fill(0), GO, 0];
   for (const k of seq) w.step(k);
   const you = { x: w.man.x, y: w.man.y };
   for (let i = 0; i < 90; i++) w.step(RIGHT);   // out of his way (he would land on your head)
@@ -21,7 +21,7 @@ test("the same moves from elsewhere give the same path, shifted", () => {
   const w = new World(flat());
   for (const k of [WATCH, 0, ...Array(25).fill(RIGHT), ...Array(15).fill(RIGHT | JUMP), 0, 0]) w.step(k);
   for (let i = 0; i < 60; i++) w.step(0);
-  w.step(WATCH);
+  w.step(GO); w.step(0);
   const x0 = w.bud.x;
   const run = () => { const a = w.bud.x; w.step(GO); for (let i = 0; i < 150; i++) w.step(0); return w.bud.x - a; };
   const d1 = run(), d2 = run(), d3 = run();
@@ -30,7 +30,7 @@ test("the same moves from elsewhere give the same path, shifted", () => {
 
 test("the preview ends where he ends", () => {
   const w = new World(flat());
-  for (const k of [WATCH, 0, ...Array(25).fill(RIGHT), ...Array(15).fill(RIGHT | JUMP), 0, WATCH, 0]) w.step(k);
+  for (const k of [WATCH, 0, ...Array(25).fill(RIGHT), ...Array(15).fill(RIGHT | JUMP), 0, GO, 0]) w.step(k);
   for (let i = 0; i < 60; i++) w.step(0);
   const p = w.preview().at(-1)!;
   w.step(GO); for (let i = 0; i < 150; i++) w.step(0);
@@ -60,4 +60,13 @@ test("calling him over keeps the moves he knows", () => {
   p.play("w R30 w"); const n = p.w.tape.length;
   p.play("20,9 w t10 w");
   assert.equal(p.w.tape.length, n); assert.ok(Math.abs(p.w.bud.x - p.w.man.x) < 1);
+});
+
+test("look always calls him and starts over; go ends a lesson without setting him off", () => {
+  const w = new World(flat()), hold = (k: number, n: number) => { for (let i = 0; i < n; i++) w.step(k); };
+  hold(0, 20); w.step(WATCH); w.step(0); hold(RIGHT, 20); hold(0, 20);
+  w.step(WATCH); assert.equal(w.mode, "watch"); assert.equal(w.bud.x, w.man.x); assert.ok(w.rec.length <= 1);
+  w.step(0); hold(RIGHT, 12); hold(0, 5); w.step(GO); assert.equal(w.mode, "wait"); assert.equal(w.tape.length, 12);
+  w.step(0); w.step(WATCH); w.step(0); w.step(GO); assert.equal(w.mode, "wait"); assert.equal(w.tape.length, 12);   // called over: he keeps what he knows
+  w.step(0); w.step(GO); assert.equal(w.mode, "go"); w.step(0); w.step(GO); assert.equal(w.mode, "wait");
 });

@@ -357,8 +357,7 @@ export class World {
     if (this.mode === "follow") return;
     if ((press & WATCH) && this.level.lead) { this.emit("no", this.bud.x + 5, this.bud.y); return; }
     if (press & WATCH) {
-      if (this.mode === "watch") this.endWatch();
-      else if (!this.dead) {
+      if (!this.dead) {   // always: come here and look. pressed again, the lesson starts over
         this.dropKey(this.bud);
         const b = this.bud, m = this.man;
         this.emit("poof", b.x + 5, b.y + 8, 1);
@@ -371,7 +370,7 @@ export class World {
         this.emit("watch", b.x + 5, b.y);
       }
     } else if (press & GO) {
-      if (this.mode === "watch") { this.endWatch(); this.start(); }
+      if (this.mode === "watch") this.endWatch();
       else if (this.mode === "go") { this.mode = "wait"; this.emit("stop", this.bud.x + 5, this.bud.y); }
       else if (!this.budDead) this.start();
     }

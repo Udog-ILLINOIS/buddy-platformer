@@ -77,14 +77,14 @@ export class Player {
     if (!p) throw new Error(`${this.w.level.id}: can't get out (${this.where()})`);
     for (const a of p) this.press(a);
   }
-  /** "5,12" walk there | w watch | g go | . wait for him to finish | u use | t<n> wait n frames
+  /** "5,12" walk there | w start or end a lesson | g go | . wait for him to finish | u use | t<n> wait n frames
    *  l/r face | j jump in place | x leave | R<n>/L<n>/J.. hold keys n frames, e.g. RJ20 */
   play(script: string) {
     for (const s of script.trim().split(/\s+/)) {
       let m;
       if ((m = s.match(/^(\d+),(\d+)$/))) this.to(+m[1], +m[2]);
-      else if (s === "w") this.tap(WATCH);
-      else if (s === "g") this.tap(GO);
+      else if (s === "w") this.tap(this.w.mode === "watch" ? GO : WATCH);
+      else if (s === "g") { if (this.w.mode === "watch") this.tap(GO); this.tap(GO); }
       else if (s === ".") { this.until(w => w.mode !== "go" && w.bud.ground && !w.budDead && w.bud.vx === 0); this.idle(4); }
       else if (s === "u") this.tap(USE);
       else if (s === "x") this.exit();

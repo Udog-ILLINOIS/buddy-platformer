@@ -5,7 +5,7 @@ import { ROOMS } from "../src/levels.ts";
 import { fresh, read, type Save } from "../src/save.ts";
 import { HINTS, COACH, HOW } from "../src/hints.ts";
 import { wrap } from "../src/scene.ts";
-import { DOWN, USE, WATCH } from "../src/sim.ts";
+import { DOWN, USE, WATCH, GO } from "../src/sim.ts";
 import { Player } from "./solver.ts";
 
 const cuts: string[] = [];
@@ -50,7 +50,7 @@ test("holding a key through a change of screen does nothing twice", () => {
 
 test("restarting keeps the moves he knows", () => {
   const g = new Game(fresh(), host); tap(g, OK); g.enter(ROOMS[1]); for (let i = 0; i < 20; i++) g.tick(0);
-  tap(g, WATCH); for (let i = 0; i < 20; i++) g.tick(2); g.tick(0); tap(g, WATCH);
+  tap(g, WATCH); for (let i = 0; i < 20; i++) g.tick(2); g.tick(0); tap(g, GO);
   const n = g.w.tape.length; assert.ok(n > 10); g.restart(); assert.equal(g.w.tape.length, n);
 });
 
