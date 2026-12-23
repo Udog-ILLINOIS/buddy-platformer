@@ -41,7 +41,7 @@ const Z1: Room[] = [
       "########################",
     ] },
   { id: "1-2", name: "Watch me", zone: 0,
-    signs: [{ x: 4, y: 9, text: "[watch] watch me" }, { x: 10, y: 9, text: "[go] your turn" }],
+    signs: [{ x: 4, y: 9, text: "[watch] watch me" }, { x: 13, y: 9, text: "[go] your turn" }],
     memory: "8,12 w t5 w J12 t30 J20 t20",
     solution: "5,12 w 11,12 g . x",
     map: [
