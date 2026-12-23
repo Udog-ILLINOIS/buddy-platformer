@@ -8,7 +8,7 @@ import { HINTS, HOW, COACH, STAY, cue } from "./hints.ts";
 import { Scene, VW, VH, LOOKS, paintBack, rich, richW, wrap } from "./scene.ts";
 import { World, LEFT, RIGHT, JUMP, DOWN, USE } from "./sim.ts";
 import { fresh, type Save, type Note } from "./save.ts";
-import { PHOTOS, print, PW, PH } from "./photos.ts";
+import { PHOTOS, photo, print, PW, PH } from "./photos.ts";
 
 export interface Host {
   save(s: Save): void; sfx(k: string, who?: number, pan?: number): void; volumes(m: number, e: number): void;
@@ -56,7 +56,7 @@ export class Game {
     this.room = room; this.w = new World(room); this.scene.enter(this.w);
     this.slide = old ? { old, t: 0 } : null;
     this.screen = "play"; this.roomTime = 0; this.waved = 0; this.stuck = 0; this.hint = 0; this.past = []; this.rewinding = 0; this.lessons = 0; this.out = 0; this.shot.t = 0; this.zone = room.zone; this.card = 150;
-    this.zoneCard = !this.night && room.id.endsWith("-1") && room.zone >= 0 ? 190 : 0;
+    this.zoneCard = !this.night && room.id.endsWith("-1") && room.zone >= 0 ? 290 : 0;
     if (!this.night) { this.save.at = room.id; this.host.save(this.save); }
     this.syncKeys();
   }
@@ -65,7 +65,7 @@ export class Game {
   private note(): Note { return this.save.notes[this.night ? "night" : this.room.id] ??= { t: 0, falls: 0, hints: 0, resets: 0, undos: 0, skips: 0, lessons: 0 }; }
   notes(): string {
     const n = this.save.notes, rows = ROOMS.filter(r => n[r.id]).map(r => { const x = n[r.id], c = this.save.cleared[r.id]; return `${r.id} ${r.name}: ${c ? "done" : x.skips ? "SKIPPED" : "NOT DONE"}, ${Math.round(x.t / 60)}s, falls ${x.falls}, lessons ${x.lessons}, hints ${x.hints}, resets ${x.resets}, rewinds ${x.undos}`; });
-    return `Buddy play notes\n${rows.join("\n")}\nnight best ${this.save.best}, pats ${this.save.pats}`;
+    return `Twins play notes\n${rows.join("\n")}\nnight best ${this.save.best}, pats ${this.save.pats}`;
   }
   restart() { if (this.past.length) this.note().resets++; const tape = this.w.level.lead ? [] : this.w.tape; this.w = new World(this.room, tape); const t = this.scene; t.enter(this.w); this.host.sfx("back"); }   // the past stays: a reset can be rewound too
   private leave() {
@@ -127,8 +127,8 @@ export class Game {
         { label: this.ask ? "really? press again" : "erase progress", act: () => { if (!this.ask) this.ask = 180; else { const keep = s.settings; Object.assign(s, fresh(), { settings: keep }); this.ask = 0; this.toTitle(); } } },
         { label: "back", act: () => this.back() },
       ];
-      case "controls": return [...["left", "right", "down", "jump", "watch", "go", "use", "restart", "hint", "undo"].map(a => ({ label: ({ use: "wave", go: "buddy copies you", watch: "teach buddy", undo: "rewind" } as Record<string, string>)[a] ?? a, value: () => this.host.keyName(a), act: () => this.host.rebind(a, () => this.syncKeys()) })), { label: "back", act: () => { this.screen = "settings"; this.sel = 6; } }];
-      case "how": case "photos": return [{ label: "back", act: () => this.back() }];
+      case "controls": return [...["left", "right", "down", "jump", "watch", "go", "use", "restart", "hint", "undo"].map(a => ({ label: ({ use: "wave", go: "your twin copies you", watch: "show your twin", undo: "rewind" } as Record<string, string>)[a] ?? a, value: () => this.host.keyName(a), act: () => this.host.rebind(a, () => this.syncKeys()) })), { label: "back", act: () => { this.screen = "settings"; this.sel = 6; } }];
+      case "photos": case "how": return [{ label: "back", act: () => this.back() }];
       case "nightover": return [{ label: "again", act: () => this.startNight() }, { label: "leave", act: () => this.toTitle() }];
       default: return [];
     }
@@ -152,6 +152,7 @@ export class Game {
       if (press & OK) { this.host.sfx("pick"); this.night = null; this.enter(ROOMS[this.sel]); }
       return;
     }
+    if (this.screen === "photos" && press & (LEFT | RIGHT)) { this.sel = (this.sel + (press & RIGHT ? 1 : PHOTOS.length - 1)) % PHOTOS.length; this.host.sfx("menu"); return; }
     const it = this.items(); if (!it.length) return;
     const step = (d: number) => { do this.sel = (this.sel + d + it.length) % it.length; while (it[this.sel].off); this.host.sfx("menu"); };
     if (press & UP) step(-1); if (press & DOWN) step(1);
@@ -261,7 +262,7 @@ export class Game {
       const dark = Math.max(0, 0.5 - k) * 1.2; if (dark) for (let y = 0; y < VH; y++) for (let x = 0; x < VW; x++) { const d = Math.hypot(x - this.w.man.x - 5, y - this.w.man.y) / 190; if (d + (bayer(x, y) - 0.5) * 0.2 > 1.1 - dark) fb.blend(x, y, 0x05040c, 0.55); }
       fb.rect(4, 3, 62, 8, INK, 0.8); fb.rect(6, 5, Math.round(58 * k), 4, low ? 0xff7050 : 0xffc860); textC(fb, `floor ${this.night.n + 1}`, VW - 30, 4, PAPER, 1, INK);
     } else if (this.zoneCard) {
-      const a = Math.min(1, this.zoneCard / 30, (190 - this.zoneCard) / 20), z = ZONES[this.room.zone];
+      const a = Math.min(1, this.zoneCard / 30, (290 - this.zoneCard) / 20), z = ZONES[this.room.zone];
       fb.rect(0, 70, VW, 44, INK, a * 0.72); textC(fb, z.name, VW / 2, 79, mix(INK, PAPER, a), 3); textC(fb, z.sub, VW / 2, 101, mix(INK, 0xffb060, a));
     } else if (this.card > 20) { const a = Math.min(1, (this.card - 20) / 25); text(fb, `${this.room.id}  ${this.room.name}`, 6, 2 + (this.save.settings.prompts ? 13 : 0), mix(LOOKS[this.room.zone].wall, PAPER, a), 1, INK); }
     if (this.screen === "play") this.drawHelp();
@@ -301,14 +302,15 @@ export class Game {
     const t = 420 - this.shot.t, e = Math.min(1, t / 24, this.shot.t / 24), k = 1 - (1 - e) ** 3, x = this.w.man.x > VW / 2 ? 22 : VW - PW - 22, y = Math.round(-PH - 30 + k * (PH + 62));
     const ls = wrap(p.line, PW + 20, this.scene.keys), h = ls.length * 9 + 6; fb.rect(x - 12, y + PH + 12, PW + 24, h, INK, 0.88); ls.forEach((l, i) => textC(fb, l, x + PW / 2, y + PH + 16 + i * 9, PAPER)); print(fb, p.room, x, y);
   }
+  /** The album, one page at a time. */
   private drawPhotos() {
-    const fb = this.fb; paintBack(fb, 0, LOOKS[0], 9); fb.rect(0, 0, VW, VH, INK, 0.55); textC(fb, "photos", VW / 2, 8, PAPER, 2);
-    PHOTOS.forEach((p, i) => {
-      const row = i < 3 ? 0 : 1, x = row ? 78 + (i - 3) * 132 : 20 + i * 124, y = 30 + row * 86, r = ROOMS.find(q => q.name === p.room), has = !!r && this.save.memories.includes(r.id);
-      if (!has) { fb.frame(x, y, PW, PH, 0x6a5a70); textC(fb, r && this.unlocked(ROOMS.indexOf(r)) ? `somewhere in ${r.id}` : "?", x + PW / 2, y + 30, 0x9a8898); return; }
-      print(fb, p.room, x, y);
-    });
-    textC(fb, "> back", VW / 2, VH - 12, 0xffffff);
+    const fb = this.fb, n = this.sel % PHOTOS.length, p = PHOTOS[n], r = ROOMS.find(q => q.name === p.room), has = !!r && this.save.memories.includes(r.id);
+    paintBack(fb, 0, LOOKS[0], 9); fb.rect(0, 0, VW, VH, INK, 0.6); textC(fb, "what he remembers", VW / 2, 8, PAPER, 2);
+    const x = (VW - PW * 2) / 2, y = 30;
+    if (has) { fb.rect(x - 5, y - 1, PW * 2 + 14, PH * 2 + 14, 0x000000, 0.35); fb.rect(x - 7, y - 5, PW * 2 + 14, PH * 2 + 14, 0xf4ead8); const f = photo(p.room)!; for (let j = 0; j < PH * 2; j++) for (let i = 0; i < PW * 2; i++) fb.set(x + i, y + j, f.get(i >> 1, j >> 1)); }
+    else { fb.frame(x, y, PW * 2, PH * 2, 0x6a5a70); textC(fb, r && this.unlocked(ROOMS.indexOf(r)) ? `there is a photo in ${r.id}` : "not yet", VW / 2, y + 62, DIM); }
+    if (has) wrap(p.line, 300, this.scene.keys).forEach((l, i) => textC(fb, l, VW / 2, 178 + i * 10, PAPER, 1, INK));
+    textC(fb, `<   ${n + 1} of ${PHOTOS.length}   >`, VW / 2, VH - 11, 0xffc070);
   }
   private figure(who: 0 | 1, x: number, y: number, o: Partial<Pose> = {}, flip = false) {
     this.fb.blit(hero({ who, move: "stand", step: 0, arm: "none", wig: Math.floor(this.t / 9) % 2, blink: (this.t + who * 77) % 210 < 6, look: 0, breath: Math.floor((this.t + who * 30) / 36) % 2, glad: false, ...o }), x - HX, y - 14 - HY, { flip });
@@ -318,11 +320,11 @@ export class Game {
     if (this.t % 240 < 200) fb.rect(287, 54, 3, 5, 0xffe6a0);
     const wave = this.t % 520 > 380;
     this.figure(0, 62, 181, { arm: wave && this.t % 520 < 460 ? "wave" : "none" }); this.figure(1, 90, 181, { arm: this.t % 520 > 440 ? "wave" : "none" }, true);
-    textC(fb, "buddy", 116, 34, 0xfff0d0, 7, 0x12132c);
+    textC(fb, "twins", 116, 34, 0xfff0d0, 7, 0x12132c);
     if (this.screen !== "title") return;
     const it = this.items(); this.sel = Math.min(this.sel, it.length - 1);
     it.forEach((m, i) => { const y = 84 + i * 12, on = i === this.sel, c = m.off ? 0x74406c : on ? 0xffffff : 0x3a1f48; if (on) { text(fb, ">", 56 + Math.round(Math.sin(this.t / 8)), y, 0xffffff, 1, 0x3a1f48); } text(fb, m.label, 66, y, c, 1, on ? 0x3a1f48 : -1); const v = m.value?.(); if (v) text(fb, v, 74 + textW(m.label), y, m.off ? 0x74406c : 0xc05a5a); });
-    const k = (a: string) => this.host.keyName(a); textC(fb, `${k("jump")} choose   ${k("watch")} ${k("go")} to work with buddy`, VW / 2, 204, 0x7a5a78);
+    const k = (a: string) => this.host.keyName(a); textC(fb, `${k("jump")} choose   ${k("watch")} ${k("go")} to work with your twin`, VW / 2, 204, 0x7a5a78);
   }
   private panel(title: string, sub = "") {
     const fb = this.fb, it = this.items(), h = 34 + it.length * 12 + (sub ? 10 : 0), w = 176, x = (VW - w) / 2, y = Math.round((VH - h) / 2);
@@ -345,13 +347,13 @@ export class Game {
     });
     const r = ROOMS[this.sel], b = this.save.cleared[r.id];
     textC(fb, `${r.id}  ${r.name}${b ? `   ${(b / 60).toFixed(1)}s` : ""}`, VW / 2, 197, 0xffc070);
-    const need = ROOMS.filter(q => q.needsBuddy !== false), got = need.filter(q => (this.save.few[q.id] ?? 9) <= 1).length; star(fb, VW / 2 - 78, 206, 0xffd860); textC(fb, `${got} of ${need.length}: teach him only once`, VW / 2 + 4, 207, DIM);
+    const need = ROOMS.filter(q => q.needsBuddy !== false), got = need.filter(q => (this.save.few[q.id] ?? 9) <= 1).length; star(fb, VW / 2 - 78, 206, 0xffd860); textC(fb, `${got} of ${need.length}: show him only once`, VW / 2 + 4, 207, DIM);
   }
   private drawEnd() {
     const fb = this.fb, t = this.endT, s = this.save; paintBack(fb, 5, LOOKS[5], 3); fb.rect(0, 186, VW, 30, 0x171431); fb.rect(0, 186, VW, 1, 0xffe0d0);
-    this.figure(0, 168, 186, { move: "sit" }); this.figure(1, 190, 186, { move: "sit" });
+    this.figure(0, 168, 186, { move: "sit" }); this.figure(1, 190, 186, { move: "sit", mem: 1 });
     const line = (at: number, str: string, y: number, c: number, k = 1) => { if (t > at) textC(fb, str, VW / 2, y, mix(0x3a2c56, c, Math.min(1, (t - at) / 40)), k, INK); };
-    line(30, "buddy", 46, 0xfff0d0, 5); line(90, "he goes where you showed him", 84, 0xffc090);
+    line(30, "twins", 46, 0xfff0d0, 5); line(90, "you showed him the way. he remembered the rest", 84, 0xffc090);
     const mins = Math.floor(s.time / 3600), mem = ROOMS.filter(r => r.map.some(m => m.includes("*"))).length;
     line(140, `${mins} minutes   ${s.deaths} falls${mem ? `   ${s.memories.length} of ${mem} memories` : ""}${s.pats ? `   ${s.pats} pats` : ""}`, 108, PAPER);
     if (t > 200 && t % 60 < 40) textC(fb, "thank you for playing", VW / 2, 130, PAPER);

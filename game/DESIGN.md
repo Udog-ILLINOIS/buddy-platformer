@@ -1,7 +1,12 @@
 # Design notes
 
-**What it's about.** A creature copies whoever is in front of it, and everyone leaves. You taught it everything it knows, so what it
-gives you is what you gave it. On the roof it does the first thing nobody showed it: it waves.
+**What it's about (the author's story, 2026-12-23).** The two climbers are twins. Orange has lost his memory. They go up the tower together
+to find out who he is, and who they are as a family. Copying *is* remembering: every move you show him is one he used to know.
+
+First draft around that, all replaceable: each floor is a place from their childhood (the family inn, dad's theatre, grandma's clocks, the
+roof with the kite, the hall where they played the copying game, the top where they agreed to meet). Seven photographs tell it in order,
+in Blue's voice. Orange's own face comes back a little on every floor. On the roof he waves first: nobody showed him that; he remembered.
+In the code he is still called Buddy.
 
 **Why this mechanic.** The story and the controls are the same sentence. It never misreads you, which is what players dislike most in
 AI companions, and when it goes wrong it went wrong because of you.

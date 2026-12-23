@@ -1,4 +1,4 @@
-// The memories: small photographs, each with one line. Before you, everyone he copied went away.
+// The memories: photographs of the twins' family, found in order up the tower. Blue is speaking to orange.
 // (Words and pictures are a first draft, to be replaced by the author's own.)
 import { Fb, mix } from "./gfx.ts";
 import { hero, HX, HY, type Pose } from "./hero.ts";
@@ -7,15 +7,17 @@ import { LOOKS, paintBack } from "./scene.ts";
 export const PW = 96, PH = 66;
 interface Photo { room: string; line: string; zone: number; paint: (f: Fb) => void }
 const who = (f: Fb, id: 0 | 1, x: number, o: Partial<Pose> = {}, flip = false) => f.blit(hero({ who: id, move: "stand", step: 0, arm: "none", wig: 0, blink: false, look: 0, breath: 0, glad: false, ...o }), x - HX, 54 - 14 - HY, { flip });
-const dog = (f: Fb, x: number, c: number) => { const d = mix(c, 0x1a1220, 0.4); f.rect(x, 46, 11, 5, c); f.rect(x + 9, 42, 6, 5, c); f.rect(x + 14, 44, 2, 2, d); f.rect(x + 9, 40, 2, 3, d); f.set(x + 12, 43, 0x1a1220); f.rect(x + 1, 51, 2, 3, d); f.rect(x + 8, 51, 2, 3, d); f.rect(x - 2, 43, 2, 4, c); };
-const bird = (f: Fb, x: number, y: number) => { f.rect(x, y, 5, 3, 0x3a4a6a); f.rect(x + 4, y - 1, 3, 3, 0x3a4a6a); f.set(x + 7, y, 0xf0b040); f.rect(x - 3, y - 2, 4, 2, 0x5a6a8a); };
+/** A grown-up: a taller plain figure in a long coat. */
+const adult = (f: Fb, x: number, coat: number, hair: number) => { f.rect(x, 30, 12, 22, 0x2c1a28); f.rect(x + 1, 31, 10, 21, coat); f.rect(x + 1, 20, 10, 11, 0x2c1a28); f.rect(x + 2, 21, 8, 9, 0xf4dcc4); f.rect(x + 1, 19, 10, 4, hair); f.set(x + 4, 25, 0x2c1a28); f.set(x + 7, 25, 0x2c1a28); f.rect(x + 2, 52, 3, 2, 0x2c1a28); f.rect(x + 7, 52, 3, 2, 0x2c1a28); };
 
 export const PHOTOS: Photo[] = [
-  { room: "Watch me", zone: 3, line: "a dog tilted its head, so he did too. then the dog ran home.", paint: f => { dog(f, 22, 0x9a6a48); who(f, 1, 56, {}, true); } },
-  { room: "Amber", zone: 3, line: "a bird taught him to look up. he couldn't do the rest.", paint: f => { bird(f, 62, 14); who(f, 1, 34); } },
-  { room: "Dress rehearsal", zone: 5, line: "someone taught him to walk like them. he walked behind them until the road ended.", paint: f => { who(f, 1, 24, { move: "walk", step: 2 }); f.rect(72, 34, 6, 20, 0x2a2038, 0.6); f.disc(75, 31, 4, 0x2a2038, 0.6); } },
-  { room: "Elevator", zone: 5, line: "he practised being tall. nobody came to see.", paint: f => { f.rect(30, 48, 30, 6, 0x4a3a50); f.blit(hero({ who: 1, move: "up", step: 0, arm: "none", wig: 0, blink: false, look: 0, breath: 0, glad: false }), 38 - HX, 24 - HY); } },
-  { room: "Lift off", zone: 0, line: "this one is new. you're both in it.", paint: f => { who(f, 0, 34, { glad: true }); who(f, 1, 52, { glad: true }, true); } },
+  { room: "Watch me", zone: 0, line: "our room at the inn. one blanket for two. you always stole it.", paint: f => { who(f, 0, 34, { move: "sit", blink: true }); who(f, 1, 52, { move: "sit", blink: true, mem: 1 }, true); f.rect(30, 49, 36, 6, 0x9a4a50); f.rect(30, 49, 36, 1, 0xd08078); } },
+  { room: "Amber", zone: 1, line: "dad's theatre. we played one person, on both sides of the stage at once.", paint: f => { who(f, 0, 14, { arm: "wave" }); who(f, 1, 72, { arm: "wave", mem: 1 }, true); f.disc(20, 40, 14, 0xffe0a0, 0.18); f.disc(77, 40, 14, 0xffe0a0, 0.18); } },
+  { room: "Dress rehearsal", zone: 1, line: "you forgot your line, so i said it for you. nobody could tell which of us it was.", paint: f => { who(f, 1, 34, { look: -1, mem: 1 }); who(f, 0, 52, { glad: true }, true); for (let i = 0; i < 7; i++) { f.disc(6 + i * 14, 64, 5, 0x1a1020); } } },
+  { room: "Elevator", zone: 2, line: "grandma's clocks. she knew us apart by our footsteps.", paint: f => { adult(f, 14, 0x5a7a68, 0xd8d8e0); who(f, 0, 44); who(f, 1, 62, { move: "walk", step: 1, mem: 1 }); f.disc(72, 18, 11, 0xd8b860); f.disc(72, 18, 9, 0xf4ead8); f.line(72, 18, 72, 11, 0x2c1a28); f.line(72, 18, 77, 20, 0x2c1a28); } },
+  { room: "Lift off", zone: 3, line: "the kite. you let go first, to see if i would.", paint: f => { who(f, 0, 22, { arm: "wave" }); who(f, 1, 42, { arm: "wave", glad: true, mem: 1 }); f.line(33, 41, 74, 16, 0xffffff, 0.7); for (let q = 0; q < 7; q++) { f.rect(74 - q, 8 + q, q * 2 + 1, 1, 0xe0605a); f.rect(74 - 6 + q, 15 + q, 13 - q * 2, 1, 0xf0a050); } } },
+  { room: "Hall of springs", zone: 4, line: "the copying game. whoever laughed first lost. it was always you.", paint: f => { f.rect(47, 10, 2, 44, 0xd8b860); who(f, 0, 30, { arm: "wave" }); who(f, 1, 56, { arm: "wave", glad: true, mem: 1 }, true); } },
+  { room: "Do as he does", zone: 5, line: "all of us, the last summer. you wrote on the back: if we get lost, meet me at the top.", paint: f => { adult(f, 12, 0x8a4a58, 0x4a2c34); adult(f, 70, 0x3a4a6a, 0x3a2830); who(f, 0, 32, { glad: true }); who(f, 1, 52, { glad: true, mem: 1 }, true); } },
 ];
 const cache = new Map<string, Fb>();
 export function photo(room: string): Fb | null {

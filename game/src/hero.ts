@@ -1,5 +1,5 @@
 // The two climbers. The man: blue hood with a curled tip, yellow scarf, a borrowed navy coat, a plaster on
-// his cheek. Buddy: his exact shape, all orange, with two dots for eyes and no mouth.
+// his cheek. His twin: the same shape, all orange. As his memory returns (mem 0 to 1) his own face comes back.
 import { Fb, mix, type Col } from "./gfx.ts";
 
 export interface Pose {
@@ -7,7 +7,7 @@ export interface Pose {
   move: "stand" | "walk" | "up" | "down" | "sit";
   step: number;               // walk frame 0-5
   arm: "none" | "wave";
-  wig: number; blink: boolean; look: number; breath: number; glad: boolean;
+  wig: number; blink: boolean; look: number; breath: number; glad: boolean; mem?: number;
 }
 const INK = 0x2c1a28;
 const PAL: Record<string, Col>[] = [0, 1].map(who => {
@@ -27,7 +27,7 @@ export const HW = 26, HH = 24, HX = 8, HY = 7;    // sprite size, and where the 
 export function hero(p: Pose): Fb {
   const id = Object.values(p).join();
   const hit = cache.get(id); if (hit) return hit;
-  const s = new Fb(HW, HH), P = PAL[p.who];
+  const s = new Fb(HW, HH), m = p.who ? p.mem ?? 0 : 0, A = PAL[p.who], P = m ? { ...A, skin: mix(A.skin, PAL[0].skin, m), skinSh: mix(A.skinSh, PAL[0].skinSh, m), hair: mix(A.hair, PAL[0].hair, m) } : A;
   const px = (x: number, y: number, w: number, h: number, c: Col) => s.rect(HX + x, HY + y, w, h, c);
   const sit = p.move === "sit", air = p.move === "up" || p.move === "down", walk = p.move === "walk";
   const bob = walk ? (WALK[p.step][1] ? -1 : 0) : 0;
@@ -62,6 +62,7 @@ export function hero(p: Pose): Fb {
   if (p.blink) { px(5 + l, 4 + h, 1, 1, INK); px(8 + l, 4 + h, 1, 1, INK); }
   else { px(5 + l, 3 + h, 1, 2, INK); px(8 + l, 3 + h, 1, 2, INK); }
   if (!p.who) { px(9, 5 + h, 1, 1, 0xe7b98e); if (p.glad) px(6, 5 + h, 2, 1, 0xa84a50); }
+  else if (p.glad && m >= 0.6) px(6, 5 + h, 2, 1, 0xa84a50);
   else if (p.glad) { px(5 + l, 3 + h, 1, 1, P.skin); px(8 + l, 3 + h, 1, 1, P.skin); px(4 + l, 4 + h, 1, 1, INK); px(9, 4 + h, 1, 1, INK); }
   // scarf
   px(1, 7 + h, 8, 1, P.scarf); px(3, 7 + h, 1, 1, P.scarf2);

@@ -13,12 +13,12 @@ import type { Level } from "./sim.ts";
 export interface Room extends Level { solution: string; needsBuddy?: boolean; memory?: string; roof?: boolean }
 
 export const ZONES = [
-  { name: "Vacancy", sub: "he watches" },
-  { name: "Rehearsal", sub: "he remembers" },
-  { name: "Again", sub: "he keeps going" },
-  { name: "Thin Air", sub: "he holds the wind" },
-  { name: "Looking Glass", sub: "he sees himself" },
-  { name: "The Top", sub: "he goes first" },
+  { name: "Vacancy", sub: "our inn. he doesn't know he grew up here" },
+  { name: "Rehearsal", sub: "the stage we shared. he knows the steps, not why" },
+  { name: "Again", sub: "grandma's clocks. he asked me her name" },
+  { name: "Thin Air", sub: "where we flew the kite. he laughed today" },
+  { name: "Looking Glass", sub: "two of us in every mirror. he looks at me, then at himself" },
+  { name: "The Top", sub: "he says he knows the way" },
 ];
 
 const Z1: Room[] = [
@@ -528,10 +528,11 @@ const Z5: Room[] = [
       "########################",
     ] },
   { id: "hall", name: "Hall of springs", zone: 4, follow: true, needsBuddy: false,
+    memory: "10,5 13,12 19,7 15,2 J12 t20",
     solution: "10,5 13,12 19,7 13,2 x",
     map: [
       "########################",
-      "#......................#",
+      "#..............*.......#",
       "#...........E..........#",
       "#.........######.......#",
       "#......................#",
@@ -604,13 +605,14 @@ const Z6: Room[] = [
     ] },
   { id: "6-2", name: "Do as he does", zone: 5, needsBuddy: false,
     lead: ".40 R14 RJ30 .20 RJ30 .20 RJ30 .20 RJ34 .20",
+    memory: "t300 19,6 J20 t20",
     solution: "t300 x",
     map: [
       "########################",
       "#......................#",
       "#......................#",
       "#......................#",
-      "#......................#",
+      "#..................*...#",
       "#......................#",
       "#....................E.#",
       "#..................#####",

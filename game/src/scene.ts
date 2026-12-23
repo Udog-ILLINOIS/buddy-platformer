@@ -113,7 +113,7 @@ export class Scene {
       step: Math.floor(this.walk[i] / 5) % 6,
       arm: b.wave ? "wave" : "none",
       wig: Math.floor(t / 7) % 2, blink: (t + i * 70) % 190 < 6 && !watching, look, breath: Math.floor((t + i * 20) / 34) % 2,
-      glad: i === 1 ? this.glad > 0 : b.wave > 0,
+      glad: i === 1 ? this.glad > 0 : b.wave > 0, mem: i === 1 ? w.level.zone / 5 : 0,
     };
   }
   person(b: Body, i: number) {
