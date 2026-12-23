@@ -95,7 +95,7 @@ export class Game {
       ];
       case "pause": return [
         { label: "resume", act: () => { this.screen = "play"; } },
-        ...(this.night ? [] : [{ label: "reset room", act: () => { this.restart(); this.screen = "play"; } }, { label: "skip this room", act: () => { this.host.sfx("exit"); this.advance(); }, off: this.room.roof }]),
+        ...(this.night ? [] : [{ label: "restart room", act: () => { this.restart(); this.screen = "play"; } }, { label: "skip this room", act: () => { this.host.sfx("exit"); this.advance(); }, off: this.room.roof }]),
         { label: "settings", act: go("settings") }, { label: "how to play", act: go("how") }, { label: "leave", act: () => this.toTitle() },
       ];
       case "settings": return [
@@ -106,7 +106,7 @@ export class Game {
         { label: this.ask ? "really? press again" : "erase progress", act: () => { if (!this.ask) this.ask = 180; else { const keep = s.settings; Object.assign(s, fresh(), { settings: keep }); this.ask = 0; this.toTitle(); } } },
         { label: "back", act: () => this.back() },
       ];
-      case "controls": return [...["left", "right", "down", "jump", "watch", "go", "use", "restart", "hint"].map(a => ({ label: ({ use: "throw / wave", go: "go / end", watch: "look here", restart: "reset" } as Record<string, string>)[a] ?? a, value: () => this.host.keyName(a), act: () => this.host.rebind(a, () => this.syncKeys()) })), { label: "back", act: () => { this.screen = "settings"; this.sel = 4; } }];
+      case "controls": return [...["left", "right", "down", "jump", "watch", "go", "use", "restart", "hint"].map(a => ({ label: ({ use: "throw / wave", go: "buddy copies you", watch: "teach buddy" } as Record<string, string>)[a] ?? a, value: () => this.host.keyName(a), act: () => this.host.rebind(a, () => this.syncKeys()) })), { label: "back", act: () => { this.screen = "settings"; this.sel = 4; } }];
       case "how": return [{ label: "back", act: () => this.back() }];
       case "nightover": return [{ label: "again", act: () => this.startNight() }, { label: "leave", act: () => this.toTitle() }];
       default: return [];

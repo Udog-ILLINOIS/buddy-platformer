@@ -8,10 +8,10 @@ A puzzle platformer about a creature that does what you did.
 |---|---|---|
 | move, drop through a thin floor | A D, S or arrows | stick or pad |
 | jump | Space, W, Z | A |
-| look: Buddy comes to you and watches (again: start over) | J or X | X |
-| end the lesson; then go, or stop him | K or C | B |
+| watch me (again to stop; twice = come here) | J or X | X |
+| your turn (again to stop him) | K or C | B |
 | throw what you hold, or wave | L or V | Y |
-| hint, reset the room, pause | H, R, Esc | LB, back, start |
+| hint, restart the room, pause | H, R, Esc | LB, back, start |
 
     npm install
     npm run dev      # play at http://localhost:5180
