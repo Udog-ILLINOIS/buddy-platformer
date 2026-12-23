@@ -1,7 +1,7 @@
 // Draws a World. Reads the simulation, never changes it.
 import { Fb, mix, hash, bayer, text, textC, textW, type Col } from "./gfx.ts";
 import { hero, HX, HY, type Pose } from "./hero.ts";
-import { World, T, LEFT, RIGHT, JUMP, USE, PH, type Body, type Ev } from "./sim.ts";
+import { CARRY, World, T, LEFT, RIGHT, JUMP, USE, PH, type Body, type Ev } from "./sim.ts";
 
 export const VW = 384, VH = 216, OY = 4;     // rooms are 224 tall: 4 px of floor and ceiling are off screen
 const INK = 0x1a1220;
@@ -61,8 +61,8 @@ export class Scene {
       case "jump": sq(e.who!, 0.16); this.puff(e.x, e.y, 3); break;
       case "land": sq(e.who!, e.s === "hard" ? -0.24 : -0.12); this.puff(e.x, e.y, e.s === "hard" ? 8 : 4); break;
       case "spring": sq(e.who!, 0.3); this.burst(e.x, e.y, 8, this.look.lipHi, 1.4); break;
-      case "die": this.shake = 6; this.burst(e.x, e.y, 26, e.who ? AMBER : BLUE, 2.2, 0.06, 34, 2); break;
-      case "back": this.burst(e.x, e.y, 12, e.who ? AMBER : BLUE, 1.2, 0, 20); break;
+      case "caught": this.burst(e.x, e.y, 10, e.who ? BLUE : AMBER, 1, 0, 26); break;
+      case "back": this.burst(e.x, e.y, 8, e.who ? BLUE : AMBER, 1.2, 0, 20); break;
       case "poof": this.burst(e.x, e.y, 10, AMBER, 1.1, -0.02, 20, 2); break;
       case "watch": this.burst(e.x, e.y + 7, 8, AMBER, 1, 0, 18); say("!"); break;
       case "learned": this.glad = 40; say("ok"); break;
@@ -118,8 +118,20 @@ export class Scene {
   }
   person(b: Body, i: number) {
     const w = this.world, fb = this.fb;
-    if (i === 0 ? w.dead : w.budDead) return;
-    const k = this.squash[i].k, x = Math.round(b.x) - HX, hop = i === 1 && this.out ? Math.round(Math.abs(Math.sin(this.out * 9.4)) * 7) : 0, y = Math.round(b.y) - HY - OY - hop;
+    if (!this.out && (i === 0 ? w.dead : w.budDead)) {   // caught: carried home in the other twin's light
+      const k0 = 1 - (i ? w.budDead : w.dead) / CARRY, k = k0 * k0 * (3 - 2 * k0), x1 = i ? w.startX : b.safeX, y1 = i ? w.startY : b.safeY, y0 = Math.min(b.y, w.rows * T - 6);
+      const x = b.x + (x1 - b.x) * k, y = y0 + (y1 - y0) * k - Math.sin(k * Math.PI) * 26, c = i ? BLUE : AMBER, cx = Math.round(x) + 5, cy = Math.round(y) + 6 - OY;
+      fb.disc(cx, cy, 14, c, 0.22); fb.disc(cx, cy, 11, c, 0.16); for (let q = 0; q < 28; q++) fb.blend(Math.round(cx + Math.cos(q / 28 * 6.283) * 14), Math.round(cy + Math.sin(q / 28 * 6.283) * 14), mix(c, 0xffffff, 0.4), 0.8);
+      fb.blit(hero({ ...this.pose(b, i), move: "down", arm: "none" }), Math.round(x) - HX, Math.round(y) - HY - OY, { flip: x1 < b.x }); return;
+    }
+    if (this.out) {   // leaving together: orange comes to the door, then both go in, side by side
+      const o = this.out, far = Math.hypot(w.man.x - w.bud.x, w.man.y - w.bud.y) >= 28, come = far ? Math.min(1, o / 0.6) : Math.min(1, o / 0.35), k = come * come * (3 - 2 * come), fade = Math.max(0, 1 - Math.max(0, o - 0.68) * 3.4);
+      const side = w.bud.x < w.man.x ? -9 : 9, px = i ? w.bud.x + (w.man.x + side - w.bud.x) * k : w.man.x, py = i ? w.bud.y + (w.man.y - w.bud.y) * k - (far ? Math.sin(k * Math.PI) * 30 : 0) : w.man.y;
+      if (i && far && come < 1) { fb.disc(Math.round(px) + 5, Math.round(py) + 6 - OY, 13, AMBER, 0.2); this.parts.push({ x: px + 5, y: py + 8, vx: 0, vy: 0.1, g: 0, life: 16, max: 16, c: AMBER, r: 2 }); }
+      const move = i && come < 1 ? (far ? "up" as const : "walk" as const) : o > 0.68 ? "walk" as const : "stand" as const;
+      fb.blit(hero({ ...this.pose(b, i), move, step: Math.floor(this.t / 5) % 6, arm: "none", glad: true }), Math.round(px) - HX, Math.round(py) - HY - OY - (o > 0.68 ? Math.round((o - 0.68) * 14) : 0), { flip: i ? w.man.x < w.bud.x : w.bud.x < w.man.x && o < 0.68, a: fade }); return;
+    }
+    const k = this.squash[i].k, x = Math.round(b.x) - HX, y = Math.round(b.y) - HY - OY;
     // where you will land
     if (!b.ground) {
       for (let r = Math.floor((b.y + b.h) / T); r < w.rows; r++) {
@@ -127,7 +139,7 @@ export class Scene {
         if (w.solidTile(c, r, i) || w.thinTile(c, r, i)) { const y = r * T - OY; for (let q = -4; q <= 4; q++) if ((q + 40) % 2 === 0) fb.blend(Math.round(b.x) + 5 + q, y, 0xffffff, 0.45); break; }
       }
     }
-    fb.blit(hero(this.pose(b, i)), x, y, { flip: b.face < 0, sx: 1 - k * 0.8, sy: 1 + k, a: i === 0 && this.out ? Math.max(0, 1 - this.out * 1.6) : 1 });
+    fb.blit(hero(this.pose(b, i)), x, y, { flip: b.face < 0, sx: 1 - k * 0.8, sy: 1 + k });
   }
 
   // ---------------------------------------------------------------- one picture
@@ -256,7 +268,7 @@ export class Scene {
   /** Over his head: what he's doing. While he watches, a filling eye; while he performs, how far along he is. */
   private overhead() {
     const w = this.world, fb = this.fb, b = w.bud, x = Math.round(b.x) + 5, y = Math.round(b.y) - 16 - OY;
-    if (w.budDead) return;
+    if (w.budDead || this.out) return;
     if (w.mode === "watch") {
       const k = w.rec.length / PH.tapeMax;
       fb.rect(x - 6, y - 1, 12, 6, INK); fb.rect(x - 5, y, 10, 4, 0xffffff); fb.set(x - 5, y, INK); fb.set(x + 4, y, INK); fb.set(x - 5, y + 3, INK); fb.set(x + 4, y + 3, INK);

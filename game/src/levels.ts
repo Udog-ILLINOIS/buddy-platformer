@@ -13,12 +13,12 @@ import type { Level } from "./sim.ts";
 export interface Room extends Level { solution: string; needsBuddy?: boolean; memory?: string; roof?: boolean }
 
 export const ZONES = [
-  { name: "Vacancy", sub: "our inn. he doesn't know he grew up here" },
-  { name: "Rehearsal", sub: "the stage we shared. he knows the steps, not why" },
-  { name: "Again", sub: "grandma's clocks. he asked me her name" },
-  { name: "Thin Air", sub: "where we flew the kite. he laughed today" },
-  { name: "Looking Glass", sub: "two of us in every mirror. he looks at me, then at himself" },
-  { name: "The Top", sub: "he says he knows the way" },
+  { name: "Vacancy", sub: "our inn. they don't know they grew up here" },
+  { name: "Rehearsal", sub: "the stage we shared. they know the steps, not why" },
+  { name: "Again", sub: "grandma's clocks. they asked me her name" },
+  { name: "Thin Air", sub: "where we flew the kite. they laughed today" },
+  { name: "Looking Glass", sub: "two of us in every mirror. they look at me, then at themself" },
+  { name: "The Top", sub: "they say they know the way" },
 ];
 
 const Z1: Room[] = [
@@ -585,7 +585,7 @@ const Z5: Room[] = [
 ];
 
 const Z6: Room[] = [
-  { id: "6-1", name: "He goes first", zone: 5, needsBuddy: false, lead: ".40 R140",
+  { id: "6-1", name: "They go first", zone: 5, needsBuddy: false, lead: ".40 R140",
     solution: "t200 x",
     map: [
       "########################",
@@ -603,7 +603,7 @@ const Z6: Room[] = [
       "#..P.................E.#",
       "######iiiiiiiiiiii######",
     ] },
-  { id: "6-2", name: "Do as he does", zone: 5, needsBuddy: false,
+  { id: "6-2", name: "Do as they do", zone: 5, needsBuddy: false,
     lead: ".40 R14 RJ30 .20 RJ30 .20 RJ30 .20 RJ34 .20",
     memory: "t300 19,6 J20 t20",
     solution: "t300 x",

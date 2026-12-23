@@ -1,0 +1,19 @@
+// What the twins say. Orange doesn't know who they are; the questions change on the way up.
+// (First-draft words, to be replaced by the author's own.) 0 = blue, 1 = orange.
+export type Line = [0 | 1, string];
+export const TALK: Record<string, Line[]> = {
+  "Come in": [[1, "who are you?"], [0, "your twin."], [1, "then who am i?"], [0, "come on. i'll show you."]],
+  "Leg up": [[0, "don't worry. i'm not leaving without you."]],
+  "Two is taller": [[1, "have we done this before?"], [0, "every day."]],
+  "Amber": [[1, "did i like it here?"], [0, "you loved it."]],
+  "Dress rehearsal": [[1, "my feet know this. i don't."]],
+  "Wind up": [[1, "what was her name?"], [0, "grandma. just grandma."]],
+  "Elevator": [[1, "she gave me the bigger slice."], [0, "...she did."]],
+  "Lift off": [[1, "i let go first. didn't i?"], [0, "you remember that?"]],
+  "The other way round": [[1, "which one is me?"], [0, "the one who's about to laugh."]],
+  "There and back": [[1, "what if i forget again?"], [0, "then i'll show you again."]],
+  "They go first": [[1, "wait. i know this way."]],
+  "Keep up": [[1, "keep up!"]],
+};
+/** On the roof, after you wave back: frame, line. */
+export const ROOF: [number, Line][] = [[40, [1, "that was ours. the wave."]], [170, [0, "yes."]], [250, [1, "i know who i am."]]];

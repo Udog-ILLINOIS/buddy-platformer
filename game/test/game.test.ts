@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { Game, OK, PAUSE, BACK, HINT, UNDO, type Host } from "../src/game.ts";
 import { ROOMS } from "../src/levels.ts";
 import { fresh, read, type Save } from "../src/save.ts";
+import { TALK } from "../src/story.ts";
 import { PHOTOS } from "../src/photos.ts";
 import { HINTS, COACH, HOW } from "../src/hints.ts";
 import { wrap } from "../src/scene.ts";
@@ -21,13 +22,13 @@ test("start to ending, through the real menus", () => {
   for (const r of ROOMS.slice(0, -1)) {
     assert.equal(g.room.id, r.id);
     const log = new Player(r).play(r.solution).log;
-    for (let guard = 0; g.room === r && guard < log.length + 120; guard++) g.tick(log[g.w.frame] ?? 0);
+    for (let guard = 0; g.room === r && guard < log.length + 160; guard++) g.tick(log[g.w.frame] ?? 0);
     assert.notEqual(g.room.id, r.id, `stuck in ${r.id}`); g.draw();
   }
   assert.ok(g.room.roof);
   for (let i = 0; i < 320; i++) g.tick(0);
   g.draw(); tap(g, USE);
-  for (let i = 0; i < 400; i++) { g.tick(0); if (i % 60 === 0) g.draw(); }
+  for (let i = 0; i < 640; i++) { g.tick(0); if (i % 60 === 0) g.draw(); }
   assert.equal(g.screen, "end"); assert.ok(stored!.finished); assert.deepEqual(cuts, ["intro", "halfway", "ending"]);
   assert.equal(Object.keys(stored!.cleared).length, ROOMS.length);
   tap(g, OK); assert.equal(g.screen, "title");
@@ -65,6 +66,24 @@ test("rewinding gives back exactly the world that was, lesson and all", () => {
   g.draw(); assert.equal(g.lessons, 1); assert.equal(g.w.tape.length, n); assert.ok(Math.abs(g.w.man.x - x) < 2);
   for (let i = 0; i < 400; i++) g.tick(UNDO); g.draw(); assert.ok(g.w.frame < 4); g.tick(0); assert.equal(g.screen, "play");
   assert.equal(g.save.notes["1-2"].undos, 2 - 1); assert.match(g.notes(), /1-2 Watch me: NOT DONE/);
+});
+
+test("nobody is left behind, nobody dies: a fall only carries you back", () => {
+  const g = new Game(fresh(), host), r = ROOMS.find(q => q.name === "Up and over")!; g.enter(r);
+  for (let i = 0; i < 200 && !g.w.dead; i++) g.tick(2); assert.ok(g.w.dead); g.draw(); const t = g.w.tape;
+  for (let i = 0; i < 60; i++) g.tick(0); assert.equal(g.w.dead, 0); assert.equal(g.w.tape, t); assert.ok(g.w.man.ground);
+  const names = new Set(ROOMS.map(q => q.name)); for (const k of Object.keys(TALK)) assert.ok(names.has(k), k);
+  const log = new Player(ROOMS[1]).play(ROOMS[1].solution).log; g.enter(ROOMS[1]); for (const k of log) if (!g.out) g.tick(k);
+  assert.ok(g.out > 44, "far apart: your twin comes over first"); while (g.out > 1) { g.tick(0); g.draw(); } assert.equal(g.room.id, "1-2"); g.tick(0); assert.equal(g.room.id, "1-3");
+});
+
+test("following rooms: your twin starts beside you and always ends up with you", () => {
+  for (const r of ROOMS.filter(q => q.follow)) {
+    const g = new Game(fresh(), host); g.enter(r); assert.ok(Math.abs(g.w.man.x - g.w.bud.x) > 8, `${r.id}: side by side`);
+    const log = new Player(r).play(r.solution).log; let apart = 0, worst = 0;
+    for (const k of log) { if (g.out) break; g.tick(k); apart = Math.hypot(g.w.man.x - g.w.bud.x, g.w.man.y - g.w.bud.y) > 72 && g.w.man.ground ? apart + 1 : 0; worst = Math.max(worst, apart); }
+    assert.ok(worst < 180, `${r.id}: left behind for ${worst} frames`);
+  }
 });
 
 test("photos: every memory room has one, and every photo has a room", () => {

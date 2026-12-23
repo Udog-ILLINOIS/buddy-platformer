@@ -44,3 +44,8 @@ a gap meant to stop you is at least 6 tiles, a wall at least 3 (6 with a jump fr
 hopping at the door. He can be patted, and sits down when you do; he never waves back before the roof, because that is the ending.
 Memories are photographs with a line each (`src/photos.ts`, first-draft words). Settings has game speed (50 to 100%), a clock and
 "copy play notes": time, falls, hints, resets, rewinds and lessons per room, kept only on the player's computer.
+
+**Two rules from the author (2026-12-23).** *Nobody dies:* whoever falls is caught by the other and carried back in their light.
+*Nobody is left behind:* at the door your twin comes to you from wherever they are and you go in together; in following rooms they are
+carried to you if they can't keep up. Orange doesn't know who they are, so they ask (`src/story.ts`), and the questions change on the way
+up, from "who are you?" to "i know who i am". Orange is "they" in all text.

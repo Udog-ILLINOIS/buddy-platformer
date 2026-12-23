@@ -6,6 +6,7 @@
 
 export const T = 16;
 export const LEFT = 1, RIGHT = 2, JUMP = 4, DOWN = 8, USE = 16, WATCH = 32, GO = 64;
+export const CARRY = 34;   // frames it takes to be carried back
 const MOVES = LEFT | RIGHT | JUMP | DOWN | USE;
 
 export const PH = {
@@ -73,7 +74,7 @@ export class World {
   done = false;
   frame = 0;
   trail: number[] = [];       // follow mode: your recent keys
-  dead = 0; budDead = 0;
+  dead = 0; budDead = 0; stray = 0;   // stray: how long your follower has been far from you
   deaths = 0;
   ev: Ev[] = [];
   buttons: { x: number; y: number; c: string }[] = [];
@@ -91,14 +92,14 @@ export class World {
       else if (ch === "a" || ch === "b" || ch === "d") this.buttons.push({ x: c, y: r, c: ch });
     }
     if (bx >= 0) this.place(this.bud, bx, by);
-    else { this.bud.x = this.man.x - 14; this.bud.y = this.man.y; if (this.hits(this.bud, this.bud.x, this.bud.y)) this.bud.x = this.man.x; }
+    else { this.bud.x = this.man.x - 14; this.bud.y = this.man.y; if (this.hits(this.bud, this.bud.x, this.bud.y)) this.bud.x = this.man.x + (level.follow ? 14 : 0); }
     this.mark = { x: this.bud.x, y: this.bud.y, face: 1 };
     this.startX = this.bud.x; this.startY = this.bud.y;
     this.bud.safeX = this.bud.x; this.bud.safeY = this.bud.y;
     for (const p of level.plats ?? []) this.plats.push({ ...p, px: p.x * T, py: p.y * T, ox: 0, oy: 0, t: 0 });
     this.tape = tape.slice();
     if (level.lead) this.tape = parseMoves(level.lead);
-    if (level.follow) { this.mode = "follow"; this.bud.x = this.man.x; }
+    if (level.follow) this.mode = "follow";
   }
 
   private place(b: Body, c: number, r: number) { b.x = c * T + 3; b.y = r * T + T - b.h; b.safeX = b.x; b.safeY = b.y; }
@@ -336,12 +337,13 @@ export class World {
   atMirror(b: Body): boolean {
     return this.cell(Math.floor((b.x + b.w / 2) / T), Math.floor((b.y + b.h / 2) / T)) === "m";
   }
-  private burst(b: Body) {
-    this.emit("die", b.x + b.w / 2, b.y + b.h / 2, b.id);
+  /** Nobody dies here: whoever falls is caught by the other and carried back. */
+  private caught(b: Body) {
+    this.emit("caught", b.x + b.w / 2, b.y + b.h / 2, b.id);
     if (b.id === 0) {
-      this.deaths++; this.dead = 24;
+      this.deaths++; this.dead = CARRY;
       if (this.mode === "watch") { this.mode = "wait"; this.bud.ghost = false; this.rec = []; }
-    } else { this.budDead = 30; if (this.mode === "go") this.mode = "wait"; }
+    } else { this.budDead = CARRY; if (this.mode === "go") this.mode = "wait"; }
   }
 
   // ---------------------------------------------------------------- one frame
@@ -373,9 +375,10 @@ export class World {
       }
       man.prev = input;
     }
+    if (this.budDead && this.mode === "follow") { this.startX = man.x; this.startY = man.y; }   // carried to where you are now
     if (this.budDead && --this.budDead === 0) {
       bud.x = this.startX; bud.y = this.startY; bud.vx = bud.vy = 0; bud.ground = false; bud.on = -2;
-      this.emit("back", bud.x + 5, bud.y + 7, 1);
+      this.trail = []; this.emit("back", bud.x + 5, bud.y + 7, 1);
     }
 
     if (!this.dead) this.buddyKeys(input);
@@ -385,7 +388,10 @@ export class World {
     if (this.mode === "watch") {
       if (this.rec.length < PH.tapeMax) this.rec.push(moves); else this.endWatch();
       if (bud.on >= 100 || !bud.ground) { bud.vy = Math.min(PH.maxFall, bud.vy + PH.down); this.physics(bud); }
-    } else if (this.mode === "follow") {
+    } else if (this.mode === "follow" && !this.budDead) {
+      // your twin can't always keep up by copying; if they are left somewhere else, they are carried to you
+      this.stray = man.ground && !this.dead && (Math.abs(bud.y - man.y) > 20 || Math.abs(bud.x - man.x) > 72) ? this.stray + 1 : 0;
+      if (this.stray > 75) { this.stray = 0; this.caught(bud); }
       this.trail.push(moves);
       this.control(bud, this.trail.length > 26 ? this.trail.shift()! : 0);
       this.physics(bud);
@@ -421,8 +427,8 @@ export class World {
     for (const b of [man, bud]) {
       if (b.ghost || (b.id === 0 ? this.dead : this.budDead)) continue;
       if (b.y > this.rows * T + 4 || this.onSpikes(b)) {
-        if (b.id === 1 && this.mode === "follow") { b.x = man.x; b.y = man.y; this.trail = []; continue; }
-        this.burst(b);
+        if (b.id === 1 && this.mode === "follow") this.stray = 0;
+        this.caught(b);
         continue;
       }
       const c0 = Math.floor(b.x / T), c1 = Math.floor((b.x + b.w - 1) / T), r0 = Math.floor(b.y / T), r1 = Math.floor((b.y + b.h - 1) / T);

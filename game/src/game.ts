@@ -4,6 +4,7 @@ import { Fb, mix, bayer, hash, text, textC, textW } from "./gfx.ts";
 import { hero, HX, HY, type Pose } from "./hero.ts";
 import { ROOMS, ZONES, type Room } from "./levels.ts";
 import { floor, NIGHT } from "./endless.ts";
+import { TALK, ROOF, type Line } from "./story.ts";
 import { HINTS, HOW, COACH, STAY, cue } from "./hints.ts";
 import { Scene, VW, VH, LOOKS, paintBack, rich, richW, wrap } from "./scene.ts";
 import { World, LEFT, RIGHT, JUMP, DOWN, USE } from "./sim.ts";
@@ -31,7 +32,7 @@ export class Game {
   roomTime = 0; waved = 0; endT = 0; ask = 0; stuck = 0; hint = 0;   // how many hints of this room are open
   night: { seed: number; n: number; light: number; cells: number } | null = null;
   past: { w: World; lessons: number }[] = []; rewinding = 0;   // half a minute to go back through
-  lessons = 0; out = 0; toast = { t: 0, s: "", star: false }; shot = { t: 0, room: "" }; copied = 0;
+  lessons = 0; out = 0; outLen = 1; toast = { t: 0, s: "", star: false }; shot = { t: 0, room: "" }; copied = 0;
   zone = 5;    // which music
   private titleBg = new Fb(VW, VH, 0);
 
@@ -55,7 +56,7 @@ export class Game {
     const old = slide ? this.snapshot() : null;
     this.room = room; this.w = new World(room); this.scene.enter(this.w);
     this.slide = old ? { old, t: 0 } : null;
-    this.screen = "play"; this.roomTime = 0; this.waved = 0; this.stuck = 0; this.hint = 0; this.past = []; this.rewinding = 0; this.lessons = 0; this.out = 0; this.shot.t = 0; this.zone = room.zone; this.card = 150;
+    this.screen = "play"; this.roomTime = 0; this.waved = 0; this.stuck = 0; this.hint = 0; this.past = []; this.rewinding = 0; this.lessons = 0; this.out = 0; this.talk = !this.night && TALK[room.name] && this.save.cleared[room.id] === undefined ? { n: 0, t: -40 } : null; this.shot.t = 0; this.zone = room.zone; this.card = 150;
     this.zoneCard = !this.night && room.id.endsWith("-1") && room.zone >= 0 ? 290 : 0;
     if (!this.night) { this.save.at = room.id; this.host.save(this.save); }
     this.syncKeys();
@@ -174,12 +175,13 @@ export class Game {
   private playTick(keys: number, press: number) {
     if (this.slide) { if (++this.slide.t >= 34) this.slide = null; else if (this.slide.t < 26) { this.scene.tick(); return; } }
     if (this.out) {   // through the door: he hops, you go in
-      this.w.ev = []; this.scene.out = 1 - --this.out / 34; this.scene.tick(); if (!this.out) this.leave(); return;
+      this.w.ev = []; this.scene.out = 1 - --this.out / this.outLen; this.scene.tick(); if (!this.out) this.leave(); return;
     }
     if (press & PAUSE) { this.screen = "pause"; this.sel = 0; this.host.sfx("menu"); return; }
     if ((press & RESTART) && !this.night) { this.restart(); return; }
     if ((press & RESTART) && this.night) { this.restart(); }
     if (press & HINT && !this.night) { this.hint = (this.hint + 1) % ((HINTS[this.room.name]?.length ?? 0) + 1); if (this.hint) this.note().hints++; this.host.sfx("menu"); }
+    if (this.talk && !this.zoneCard && !(keys & UNDO)) { const l = TALK[this.room.name]; if (++this.talk.t > 60 + l[this.talk.n][1].length * 4) { this.talk.t = -14; if (++this.talk.n >= l.length) this.talk = null; } }
     if (this.toast.t) this.toast.t--; if (this.shot.t) this.shot.t--;
     if (keys & UNDO && !this.room.roof && (!this.waved)) { this.rewind(keys, press); return; }
     if (this.rewinding) { this.rewinding = 0; this.w.man.prev = keys & 127; }
@@ -205,9 +207,10 @@ export class Game {
       this.night.light--;
       if (this.night.light <= 0) { this.screen = "nightover"; this.sel = 0; this.host.sfx("die"); this.host.save(this.save); return; }
     }
-    if (w.done) { if (this.night) this.leave(); else { this.out = 34; this.toast.t = 0; } }
+    if (w.done) { if (this.night) this.leave(); else {   // nobody goes through alone: your twin comes to you first, from wherever they are
+      this.outLen = this.out = this.room.follow || Math.hypot(w.man.x - w.bud.x, w.man.y - w.bud.y) < 28 ? 44 : 72; this.toast.t = 0; this.talk = null; if (this.out > 44) this.host.sfx("here"); } }
   }
-  slip = 0;
+  slip = 0; talk: { n: number; t: number } | null = null;
   /** Held: time runs backwards at double speed, for both of you, lesson and all. */
   private rewind(keys: number, press: number) {
     if (press & UNDO) { this.note().undos++; this.save.settings.knowsUndo = true; this.slip = 0; }
@@ -222,8 +225,8 @@ export class Game {
     const w = this.w;
     if (this.waved === 0 && this.roomTime > 150 && this.roomTime % 130 === 0 && w.mode === "wait") { w.bud.wave = 60; w.bud.face = w.man.x < w.bud.x ? -1 : 1; w.ev.push({ t: "wave", x: w.bud.x, y: w.bud.y, who: 1 }); this.scene.glad = 50; }
     if (this.waved === 0 && press & USE && this.roomTime > 280) { this.waved = 1; w.man.face = w.bud.x < w.man.x ? -1 : 1; this.scene.glad = 200; this.host.sfx("memory"); }
-    if (this.waved && ++this.waved > 150) { this.save.cleared[this.room.id] = this.roomTime; this.finish(); }
-    if (this.waved > 40 && this.waved < 100) { w.bud.wave = 20; this.scene.glad = 40; }
+    if (this.waved && ++this.waved > 380) { this.save.cleared[this.room.id] = this.roomTime; this.finish(); }
+    if (this.waved > 20 && this.waved < 90) { w.bud.wave = 20; this.scene.glad = 40; }
   }
 
   // ---------------------------------------------------------------- drawing
@@ -267,6 +270,10 @@ export class Game {
     } else if (this.card > 20) { const a = Math.min(1, (this.card - 20) / 25); text(fb, `${this.room.id}  ${this.room.name}`, 6, 2 + (this.save.settings.prompts ? 13 : 0), mix(LOOKS[this.room.zone].wall, PAPER, a), 1, INK); }
     if (this.screen === "play") this.drawHelp();
     if (this.toast.t && !this.zoneCard) { const s = this.toast.s, a = Math.min(1, this.toast.t / 20), ww = textW(s) + (this.toast.star ? 22 : 12), x = Math.round((VW - ww) / 2); fb.rect(x, VH - 24, ww, 13, INK, 0.85 * a); if (this.toast.star) star(fb, x + 5, VH - 21, 0xffd860); text(fb, s, x + (this.toast.star ? 16 : 6), VH - 20, mix(INK, this.toast.star ? 0xffe8a0 : PAPER, a)); }
+    if (this.screen === "play" && !this.zoneCard && !this.out) {
+      const line = this.talk && this.talk.t >= 0 ? TALK[this.room.name][this.talk.n] : this.waved ? [...ROOF].reverse().find(([at]) => this.waved > at && this.waved < at + 120)?.[1] : undefined;
+      if (line) this.speech(line);
+    }
     if (this.shot.t) this.drawShot();
     if (this.save.settings.timer) { const f = (n: number) => `${Math.floor(n / 3600)}:${((n % 3600) / 60).toFixed(1).padStart(4, "0")}`; const s = `${f(this.roomTime)}   ${f(this.save.time)}`; text(fb, s, VW - 6 - textW(s), VH - 9, PAPER, 1, INK); }
   }
@@ -296,6 +303,12 @@ export class Game {
     let y = 38; HOW.forEach((s, i) => { for (const l of wrap(s, w - 32, keys)) { rich(fb, l, x + 16, y, keys, i === 0 ? 0xffc070 : PAPER); y += 13; } y += i === 0 || i === 4 ? 6 : 2; });
     textC(fb, "> back", VW / 2, 194, 0xffffff);
   }
+  private speech([id, s]: Line) {
+    const fb = this.fb, w = this.w, b = id ? w.bud : w.man; if (id ? w.budDead : w.dead) return;
+    const ww = textW(s) + 10, hx = Math.round(b.x) + 5, x = Math.max(4, Math.min(VW - 4 - ww, hx - Math.round(ww / 2))), y = Math.max(16, Math.round(b.y) - 4 - 26 - (id || Math.abs(w.man.x - w.bud.x) > 60 ? 0 : 0));
+    fb.rect(x - 1, y - 1, ww + 2, 13, INK); fb.rect(x, y, ww, 11, id ? 0xffe2bc : 0xd8ecff); text(fb, s, x + 5, y + 3, INK);
+    fb.rect(hx - 2, y + 11, 5, 2, INK); fb.rect(hx - 1, y + 10, 3, 2, id ? 0xffe2bc : 0xd8ecff); fb.set(hx, y + 12, id ? 0xffe2bc : 0xd8ecff); fb.set(hx, y + 13, INK);
+  }
   /** A memory, just found: it slides in, stays long enough to read, and goes. */
   private drawShot() {
     const fb = this.fb, p = PHOTOS.find(x => x.room === this.shot.room); if (!p) return;
@@ -305,7 +318,7 @@ export class Game {
   /** The album, one page at a time. */
   private drawPhotos() {
     const fb = this.fb, n = this.sel % PHOTOS.length, p = PHOTOS[n], r = ROOMS.find(q => q.name === p.room), has = !!r && this.save.memories.includes(r.id);
-    paintBack(fb, 0, LOOKS[0], 9); fb.rect(0, 0, VW, VH, INK, 0.6); textC(fb, "what he remembers", VW / 2, 8, PAPER, 2);
+    paintBack(fb, 0, LOOKS[0], 9); fb.rect(0, 0, VW, VH, INK, 0.6); textC(fb, "what they remember", VW / 2, 8, PAPER, 2);
     const x = (VW - PW * 2) / 2, y = 30;
     if (has) { fb.rect(x - 5, y - 1, PW * 2 + 14, PH * 2 + 14, 0x000000, 0.35); fb.rect(x - 7, y - 5, PW * 2 + 14, PH * 2 + 14, 0xf4ead8); const f = photo(p.room)!; for (let j = 0; j < PH * 2; j++) for (let i = 0; i < PW * 2; i++) fb.set(x + i, y + j, f.get(i >> 1, j >> 1)); }
     else { fb.frame(x, y, PW * 2, PH * 2, 0x6a5a70); textC(fb, r && this.unlocked(ROOMS.indexOf(r)) ? `there is a photo in ${r.id}` : "not yet", VW / 2, y + 62, DIM); }
@@ -347,13 +360,13 @@ export class Game {
     });
     const r = ROOMS[this.sel], b = this.save.cleared[r.id];
     textC(fb, `${r.id}  ${r.name}${b ? `   ${(b / 60).toFixed(1)}s` : ""}`, VW / 2, 197, 0xffc070);
-    const need = ROOMS.filter(q => q.needsBuddy !== false), got = need.filter(q => (this.save.few[q.id] ?? 9) <= 1).length; star(fb, VW / 2 - 78, 206, 0xffd860); textC(fb, `${got} of ${need.length}: show him only once`, VW / 2 + 4, 207, DIM);
+    const need = ROOMS.filter(q => q.needsBuddy !== false), got = need.filter(q => (this.save.few[q.id] ?? 9) <= 1).length; star(fb, VW / 2 - 78, 206, 0xffd860); textC(fb, `${got} of ${need.length}: show them only once`, VW / 2 + 4, 207, DIM);
   }
   private drawEnd() {
     const fb = this.fb, t = this.endT, s = this.save; paintBack(fb, 5, LOOKS[5], 3); fb.rect(0, 186, VW, 30, 0x171431); fb.rect(0, 186, VW, 1, 0xffe0d0);
     this.figure(0, 168, 186, { move: "sit" }); this.figure(1, 190, 186, { move: "sit", mem: 1 });
     const line = (at: number, str: string, y: number, c: number, k = 1) => { if (t > at) textC(fb, str, VW / 2, y, mix(0x3a2c56, c, Math.min(1, (t - at) / 40)), k, INK); };
-    line(30, "twins", 46, 0xfff0d0, 5); line(90, "you showed him the way. he remembered the rest", 84, 0xffc090);
+    line(30, "twins", 46, 0xfff0d0, 5); line(90, "you showed them the way. they remembered the rest", 84, 0xffc090);
     const mins = Math.floor(s.time / 3600), mem = ROOMS.filter(r => r.map.some(m => m.includes("*"))).length;
     line(140, `${mins} minutes   ${s.deaths} falls${mem ? `   ${s.memories.length} of ${mem} memories` : ""}${s.pats ? `   ${s.pats} pats` : ""}`, 108, PAPER);
     if (t > 200 && t % 60 < 40) textC(fb, "thank you for playing", VW / 2, 130, PAPER);

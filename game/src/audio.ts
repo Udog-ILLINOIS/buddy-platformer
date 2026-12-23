@@ -36,6 +36,7 @@ export const SFX: Record<string, () => Float32Array> = {
   finish: () => notes([[0, 1047]], sine, 14, 0.25),
   mirror: () => notes([[0, 1319], [0.06, 988], [0.12, 784], [0.18, 659]], sine, 8, 0.6),
   die: () => { let l = 0, p = 0; return render(0.4, t => { p += (420 - 800 * t) / SR; l += (noise() - l) * 0.3; return (tri(p) * 0.5 + l) * Math.exp(-t * 9); }); },
+  caught: () => sweep(0.45, 260, 520, sine, 5),
   back: () => sweep(0.22, 300, 660, sine, 9),
   press: () => { let l = 0; return render(0.22, t => { l += (noise() - l) * 0.08; return (l * 2.5 + sine(t * 110) * 0.6) * Math.exp(-t * 18); }); },
   release: () => { let l = 0; return render(0.2, t => { l += (noise() - l) * 0.08; return (l * 2 + sine(t * 80) * 0.5) * Math.exp(-t * 20); }); },
