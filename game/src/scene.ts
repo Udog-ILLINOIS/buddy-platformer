@@ -243,16 +243,6 @@ export class Scene {
     }
     for (const p of w.plats) { const x = Math.round(p.px), y = Math.round(p.py) - OY, ww = p.w * T; fb.rect(x, y, ww, 6, INK); fb.rect(x + 1, y + 1, ww - 2, 3, L.wood); fb.rect(x + 1, y, ww - 2, 1, mix(L.wood, 0xffffff, 0.45)); fb.disc(x + ww / 2, y + 7, 2, 0x807890); if (p.sig) fb.rect(x + 2, y + 2, ww - 4, 2, SIG[p.sig]); }
 
-    // his plan: a dotted line, and his outline where it ends
-    if (this.path.length > 1) {
-      const n = this.path.length;
-      this.path.forEach((p, i) => { const on = (i * 1 - t / 5) % 6; const hot = ((on % 6) + 6) % 6 < 1.2; if (i) fb.rect(Math.round(p.x) - (hot ? 1 : 0), Math.round(p.y) - OY, hot ? 2 : 1, hot ? 2 : 1, hot ? 0xffe0a0 : w.atMirror(w.bud) ? 0xc8c0ff : AMBER, hot ? 1 : 0.65); });
-      const e = this.path[n - 1], turned = w.atMirror(w.bud);
-      if (Math.hypot(e.x - w.bud.x - 5, e.y - w.bud.y - 7) > 6) {
-        const h = hero({ who: 1, move: "stand", step: 0, arm: "none", wig: 0, blink: false, look: 0, breath: 0, glad: false });
-        fb.blit(h, Math.round(e.x) - 5 - HX, Math.round(e.y) - 7 - HY - OY, { a: 0.3 + 0.08 * Math.sin(t / 12), tint: turned ? 0xd8d0ff : AMBER, flip: turned });
-      }
-    }
     for (const g of this.ghosts) fb.blit(hero(g.p), Math.round(g.x) - HX, Math.round(g.y) - HY - OY, { flip: g.f, a: g.t / 80, tint: AMBER });
 
     this.person(w.bud, 1); this.person(w.man, 0);
@@ -263,11 +253,25 @@ export class Scene {
       else if (p.r === 9) { const a = Math.min(1, k * 2.5); fb.rect(x - 2, y - 1, 2, 2, p.c, a); fb.rect(x + 1, y - 1, 2, 2, p.c, a); fb.rect(x - 2, y, 5, 2, p.c, a); fb.rect(x - 1, y + 2, 3, 1, p.c, a); fb.rect(x, y + 3, 1, 1, p.c, a); }
       else fb.rect(x, y, p.r > 1 && k > 0.4 ? 2 : 1, p.r > 1 && k > 0.4 ? 2 : 1, p.c, Math.min(1, k * 2));
     }
-    this.light();
+    this.light(); this.plan();
     for (const s of w.level.signs ?? []) this.sign(s.x * T, s.y * T - OY, s.text);
     this.overhead();
     if (this.flash) fb.rect(0, 0, VW, VH, 0xfff4d0, this.flash / 40);
     return fb;
+  }
+
+  /** What they are about to do: a dotted line, and the twin half there where it ends. Drawn after the light, or dark rooms swallow it. */
+  private plan() {
+    const fb = this.fb, w = this.world, t = this.t;
+    if (this.path.length > 1) {
+      const n = this.path.length;
+      this.path.forEach((p, i) => { const on = (i * 1 - t / 5) % 6; const hot = ((on % 6) + 6) % 6 < 1.2; if (i && [w.bud, w.man].every(b => Math.hypot(p.x - b.x - 5, p.y - b.y - 7) > 9)) fb.rect(Math.round(p.x) - 1, Math.round(p.y) - (hot ? 1 : 0) - OY, 2, hot ? 3 : 2, hot ? 0xffe0a0 : w.atMirror(w.bud) ? 0xc8c0ff : AMBER, hot ? 1 : 0.75); });
+      const e = this.path[n - 1], turned = w.atMirror(w.bud);
+      if (Math.hypot(e.x - w.bud.x - 5, e.y - w.bud.y - 7) > 6) {
+        const h = hero({ who: 1, move: "stand", step: 0, arm: "none", wig: 0, blink: false, look: 0, breath: 0, glad: false });
+        fb.blit(h.outlined(turned ? 0xd8d0ff : 0xffe0a0), Math.round(e.x) - 5 - HX, Math.round(e.y) - 7 - HY - OY, { a: 0.6 + 0.1 * Math.sin(t / 12), flip: turned });   // their own colours, half there: as one flat colour nobody knew who it was
+      }
+    }
   }
 
   private lm = new Float32Array((VW / 4) * (VH / 4 + 1));
