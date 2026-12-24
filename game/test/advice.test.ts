@@ -19,13 +19,16 @@ test("Ferry: at the blue block, jump and hold right, wherever you called them an
   }
 });
 
-test("Gusts: when they step on the red button, hold right and don't let go", () => {
-  const w = after("Gusts", "4,7 w L20 t30 R230 w 4,7 w t5 w"), start = go(w, 0);
-  let red = 0; while (!start.on("a") && red < 400) { start.step(0); red++; }
-  for (const late of [0, 8, 16, 24]) {
-    const v = go(w, red + late), falls = v.deaths;
-    for (let i = 0; i < 500 && !v.done && v.deaths === falls; i++) v.step(RIGHT);
-    assert.ok(v.done, `${late} frames after they stepped on it`);
+test("Gusts: any walk to the right gets you both over, however late you are", () => {
+  for (const walk of [20, 28, 40, 60, 95, 170]) for (const late of [0, 15, 25]) {
+    const v = after("Gusts", `6,12 w R${walk} w 3,9 t95`); v.step(0); let red = -1, green = -1;
+    for (let t = 0; t < 3000 && !v.done; t++) {
+      const m = v.man, ledge = m.y < 160 && m.x < 80, island = m.ground && m.y < 112 && m.x < 160;
+      red = v.on("a") ? red < 0 ? t : red : -1; green = v.on("b") ? green < 0 ? t : green : -1;
+      const ask = v.mode === "wait" && t % 30 === 0 ? GO : 0;
+      v.step(ledge ? red >= 0 && t >= red + late ? RIGHT : red < 0 ? ask : 0 : island ? green >= 0 && t >= green + late ? RIGHT : green < 0 ? ask : 0 : RIGHT);
+    }
+    assert.ok(v.done, `walk ${walk}, ${late} late: ${v.man.x / 16},${v.man.y / 16}`); assert.equal(v.deaths, 0);
   }
 });
 
@@ -134,8 +137,8 @@ test("Come up here: doing what the help says opens the door", () => {
 });
 
 test("Gusts: doing what the help says, up to three quarters of a second late, reaches the door", () => {
-  for (const slow of [0, 10, 20, 30, 45]) assert.ok(obey("Gusts", slow, s =>
-    /right here: press .watch., .*hold right/.test(s) ? [WATCH, 0, ...hold(RIGHT, 235), 0, WATCH, 0] : /hold left and jump/.test(s) ? [0, ...hold(LEFT | JUMP, 22)] : /hold right and jump/.test(s) ? [0, ...hold(RIGHT | JUMP, 25)] : /^press .go/.test(s) ? [GO, 0] : /^now: hold right/.test(s) ? hold(RIGHT, 700) : null).done, `${slow} frames late`);
+  for (const slow of [0, 10, 20, 30, 45]) for (const late of [0, 6, 14]) { const said: string[] = []; assert.ok(obey("Gusts", slow, (s, w) => { note(said, s, w); return (
+    /right here: press .watch., walk/.test(s) ? [WATCH, 0] : /now walk right/.test(s) ? [RIGHT] : /you are on it/.test(s) ? [...hold(RIGHT, late), 0, WATCH, 0] : /climb onto the ledge/.test(s) ? [0, ...hold(LEFT | JUMP, 22)] : /press .watch. twice/.test(s) && !/go to the floor/.test(s) ? CALL : /press .go/.test(s) ? [GO, 0] : /now hold right|now to the door/.test(s) ? [RIGHT] : /far left/.test(s) ? [LEFT] : null); }, 4000, (s, w) => w.man.x > 16 * 16 || w.man.y < 150 && w.man.x > 80 && !(w.man.ground && w.man.x < 160) ? RIGHT : 0).done, `${slow} late, ${late} on the button\n${seen(said)}`); }
 });
 
 test("Headwind: doing what the help says reaches the door, also when you stop on the button a little late", () => {
@@ -151,10 +154,9 @@ test("After you: doing what the help says lifts you to the door", () => {
     assert.ok(w.done, `${slow} ${jump} ${from} tries ${k}\n${[...new Set(said)].filter(x => !/they know the climb/.test(x)).slice(-14).join("\n")}`); }
 });
 
-test("Gusts: stop them halfway and the help says so, then waits for the boards with you", () => {
-  const w = after("Gusts", "5,12 w R230 w 4,7"); w.slow = true; w.step(GO); for (let i = 0; i < 60; i++) w.step(0); w.step(GO); const said: string[] = [];
-  for (let i = 0; i < 400; i++) { w.step(0); const s = COACH.Gusts(w) ?? ""; if (s !== said.at(-1)) said.push(s); }
-  assert.match(said.join("|"), /press .go. only once.*grown back.*press .go., once/); assert.doesNotMatch(said.join("|"), /press .watch/);
+test("Gusts: a fall costs nothing, and the winds can't be reached from below", () => {
+  const w = after("Gusts", "6,12 w R40 w 3,9 g t25 R40 t120"); assert.equal(w.deaths, 0); assert.ok(w.man.y > 190 || w.man.y < 112);
+  for (const x of [10, 11, 12, 13, 14]) { const v = after("Gusts", "t5"); v.bud.x = v.man.x = x * 16; v.bud.y = 194; v.man.y = 180; v.sig.b = 90; let top = 999; for (let i = 0; i < 90; i++) { v.sig.b = 90; v.step(i > 5 ? JUMP : 0); top = Math.min(top, v.man.y); } assert.ok(top > 112, `${x}: ${top}`); }
 });
 
 const seen = (l: string[]) => [...new Set(l)].slice(-14).join("\n"), note = (l: string[], s: string, w: World) => l.push(`${Math.round(w.man.x)},${Math.round(w.man.y)} bud ${Math.round(w.bud.x)},${Math.round(w.bud.y)} ${w.mode} ${s.slice(0, 70)}`);

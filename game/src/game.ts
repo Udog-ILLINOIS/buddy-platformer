@@ -241,7 +241,7 @@ export class Game {
     if (w.mode !== "wait") this.halt = 0; else if (going && keys & GO && this.ran < w.tape.length - 6) this.halt = 300; else if (this.halt) this.halt--;
     this.ran = w.mode === "go" ? this.ran + 1 : 0;
     if (w.mode === "watch") this.scrap = 0; else if (showing && knew >= 50 && w.tape.length <= 45 && w.tape.length * 2 <= knew && w.ev.some(e => e.t === "learned")) this.scrap = 300; else if (this.scrap) this.scrap--;
-    if (w.budDead && !held && (this.room.lead || this.room.name === "Gusts")) this.fell = 240;
+    if (w.budDead && !held && this.room.lead) this.fell = 240;
     if (this.fell) this.fell--;
     if (this.slip) this.slip--; if (this.lost) this.lost = w.mode === "watch" ? 0 : this.lost - 1;
     if (press & USE && !this.room.roof && w.mode !== "watch" && w.mode !== "go" && !w.dead && !w.budDead && w.man.ground && Math.abs(w.man.x - w.bud.x) < 18 && Math.abs(w.man.y - w.bud.y) < 6) {   // a pat on the hood
