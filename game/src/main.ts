@@ -109,7 +109,7 @@ function loop(now: number) {
   if (acc < 1000 / 60 - 0.5) return;
   while (acc >= 1000 / 60 - 0.5) { game.tick(held()); acc -= 1000 / 60; }
   acc = Math.max(0, acc);
-  sound.tick(game.zone, game.screen === "play" && game.w.mode === "go");
+  sound.tick(game.zone, game.screen === "play" && game.w.mode === "go", game.screen === "climb");
   const p = game.draw().p;
   for (let i = 0; i < p.length; i++) { const c = p[i]; out[i] = 0xff000000 | ((c & 255) << 16) | (c & 0xff00) | (c >> 16); }
   cx.putImageData(img, 0, 0);

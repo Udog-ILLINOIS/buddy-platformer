@@ -1,7 +1,6 @@
-// All sound is made here, from arithmetic: no files. Instruments are rendered once into buffers.
-//
-// The music is a call and an answer: his instrument plays a short phrase, and a bar later Buddy's
-// instrument plays it back. While Buddy performs, his part comes forward.
+// All sound is made from arithmetic: no files. Effects are here, rendered once into buffers; the music is in music.ts.
+import { Band, VOICES } from "./music.ts";
+export { VOICES };
 const SR = 44100;
 type Wave = (t: number, f: number) => number;
 const sine = (p: number) => Math.sin(p * 6.28318530718), tri = (p: number) => 1 - 4 * Math.abs(((p + 0.25) % 1) - 0.5);
@@ -12,13 +11,6 @@ export function render(sec: number, f: Wave, freq = 261.63): Float32Array {
   return o;
 }
 const noise = () => Math.random() * 2 - 1;
-export const VOICES: Record<string, () => Float32Array> = {
-  you: () => render(1.6, (t, f) => (tri(t * f) * 0.6 + sine(t * f * 2) * 0.25 * Math.exp(-t * 6) + sine(t * f * 4) * 0.12 * Math.exp(-t * 14)) * Math.exp(-t * 3.2)),
-  bud: () => render(1.8, (t, f) => (sine(t * f + 0.35 * sine(t * f * 3) * Math.exp(-t * 7)) * 0.7) * Math.exp(-t * 2.6)),
-  pad: () => render(4.6, (t, f) => (sine(t * f) + 0.5 * sine(t * f * 1.004) + 0.3 * sine(t * f * 2.002) + 0.12 * sine(t * f * 3)) * 0.35 * Math.min(1, t / 0.9) * Math.min(1, (4.6 - t) / 1.4)),
-  bass: () => render(1.4, (t, f) => (sine(t * f / 2) + 0.25 * tri(t * f / 2)) * 0.7 * Math.exp(-t * 2.4)),
-  tick: () => { let l = 0; return render(0.05, t => (l = l * 0.4 + noise() * 0.6) * Math.exp(-t * 110)); },
-};
 const sweep = (sec: number, a: number, b: number, shape: (p: number) => number, decay: number) => { let p = 0; return render(sec, t => { p += (a + (b - a) * (t / sec)) / SR; return shape(p) * Math.exp(-t * decay); }); };
 const notes = (list: [number, number][], shape: (p: number) => number, decay: number, len: number) => render(len, t => list.reduce((s, [at, f]) => s + (t >= at ? shape((t - at) * f) * Math.exp(-(t - at) * decay) * Math.min(1, (t - at) * 200) : 0), 0));
 export const SFX: Record<string, () => Float32Array> = {
@@ -79,22 +71,12 @@ const GAIN: Record<string, number> = { step: 0.12, wood: 0.17, iron: 0.17, grass
 const VARY = new Set(["jump", "jump1", "land", "step", "wood", "iron", "grass", "glass", "head", "thud", "bump", "skid", "shut", "crack", "crumble", "spring"]);   // what happens often never sounds quite the same twice
 const AIR: Record<string, number> = { rain: 0.16, gust: 0.3, breeze: 0.22 };   // these go on until the next one
 
-// per zone: beat length, key, chords (scale steps from the key) and the phrase he plays: [beat, step]
-interface Song { bpm: number; key: number; scale: number[]; chords: number[]; phrases: [number, number][][]; tick: number }
-const MAJ = [0, 2, 4, 5, 7, 9, 11], DOR = [0, 2, 3, 5, 7, 9, 10], LYD = [0, 2, 4, 6, 7, 9, 11], MIN = [0, 2, 3, 5, 7, 8, 10];
-export const SONGS: Song[] = [
-  { bpm: 76, key: 53, scale: MAJ, chords: [0, 5, 3, 4], tick: 0, phrases: [[[0, 4], [1, 2], [1.5, 3], [2, 4], [3, 7]], [[0, 5], [1, 4], [2, 2]], [[0, 5], [0.5, 7], [1, 8], [2, 7], [3, 5]], [[0, 4], [1.5, 3], [2, 1]]] },
-  { bpm: 84, key: 50, scale: DOR, chords: [0, 3, 6, 4], tick: 0.5, phrases: [[[0, 0], [0.5, 2], [1, 4], [2, 6], [2.5, 4]], [[0, 5], [1, 3], [2.5, 2]], [[0, 6], [0.5, 8], [1.5, 7], [2, 6]], [[0, 4], [1, 5], [2, 4], [3, 1]]] },
-  { bpm: 108, key: 57, scale: DOR, chords: [0, 0, 3, 4], tick: 1, phrases: [[[0, 0], [0.5, 4], [1, 2], [1.5, 4], [2, 0], [2.5, 4]], [[0, 7], [1, 6], [2, 4]], [[0, 3], [0.5, 5], [1, 7], [1.5, 5], [2, 3]], [[0, 4], [1, 6], [2, 8], [3, 7]]] },
-  { bpm: 92, key: 55, scale: LYD, chords: [0, 1, 5, 4], tick: 0.4, phrases: [[[0, 4], [0.5, 7], [1.5, 6], [2, 4]], [[0, 8], [1, 7], [2, 5], [3, 4]], [[0, 7], [1, 9], [2, 8]], [[0, 6], [0.5, 4], [1, 2], [2.5, 4]]] },
-  { bpm: 70, key: 49, scale: MIN, chords: [0, 5, 2, 6], tick: 0.3, phrases: [[[0, 7], [1, 4], [2, 2], [3, 4]], [[0, 7], [1, 9], [2, 7]], [[0, 4], [1, 6], [2, 9], [3, 6]], [[0, 8], [1.5, 6], [2.5, 3]]] },
-  { bpm: 66, key: 53, scale: MAJ, chords: [3, 4, 5, 0], tick: 0, phrases: [[[0, 7], [1, 9], [2, 11]], [[0, 8], [1, 11], [2, 10], [3, 8]], [[0, 9], [1, 7], [2, 4]], [[0, 7], [1, 4], [1.5, 3], [2, 4], [3, 7]]] },
-];
-
 export class Sound {
-  ctx: AudioContext | null = null; master!: GainNode; mus!: GainNode; fx!: GainNode; budBus!: GainNode; echo!: GainNode;
+  ctx: AudioContext | null = null; master!: GainNode; mus!: GainNode; fx!: GainNode; band: Band | null = null;
   buf = new Map<string, AudioBuffer>();
-  music = 0.6; effects = 0.8; zone = -1; next = 0; bar = 0; busy = false; duck = 1;
+  music = 0.6; effects = 0.8;
+  /** Make the instruments in the quiet before the first key, one at a time. */
+  constructor() { const go = () => { if (Band.warm()) setTimeout(go, 8); }; if (typeof window !== "undefined") setTimeout(go, 300); }
 
   /** Browsers only allow sound after a key press. */
   start() {
@@ -103,12 +85,10 @@ export class Sound {
     const c = this.ctx, lim = c.createDynamicsCompressor(); lim.connect(c.destination);
     const g = (to: AudioNode, v: number) => { const n = c.createGain(); n.gain.value = v; n.connect(to); return n; };
     this.master = g(lim, 0.9); this.mus = g(this.master, this.music); this.fx = g(this.master, this.effects);
-    const d = c.createDelay(1), fb = g(d, 0.32), lp = c.createBiquadFilter(); d.delayTime.value = 0.33; lp.frequency.value = 1800; d.connect(lp); lp.connect(fb); lp.connect(this.mus);
-    this.echo = g(d, 0.35); this.budBus = g(this.mus, 0.4); this.budBus.connect(this.echo);
-    for (const set of [VOICES, SFX]) for (const [k, f] of Object.entries(set)) { const s = f(), b = c.createBuffer(1, s.length, SR); b.getChannelData(0).set(s); this.buf.set(k, b); }
-    this.next = c.currentTime + 0.1;
+    for (const [k, f] of Object.entries(SFX)) { const s = f(), b = c.createBuffer(1, s.length, SR); b.getChannelData(0).set(s); this.buf.set(k, b); }
+    this.band = new Band(c, this.mus);
   }
-  setVolumes(music: number, effects: number) { this.music = music; this.effects = effects; if (this.ctx) { this.mus.gain.value = music; this.fx.gain.value = effects; } }
+  setVolumes(music: number, effects: number) { this.music = music; this.effects = effects; if (this.ctx) { this.mus.gain.setTargetAtTime(music, this.ctx.currentTime, 0.03); this.fx.gain.value = effects; } }
   private play(k: string, at: number, rate: number, vol: number, to: AudioNode, pan = 0) {
     const c = this.ctx!, s = c.createBufferSource(), g = c.createGain(); s.buffer = this.buf.get(k)!; s.playbackRate.value = rate; g.gain.value = vol;
     s.connect(g); if (pan) { const p = c.createStereoPanner(); p.pan.value = pan; g.connect(p); p.connect(to); } else g.connect(to); s.start(at);
@@ -125,30 +105,13 @@ export class Sound {
   film(k: string, vol: number) {
     const c = this.ctx; if (!c) return;
     const hush = (but: string) => { for (const [n, g] of this.airs) if (n !== but) g.gain.setTargetAtTime(0, c.currentTime, 0.25); };
-    if (k === "") { hush(""); return; }
-    if (k[0] === "@") { const [voice, m] = k.slice(1).split(" "); this.play(voice, c.currentTime, 2 ** ((+m - 60) / 12), vol, voice === "bud" ? this.mus : this.mus, voice === "bud" ? 0.3 : voice === "you" ? -0.3 : 0); if (voice !== "bass") this.play(voice, c.currentTime, 2 ** ((+m - 60) / 12), vol * 0.35, this.echo, 0); return; }
+    if (k === "") { hush(""); this.band?.endFilm(); return; }
+    if (k[0] === "@") { const [voice, m] = k.slice(1).split(" "); this.band?.cue(voice, +m, vol); return; }
     if (AIR[k] === undefined) { this.play(k, c.currentTime, k === "step" ? 0.9 + Math.random() * 0.2 : 1, (GAIN[k] ?? 0.32) * vol, this.fx); return; }
     hush(k); let g = this.airs.get(k);
     if (!g) { g = c.createGain(); g.gain.value = 0; g.connect(this.fx); const s = c.createBufferSource(); s.buffer = this.buf.get(k)!; s.loop = true; s.loopStart = 0.01; s.loopEnd = s.buffer.duration - 0.012; s.connect(g); s.start(); this.airs.set(k, g); }
     g.gain.setTargetAtTime(AIR[k] * vol, c.currentTime, 0.2);
   }
-  /** Keep the music a little ahead. Call every frame. */
-  tick(zone: number, performing: boolean) {
-    const c = this.ctx; if (!c || c.state !== "running") return;
-    if (zone !== this.zone) { this.zone = zone; this.bar = 0; this.next = Math.max(this.next, c.currentTime + 0.15); }
-    this.budBus.gain.setTargetAtTime(performing ? 1 : 0.42, c.currentTime, 0.15);
-    if (zone < 0) return;
-    if (this.next < c.currentTime - 0.5) this.next = c.currentTime + 0.1;   // the tab was asleep
-    while (this.next < c.currentTime + 0.35) { this.playBar(SONGS[zone], this.bar++, this.next); this.next += (60 / SONGS[zone].bpm) * 4; }
-  }
-  private playBar(s: Song, bar: number, at: number) {
-    const beat = 60 / s.bpm, hz = (step: number, oct = 0) => 2 ** ((s.key + s.scale[((step % 7) + 7) % 7] + 12 * (Math.floor(step / 7) + oct) - 60) / 12);
-    const ch = s.chords[Math.floor(bar / 2) % s.chords.length], half = bar % 2, sect = Math.floor(bar / 16) % 3;
-    if (!half) for (const [i, n] of [0, 2, 4].entries()) this.play("pad", at, hz(ch + n), 0.13, this.mus, (i - 1) * 0.4);
-    this.play("bass", at, hz(ch, -1), 0.34, this.mus); this.play("bass", at + beat * 2.5, hz(ch + (half ? 4 : 0), -1), 0.2, this.mus);
-    for (let i = 0; i < 8; i++) if (s.tick && (i % 2 || s.tick > 0.8)) this.play("tick", at + i * beat / 2, i % 4 === 2 ? 0.8 : 1.2, 0.1 * s.tick, this.mus, i % 2 ? 0.3 : -0.3);
-    if (sect === 2 && bar % 4 < 2) return;     // let it breathe
-    const ph = s.phrases[Math.floor(bar / 2) % s.phrases.length];
-    for (const [b, n] of ph) this.play(half ? "bud" : "you", at + b * beat, hz(n, half ? 1 : 0), half ? 0.3 : 0.24, half ? this.budBus : this.mus, half ? 0.25 : -0.25);
-  }
+  /** Keep the music going. Call every frame. run: a light beat and a quicker pace, for the endless climb. */
+  tick(zone: number, performing: boolean, run = false) { if (this.ctx?.state === "running") this.band?.tick(zone, performing, run); }
 }
