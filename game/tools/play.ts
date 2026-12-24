@@ -46,9 +46,10 @@ for (const [k, n] of s.log) if (k < 0) { const q = g.night; if (q && think && !q
   g.tick(k); t++; if (g.room.id !== was) { done.push(`${was} at ${(t / 60).toFixed(0)}s`); was = g.room.id; }
   if (at.has(t)) { const f = new Fb(384, 216, 0); f.copy(g.draw()); strip.push(f); }
 }
-const big = g.draw(), out = new Fb(768, 432 + 146, 0x101010);
+// a white bar between the game and the strip: players took the small pictures for rooms below the floor
+const big = g.draw(), out = new Fb(768, 432 + 156, 0xf0f0f0);
 for (let y = 0; y < 432; y++) for (let x = 0; x < 768; x++) out.set(x, y, big.get(x >> 1, y >> 1));
-strip.slice(-6).forEach((f, q) => { for (let y = 0; y < 72; y++) for (let x = 0; x < 254; x++) out.set((q % 3) * 257 + x, 434 + Math.floor(q / 3) * 73 + y, f.get(Math.floor(x * 384 / 254), Math.floor(y * 3))); });
+strip.slice(-6).forEach((f, q) => { for (let y = 0; y < 72; y++) for (let x = 0; x < 254; x++) out.set((q % 3) * 257 + x, 442 + Math.floor(q / 3) * 73 + y, f.get(Math.floor(x * 384 / 254), Math.floor(y * 3))); });
 s.since = total; s.solved = g.save.solved; s.cleared = done; writeFileSync(file, JSON.stringify(s)); png(out, file.replace(/\.json$/, ".png"), 1);
 const n = Object.values(g.save.notes).reduce((a, b) => ({ falls: a.falls + b.falls, lessons: a.lessons + b.lessons, hints: a.hints + b.hints, resets: a.resets + b.resets, undos: a.undos + b.undos }), { falls: 0, lessons: 0, hints: 0, resets: 0, undos: 0 });
 console.log(JSON.stringify({ screen: g.screen, showing: g.screen === "play" ? g.room.name : "", played: `${(total / 60).toFixed(0)}s`, moves: s.calls, cleared: done, ...n, picture: file.replace(/\.json$/, ".png") }));

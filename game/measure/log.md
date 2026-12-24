@@ -45,3 +45,4 @@
 | 12-24 03:58 | night | doors touching a wall (their frame looks cut off) | 378 of 900 floors | 181 of 900, the rest have no room to move | kept |
 | 12-24 04:01 | night | the tower remembers the last 48 solved floors, keeps away from them and brings the bigger ideas down; tonight's tower doesn't | climb 2 of ten floors: 28% solved before, 64% only known ideas (original 81%, 81%) | 0%, 17%; 600 of 600 remembered floors solve; 7.2 s a floor becomes 8.3 | kept, blind test follows |
 | 12-24 04:02 | night | the same idea in ten floors costs more each time | commonest idea 2.4 times | 1.5 times | kept |
+| 12-24 04:08 | night | "slices of other rooms under the floor" (4 blind players) | a fault in the play tool's picture, not in the game | white bar between the game and the strip | tool fixed |
