@@ -84,7 +84,7 @@ export const COACH: Record<string, (w: World) => string | null> = {
   },
   "Leg up": w => w.mode === "watch" ? "stand still and press [watch] again." : w.bud.x > 180 && w.bud.x > 0 ? "now jump on their head, and from there up the wall." : "too high for one jump. stand by the wall and press [watch] twice to call your twin.",
   "The top shelf": w => {   // only for whoever is still down there after a few tries
-    if (!stuck(w) || w.man.y < 110) return null;
+    if (!stuck(w) || w.man.y < 110 || w.man.x > 8 * 16) return null;
     if (called(w) && jumps(w)) return CAME;
     if (w.mode === "watch") return "one high jump: hold [jump]. when you have landed, press [watch].";
     if (!jumps(w)) return w.tape.length ? "they know a walk, not a jump. stand by the wall, press [watch], jump once, press [watch]." : "their head isn't high enough. unless they jump too. show them: stand by the wall and press [watch].";
