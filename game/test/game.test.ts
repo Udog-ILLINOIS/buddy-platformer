@@ -7,7 +7,7 @@ import { TALK } from "../src/story.ts";
 import { PHOTOS } from "../src/photos.ts";
 import { HINTS, COACH, HOW } from "../src/hints.ts";
 import { wrap } from "../src/scene.ts";
-import { DOWN, LEFT, RIGHT, USE, WATCH } from "../src/sim.ts";
+import { DOWN, GO, LEFT, RIGHT, USE, WATCH } from "../src/sim.ts";
 import { Player } from "./solver.ts";
 
 const cuts: string[] = [];
@@ -121,4 +121,12 @@ test("a long lesson replaced by a few steps: it says so, and rewind brings it ba
   hold(0, 20); tap(g, WATCH); hold(LEFT, 15); tap(g, WATCH);
   assert.ok(g.w.tape.length <= 45); assert.ok(g.scrap > 0); g.draw();
   for (let i = 0; i < 60 && g.w.tape.length !== long; i++) g.tick(UNDO); g.tick(0); assert.equal(g.w.tape.length, long); assert.equal(g.scrap, 0);
+});
+
+test("a second [go] halfway: it says that you stopped them", () => {
+  const g = new Game(fresh(), host), hold = (k: number, n: number) => { for (let i = 0; i < n; i++) g.tick(k); };
+  g.enter(ROOMS.find(r => r.name === "Wait for me")!); hold(0, 300);
+  tap(g, WATCH); hold(RIGHT, 80); tap(g, WATCH); hold(0, 10);
+  tap(g, GO); hold(0, 20); assert.equal(g.halt, 0); tap(g, GO); assert.ok(g.halt > 0); g.draw();
+  tap(g, GO); assert.equal(g.halt, 0); hold(0, 200); assert.equal(g.w.mode, "wait"); assert.equal(g.halt, 0);
 });
