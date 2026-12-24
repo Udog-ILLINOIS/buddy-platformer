@@ -31,11 +31,11 @@ Columns are explained at the top of tools/measure/rooms.ts.
 | 5-5 There and back | 89 | 10.8 | 11 | 26% | 11 | 96% | - | 1.0 | 0.67 4-4 | 10 | - | 100% |
 | 6-1 It used to be here | 83 | 5.6 | 7 | 43% | - | 100% | 16 | 3.7 | 0.29 5-2 | 27 | 15 | 100% |
 | 6-2 After you | 68 | 8.9 | 7 | 43% | 9 | 63% | - | 0.3 | 0.60 2-6 | 6 | - | 100% |
-| 6-3 One more thing | 77 | 13.2 | 8 | 43% | 10 | 46% | - | 2.7 | 0.64 5-5 | 0 | - | 67% |
+| 6-3 One more thing | 82 | 12.5 | 8 | 44% | 10 | 63% | - | 2.7 | 0.64 5-5 | 0 | - | 50% |
 | 6-4 Keep up | 87 | 5.3 | 8 | 26% | - | 100% | 16 | 3.7 | 0.25 5-2 | 27 | 2 | 100% |
 | 6-5 The roof | 0 | 0.0 | 0 | 0% | - | 100% | - | 0.0 | 0.00  | 0 | - | 100% |
 
-mean score 87.8, lowest 68, works first time 93%, waiting 27%
+mean score 88.0, lowest 68, works first time 93%, waiting 27%
 
 how hard, room by room:
 ```
@@ -66,7 +66,7 @@ how hard, room by room:
 5-5  ########### 10.8
 6-1  ###### 5.6
 6-2  ######### 8.9
-6-3  ############# 13.2
+6-3  ############# 12.5
 6-4  ##### 5.3
 ```
-(30s; slowest 4-3 15s, 4-2 12s, 6-3 10s, 3-2 5s)
+(28s; slowest 4-3 14s, 4-2 11s, 6-3 9s, 3-2 5s)
