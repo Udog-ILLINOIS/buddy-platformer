@@ -340,6 +340,7 @@ export class Game {
     const fb = this.fb, p = PHOTOS.find(x => x.room === this.shot.room); if (!p) return;
     const t = 420 - this.shot.t, e = Math.min(1, t / 24, this.shot.t / 24), k = 1 - (1 - e) ** 3, x = Math.round((VW - PW) / 2), y = Math.round(-PH - 30 + k * (PH + 80));
     const ls = wrap(p.line, PW + 20, this.scene.keys), h = ls.length * 9 + 6; fb.rect(x - 12, y + PH + 12, PW + 24, h, INK, 0.88); ls.forEach((l, i) => textC(fb, l, x + PW / 2, y + PH + 16 + i * 9, PAPER)); print(fb, p.room, x, y);
+    if (t > 90) { const s = "[jump]"; rich(fb, s, Math.round(x + PW / 2 - richW(s, this.scene.keys) / 2), y + PH + 16 + h, this.scene.keys, DIM); }
   }
   /** The album, one page at a time. */
   private drawPhotos() {
@@ -394,7 +395,7 @@ export class Game {
     const line = (at: number, str: string, y: number, c: number, k = 1) => { if (t > at) textC(fb, str, VW / 2, y, mix(0x3a2c56, c, Math.min(1, (t - at) / 40)), k, INK); };
     line(30, "twins", 46, 0xfff0d0, 5); line(90, "you showed them the way. they remembered the rest", 84, 0xffc090);
     const mins = Math.floor(s.time / 3600), mem = ROOMS.filter(r => r.map.some(m => m.includes("*"))).length;
-    line(140, `${mins} minute${mins === 1 ? "" : "s"}   ${s.deaths} falls${mem && s.memories.length ? `   ${s.memories.length} of ${mem} memories` : ""}${s.pats ? `   ${s.pats} pats` : ""}`, 108, PAPER);
+    line(140, `${mins} minute${mins === 1 ? "" : "s"}   ${s.deaths} fall${s.deaths === 1 ? "" : "s"}${mem && s.memories.length ? `   ${s.memories.length} of ${mem} memories` : ""}${s.pats ? `   ${s.pats} pats` : ""}`, 108, PAPER);
     if (t > 200 && t % 60 < 40) textC(fb, "thank you for playing", VW / 2, 130, PAPER);
   }
 }

@@ -67,3 +67,5 @@
 | 12-24 02:52 | rooms | round 7, floor 6 (1 new player, agent): all cleared, no hints, no falls | "One more thing" 8; "Keep up" 23 calls; "After you" 29 calls | 9 of 10; 6 calls, 5 of 10; 15 calls, 7 of 10 | kept |
 | 12-24 02:52 | rooms | "After you": players tried to show a jump straight across, which missed by a hair: a wall now says it isn't the way | 5 restarts | see round 8 | kept for now |
 | 12-24 02:52 | pictures | marks at both ends of the place where a mirror works; the wave key shows after 7 s, not 11 | "invisible" | see round 8 | kept for now |
+| 12-24 02:54 | rooms | round 7, floors 5 and 6 (1 new player, agent): all cleared, no hints | "After you" 7, "The copying game" 7, 7, 3, 7 | 8 (5 calls), 7 (with the gap) of 10; seven of nine puzzle rooms 7 or 8 | kept |
+| 12-24 02:54 | pictures | floor that isn't there yet is a dashed line in its button's colour | "nothing shows what the red button controls" (2 players) | see round 8 | kept for now |

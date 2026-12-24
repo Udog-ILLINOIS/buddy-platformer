@@ -156,7 +156,9 @@ export class Scene {
       if (GATE[ch]) {
         const s = GATE[ch], col = SIG[s], bridge = ch <= "9", open = this.gate[s], vis = bridge ? open : 1 - open;
         if (bridge) {
-          fb.frame(x, y, T, T, mix(L.sky[1], col, 0.35));
+          fb.frame(x, y, T, T, mix(L.sky[1], col, 0.35)); fb.rect(x, y, T, T, INK, 0.35 * (1 - open));
+          for (let q = 1; q < T; q += 5) fb.rect(x + q, y, 3, 2, col, 1 - open);   // a dashed floor in its button's colour, with its dots
+          if (w.cell(c - 1, r) !== ch) pips(fb, x + 8, y + 6, s);
           if (vis > 0.05) { const h = Math.round(T * vis); fb.rect(x, y, T, h, mix(col, INK, 0.35)); fb.rect(x, y, T, 2, mix(col, 0xffffff, 0.3)); }
         } else {
           const above = w.cell(c, r - 1) === ch;
