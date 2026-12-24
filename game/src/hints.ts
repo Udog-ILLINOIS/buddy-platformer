@@ -91,8 +91,8 @@ export const COACH: Record<string, (w: World) => string | null> = {
   "Kite": w => {
     if (!stuck(w) || w.on("a")) return null;
     const b = w.bud, up = b.y < 125, wind = w.on("b");
-    if (w.mode === "watch") return called(w) && w.tape.length > 99 ? CAME : w.tape.length < 100 ? "they are watching: one long walk to the right. then press [watch]." : null;
-    if (w.tape.length < 100) return w.man.y > 180 && w.man.x < 9 * 16 ? "right here: press [watch], hold right for three seconds, press [watch]." : "they need a long walk. show it down on the floor: start on the left.";
+    if (w.mode === "watch") return called(w) && w.tape.length > 99 ? CAME : w.tape.length < 100 ? w.bud.y < 180 || w.bud.x > 9 * 16 ? "not from here: press [watch], and go down to the floor on the far left first." : "they are watching: one long walk to the right. then press [watch]." : null;
+    if (w.tape.length < 100) return w.man.y > 180 && w.man.x < 9 * 16 ? "right here: press [watch], hold right for three seconds, press [watch]." : "first go down to the floor, to the far left. there you show them one long walk.";
     if (!up) return w.man.y < 100 && w.man.x < 6 * 16 ? "right here: press [watch] twice. they come up, and still know the walk." : "they know the walk. climb to the top left, and press [watch] twice there.";
     if (b.x < 7 * 16) return wind ? "you are their wind. press [go]: they walk into it, and fly." : "now go down and stand on the green button. it is their wind.";
     if (b.x < 9.5 * 16) return wind ? w.mode === "go" ? null : "press [go] again." : "back onto the green button: they have to rise over the wall.";
