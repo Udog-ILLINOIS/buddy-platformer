@@ -12,6 +12,7 @@ export const TALK: Record<string, Line[]> = {
   "The cookie jar": [[1, "what was her name?"], [0, "grandma. just grandma."]],
   "Right on time": [[1, "now?"], [0, "wait for it."]],
   "Up the clock": [[1, "she gave me the bigger slice."], [0, "...she did."]],
+  "Same steps": [[1, "what's under the floor?"], [0, "the big weights. we weren't allowed."]],
   "Wait for me": [[1, "did you ever leave without me?"], [0, "i counted to three. always."]],
   "Gusts": [[1, "are you up there?"], [0, "right above you."]],
   "Kite": [[1, "higher!"], [0, "hold on, i have the string."]],
