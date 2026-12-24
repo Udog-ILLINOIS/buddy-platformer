@@ -5,7 +5,7 @@ floors 360  solvable 100.0%  can be left alone 0 of 36 (search gave up on 0)  so
 two towers, floors 1 to 15: the same kind on the same floor 18.0%, kinds in common 45.6%
 climb 1, 2, 3, 4 of ten floors: a kind solved before 0.0% 0.0% 0.8% 15.7%, only ideas met before 2.0% 15.8% 52.0% 58.0%
 expressive range: climb 0.39 ±0.26  built 0.16 ±0.11  kinds 4.90 ±1.89  secs 8.45 ±2.83  boxes filled 77
-climber        floors p10/median/p90   minutes median   lamp under 25%   choices a minute   never ends   first under half on floor
+climber        floors p10/median/p90   minutes median   lamp under 25%   choices a minute   top reached  first under half on floor
 first night    3 / 5 / 7               4.8              11.4%            3.4                0.0%         4
 knows it       8 / 9 / 14              3.7              13.2%            7.6                0.0%         8
 good           18 / 24 / 33            7.0              14.0%            11.3               0.0%         10

@@ -96,7 +96,7 @@ else {
   console.log(`expressive range: ${(["climb", "built", "kinds", "secs"] as const).map(sd).join("  ")}  boxes filled ${bins.size}`);
   // runs
   const seeds = [...by.values()], res = CLIMBERS.map((c, ci) => ({ c, runs: Array.from({ length: RUNS }, (_, i) => climb(c, seeds[i % seeds.length], rnd(i * 7919 + ci * 13 + 1), { fly: "sensible", from: i % seeds.length + 1 })) }));
-  console.log("climber        floors p10/median/p90   minutes median   lamp under 25%   choices a minute   never ends   first under half on floor");
+  console.log("climber        floors p10/median/p90   minutes median   lamp under 25%   choices a minute   top reached   first under half on floor");
   for (const { c, runs } of res) { const fl = runs.map(x => x.n), T = runs.reduce((a, x) => a + x.t, 0); console.log(`${c.name.padEnd(14)} ${[0.1, 0.5, 0.9].map(q => pct(fl, q)).join(" / ").padEnd(23)} ${(pct(runs.map(x => x.t), 0.5) / 3600).toFixed(1).padEnd(16)} ${p1(runs.reduce((a, x) => a + x.low, 0) / T).padEnd(16)} ${(runs.reduce((a, x) => a + x.dec, 0) / (T / 3600)).toFixed(1).padEnd(18)} ${p1(fl.filter(n => n >= N).length / fl.length).padEnd(12)} ${pct(runs.map(x => x.onset), 0.5)}`); }
   const sep = res.slice(1).map((r, i) => { let w = 0; for (const a of r.runs) for (const b of res[i].runs) w += a.n > b.n ? 1 : a.n === b.n ? 0.5 : 0; return p1(w / RUNS / RUNS); });
   console.log(`skill: the stronger of two neighbours gets higher in ${sep.join(", ")} of pairs (50% = luck)`);

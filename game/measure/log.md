@@ -138,3 +138,4 @@
 | 12-24 06:41 | night | two new agents on the last version, new towers | first climb 8, 7; third climb wished 6, 5 | last two versions together 5.75 (4 players), against 6.3 at best and 4.3 at worst: no gain, stopped | - |
 | 12-24 06:41 | night | the first floor's banner stayed all floor; the match message ended within one move | - | gone after 15 s; five seconds instead of three | kept |
 | 12-24 06:41 | night | the climber who makes no mistakes now never ends in 14.8% of runs (7 to 8% before) | simulated only, morning is floor 25 | left as it is | open |
+| 24 Dec 07:32 | night | "a flawless climber never ends in 14.8% of climbs": the simulation stopped at floor 45 | 14.8% with 45 floors | 0% with 70 floors, median 42, best tenth 48 | nothing wrong with the climb; the column now says what it counts |
