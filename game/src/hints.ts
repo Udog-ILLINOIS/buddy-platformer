@@ -61,7 +61,7 @@ export const COACH: Record<string, (w: World) => string | null> = {
       if (called(w) && w.tape.length >= 100) return CAME;
       if (w.mode === "watch") return w.man.y < 128 ? "hold right against the blue glass for two seconds, then press [watch]." : null;
       if (w.tape.length < 100) return "climb the planks on the left, up to the blue glass. press [watch] there and hold right: the glass stops you, not them.";
-      if (w.bud.y > 128) return "they know the walk. call them up by the blue glass: press [watch] twice there.";
+      if (w.bud.y > 128) return "they know the walk. first climb up to the blue glass, then press [watch] twice there.";
       return "they are in place. go down and stand on the ledge under the boards, then press [go].";
     }
     return w.frame > 300 && w.mode !== "go" && w.man.y > 128 && w.man.y < 150 && w.man.x > 14 * 16 && w.man.x < 18 * 16 ? "the boards only give way under someone's feet, up there." : null;
@@ -71,7 +71,7 @@ export const COACH: Record<string, (w: World) => string | null> = {
     if (called(w) && w.tape.length >= 120) return CAME;
     if (w.mode === "watch") return w.man.y > 160 ? "hold right for three seconds, into the green door too. then press [watch]." : null;
     if (w.tape.length < 120) return "bottom left: press [watch] and hold right for three seconds, even against the green door.";
-    if (w.bud.y < 160) return "their button is down there. call them at the bottom left: press [watch] twice.";
+    if (w.bud.y < 160) return w.man.y > 160 && w.man.x < 64 ? "right here: press [watch] twice. they come, and still know the walk." : "their button is at the bottom. first go down to the bottom left, then press [watch] twice there.";
     return w.on("b") ? "you hold their door open. press [go]." : "climb up and stand on the green button: it opens their door. then press [go].";
   },
   "Dress rehearsal": w => {
