@@ -292,7 +292,10 @@ export class World {
       for (const x of [b.x + 1, b.x + b.w - 1]) {
         const c = Math.floor(x / T), i = r * this.cols + c, ch = this.cell(c, r);
         if ((ch === "c" || ch === "j") && !this.crumble.has(i)) { this.crumble.set(i, ch === "j" ? PH.crumbleSlow : PH.crumble); this.emit("crack", c * T + 8, r * T); }
-        if ((ch === "i" || ch === "j") && !this.seen.has(i)) { this.seen.add(i); this.emit("reveal", c * T + 8, r * T); }
+        if ((ch === "i" || ch === "j") && !this.seen.has(i)) {   // a foot on it shows all of it: you should know where to jump from
+          let q = c; while (this.cell(q - 1, r) === ch) q--;
+          for (; this.cell(q, r) === ch; q++) { this.seen.add(r * this.cols + q); this.emit("reveal", q * T + 8, r * T); }
+        }
         if (ch === "#" || ch === "-") firm = true;
       }
       if (firm && this.solidish(b)) { b.safeX = b.x; b.safeY = b.y; }
