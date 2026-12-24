@@ -8,6 +8,7 @@ export const TALK: Record<string, Line[]> = {
   "Amber": [[1, "did i like it here?"], [0, "you loved it."]],
   "Dress rehearsal": [[1, "my feet know this. i don't."]],
   "Again": [[1, "what was her name?"], [0, "grandma. just grandma."]],
+  "Side by side": [[1, "you walk too fast."], [0, "you always said that."]],
   "Elevator": [[1, "she gave me the bigger slice."], [0, "...she did."]],
   "Wait for me": [[1, "did you ever leave without me?"], [0, "i counted to three. always."]],
   "Let go": [[1, "i let go first. didn't i?"], [0, "you remember that?"]],
