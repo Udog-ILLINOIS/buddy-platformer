@@ -47,7 +47,7 @@ export const COACH: Record<string, (w: World) => string | null> = {
     if (w.mode === "watch") return w.on("a") ? "you are on the button. press [watch] to stop." : "they are watching: go all the way up to the red button.";
     return w.tape.length < 40 ? "calling them is not enough: show them the way. press [watch], go up to the red button, press [watch]." : stuck(w) ? "press [watch] twice where your lesson started, then [go], and wait at the red gate." : null;
   },
-  "Amber": w => (stuck(w) || w.frame > 900) && w.tape.length < 26 && w.mode === "wait" ? "stand by the door on the left. press [watch], walk right up to the amber, press [watch]." : stuck(w) && w.tape.length > 25 && w.mode === "wait" && w.bud.on !== 0 ? "stand at the edge of the amber and press [watch] twice: they come, and still know the walk. then press [go]." : w.deaths ? "you fall through amber glass, your twin doesn't. show them the same walk where you can walk it." : "only your twin can stand on amber glass. you fall through it.",
+  "Amber": w => (stuck(w) || w.frame > 900) && w.tape.length < 26 && w.mode === "wait" ? w.man.x > 9.5 * 16 ? "they need a longer walk. first go back to the door on the left." : "right here: press [watch], walk right up to the amber, press [watch]." : stuck(w) && w.tape.length > 25 && w.mode === "wait" && w.bud.on !== 0 ? "stand at the edge of the amber and press [watch] twice: they come, and still know the walk. then press [go]." : w.deaths ? "you fall through amber glass, your twin doesn't. show them the same walk where you can walk it." : "only your twin can stand on amber glass. you fall through it.",
   "Understudy": w => {
     if (w.bud.on === 0) return "you stood in their way. call them again, then step aside before you press [go].";
     if (!stuck(w) || w.mode === "go" || w.on("a")) return null;
@@ -85,8 +85,8 @@ export const COACH: Record<string, (w: World) => string | null> = {
   "Ferry": w => {
     if (!stuck(w)) return w.frame < 900 ? "blue glass is the opposite of amber: it holds you, but not your twin." : null;
     if (called(w) && w.tape.length >= 50) return CAME;
-    if (w.mode === "watch") return "they are watching: one long walk right, up to the amber. then press [watch].";
-    if (w.tape.length < 50) return "show them a long walk: press [watch] far on the left, walk right up to the amber.";
+    if (w.mode === "watch") return w.bud.x > 4 * 16 ? "not from here: press [watch], and go back to the far left first." : "they are watching: one long walk right, up to the amber. then press [watch].";
+    if (w.tape.length < 50) return (w.man.x > 4 * 16 ? "they need a longer walk. first go back to the far left." : "right here: press [watch], walk right up to the amber, press [watch].");
     return w.man.on === 1 ? w.mode === "go" ? "at the blue block: jump, and hold right." : "press [go] and stand still. when you reach the blue block: jump, and hold right." : "at the edge of the amber press [watch] twice: they come, and still know the walk. then jump on their head.";
   },
   "Let go": w => w.man.y < 150 ? null : "wind lifts you and holds you up. this one blows only while someone stands on the button.",
