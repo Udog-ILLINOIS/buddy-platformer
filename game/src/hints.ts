@@ -22,6 +22,9 @@ const time = (w: World) => w.frame + w.before;
 const stuck = (w: World) => time(w) > 1500 || w.loops > 2 || w.deaths > 2 || time(w) > 900 && !w.tape.length;
 /** Only called over, nothing shown yet, and they know the right thing already. */
 const called = (w: World) => w.mode === "watch" && !w.rec.some(k => k);
+/** Where the dotted line ends, worked out only when something moved. */
+let endKey = "", endAt: { x: number; y: number } | undefined;
+const endOf = (w: World) => { const k = `${w.level.id} ${Math.round(w.bud.x)} ${Math.round(w.bud.y)} ${w.tape.length}`; if (k !== endKey) { endKey = k; endAt = w.preview().at(-1); } return endAt; };
 const CAME = "they came, and still know it. press [watch] again.";
 const onButton = (w: World, c: string) => w.buttons.some(b => b.c === c && w.bud.x + 10 > b.x * 16 && w.bud.x < b.x * 16 + 16 && Math.abs(w.bud.y + 14 - (b.y + 1) * 16) < 3);
 
@@ -52,8 +55,12 @@ export const COACH: Record<string, (w: World) => string | null> = {
   "Understudy": w => {
     if (w.bud.on === 0) return "you stood in their way. call them again, then step aside before you press [go].";
     if (!stuck(w) || w.mode === "go" || w.on("a")) return null;
-    if (called(w) && jumps(w) > 1) return CAME;
-    if (w.mode === "watch") return "they are watching: climb both wooden steps. on top, press [watch].";
+    if (w.mode === "watch") return called(w) && jumps(w) > 1 ? CAME : "they are watching: climb both wooden steps. on top, press [watch].";
+    if (jumps(w) > 1 && w.bud.y > 180 && w.bud.x > 9 * 16) {   // called over: what does the dotted line say?
+      const e = endOf(w);
+      if (e && w.cell(Math.floor(e.x / 16), Math.floor(e.y / 16)) === "a") return Math.abs(w.man.x - w.bud.x) < 14 ? "the dotted line ends on the button. step back to the left, and press [go]." : "the dotted line ends on the button. press [go].";
+      if (e) return e.x < 20.5 * 16 && w.bud.x < 15.4 * 16 ? "see the dotted line? it doesn't reach the button. go a little further right, and press [watch] twice there." : "see the dotted line? it misses the button. go a little to the left, and press [watch] twice there.";
+    }
     return jumps(w) < 2 ? "they have to see the climb: press [watch] in front of the wooden steps, then climb both." : "stand on the floor just right of the wooden steps and press [watch] twice: they come, and still know the climb. then step aside and press [go].";
   },
   "Right on time": w => {
@@ -92,10 +99,11 @@ export const COACH: Record<string, (w: World) => string | null> = {
     return w.bud.y > 180 && Math.abs(w.bud.x - 163) < 14 ? "they hold the red door. climb up on the left and go through it." : red ? "right here: press [watch] twice. they come, and still know the way." : "first go and stand on the red button, then press [watch] twice there.";
   },
   "Break a leg": w => {
-    if ([...w.crumble.values()].some(k => k < 0)) return "the hole closes again after a few seconds.";
+    if ([...w.crumble.values()].some(k => k < 0)) return "the hole closes again after a few seconds. be on the ledge right under it when they walk over.";
     if (stuck(w) && w.mode !== "go") {
       if (called(w) && w.tape.length >= 100) return CAME;
       if (w.mode === "watch") return w.man.y < 128 ? "hold right against the blue glass for two seconds, then press [watch]." : null;
+      if (w.tape.length > 24 && w.bud.y < 128 && w.bud.x > 17.5 * 16) return w.man.y < 128 && w.man.x < 7 * 16 ? "right here: press [watch] twice. they come back, and still know the walk." : "they are past the boards already. climb up to the blue glass again, and press [watch] twice there.";
       if (w.tape.length > 24 && w.bud.y < 128 && w.bud.x > 8 * 16) return "they are up there, on their way. go down, stand on the ledge under the boards, and press [go] until the boards break.";
       if (w.tape.length < 100) return w.man.y < 128 && w.man.x > 4 * 16 && w.man.x < 7 * 16 ? "right here: press [watch], hold right for two seconds though the glass stops you, press [watch]." : w.man.x > 6 * 16 && w.man.y > 128 ? "you can't break the boards from below. go back to the far left, and climb the planks." : "climb the planks on the left, up to the blue glass. press [watch] there and hold right: the glass stops you, not them.";
       if (w.bud.y > 128) return "they know the walk. first climb up to the blue glass, then press [watch] twice there.";
