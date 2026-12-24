@@ -62,17 +62,13 @@ const blowsNext = (w: World, c: string) => {
   return nextIs;
 };
 const SPOTS = [10, 10.5, 11, 11.5, 12, 12.5].map(t => t * 16);
-/** After you: where would they have to stand to climb over you, on the lift, onto the amber ledge? Tried out once per lesson. */
-const onLedge = (e?: { x: number; y: number }) => !!e && e.y < 150 && e.x > 16.7 * 16 && e.x < 19.2 * 16;
-let ledgeKey = "", ledgeAt: number | null = null;
-const callAt = (w: World): number | null => {
-  const key = String(w.tape); if (key === ledgeKey) return ledgeAt; ledgeKey = key; ledgeAt = null; const good: number[] = [];
-  for (let x = 11 * 16 + 2; x < 13.4 * 16; x += 4) {
-    const v = w.clone(); v.budDead = 0; v.mode = "wait"; v.bud.x = x; v.bud.y = 12 * 16 + 1; v.man.x = 14 * 16 + 3; v.man.y = 11 * 16 + 1; v.bud.vx = v.bud.vy = v.man.vx = v.man.vy = 0;
-    for (let i = 0; i < 8; i++) v.step(0);
-    if (onLedge(v.preview().at(-1))) good.push(x); else if (good.length) break;
-  }
-  return ledgeAt = good.length ? good[good.length >> 1] : null;
+/** After you: with you on the lift, how many [go]s take them from where they stand over your head to the button? 0: never. Tried out once per lesson and place. */
+let overOf = ""; const over = new Map<number, number>();
+const overHead = (w: World, x = w.bud.x): number => {
+  const key = String(w.tape), at = Math.round(x / 2) * 2; if (key !== overOf) { overOf = key; over.clear(); } if (over.has(at)) return over.get(at)!; let overN = 0;
+  const v = w.clone(); v.budDead = 0; v.mode = "wait"; v.bud.x = at; v.bud.y = 10 * 16 + 1; v.man.x = 13 * 16 + 11; v.man.y = 11 * 16 + 9; v.bud.vx = v.bud.vy = v.man.vx = v.man.vy = 0; for (let i = 0; i < 8; i++) v.step(0);
+  for (let n = 1; n < 7 && !overN && v.bud.y < 180; n++) { v.step(GO); for (let i = 0; i < w.tape.length + 30; i++) v.step(0); if (v.on("a")) overN = n; }
+  over.set(at, overN); return overN;
 };
 /** The middle of the places (`xs`, for you or for them) from which what they know ends where it should. Tried out once per lesson and `extra`. */
 const spots = new Map<string, number | null>();
@@ -115,22 +111,22 @@ const climbs = (w: World) => { const e = endOf(w); return !!e && e.y < 9.4 * 16 
 /** Right on time: is there any moment at which a [go] would end on the button? Tried out once per lesson and place. */
 let hitKey = "", hit = false;
 const everHits = (w: World) => {
-  const key = `${w.level.id} ${w.tape.length} ${Math.round(w.bud.x / 4)} ${Math.round(w.bud.y / 4)}`;
+  const key = `${w.level.id} ${w.tape} ${Math.round(w.bud.x / 4)} ${Math.round(w.bud.y / 4)}`;
   if (key === hitKey) return hit;
   hitKey = key; hit = false;
   const v = w.clone(), round = Math.max(1, ...(w.level.plats ?? []).map(p => p.period));
-  for (let t = 0; t < round && !hit; t += 10) {
+  for (let t = 0; t < round && !hit; t += 20) {
     const e = v.preview().at(-1); if (e && v.cell(Math.floor(e.x / 16), Math.floor(e.y / 16)) === "a") hit = true;
-    for (let i = 0; i < 10; i++) v.step(0);
+    for (let i = 0; i < 20; i++) v.step(0);
   }
   return hit;
 };
-/** Right on time: called to the top left, is there a moment at which what they know ends on the button? Tried out once per lesson. */
+/** Right on time: called to the glass, is there a moment at which what they know ends on the button? Tried out once per lesson. */
 let rideKey = "", rideOk = false;
 const rides = (w: World) => {
-  const key = String(w.tape); if (key === rideKey) return rideOk; rideKey = key; rideOk = false;
-  for (const x of [86, 74]) { if (rideOk) break; const v = w.clone(); v.budDead = 0; v.mode = "wait"; v.bud.x = x; v.bud.y = 6 * 16 + 1; v.man.x = 40; v.man.y = 12 * 16 + 1; v.bud.vx = v.bud.vy = v.man.vx = v.man.vy = 0; for (let i = 0; i < 8; i++) v.step(0); rideOk = everHits(v); }
-  return rideOk;
+  const key = String(w.tape); if (key === rideKey) return rideOk; rideKey = key;
+  const v = w.clone(); v.budDead = 0; v.mode = "wait"; v.bud.x = 9.8 * 16; v.bud.y = 8 * 16 + 1; v.man.x = 40; v.man.y = 8 * 16 + 1; v.bud.vx = v.bud.vy = v.man.vx = v.man.vy = 0; for (let i = 0; i < 8; i++) v.step(0);
+  return rideOk = everHits(v);
 };
 /** Break a leg: called to the glass, does what they know break the boards? Tried out once per lesson. */
 let breakKey = "", broke = false;
@@ -161,13 +157,11 @@ export const COACH: Record<string, (w: World) => string | null> = {
   "Leg up": w => w.mode === "watch" ? "stand still and press [watch] again." : w.bud.x > 180 && w.bud.x > 0 ? "now jump on their head, and from there up the wall." : "too high for one jump. stand by the wall and press [watch] twice to call your twin.",
   "Come up here": w => {
     if (!stuck(w) || w.mode === "go") return null;
-    if (w.mode === "watch") return w.man.y > 150 ? "stand still, and press [watch] again." : "press [watch] again: now they are up here too.";
-    if (!w.man.ground && w.man.x > 6.6 * 16 && w.man.x < 8 * 16 && w.man.y < 179) return "hold right: onto the ledge.";
-    if (w.man.y < 150) return onButton(w, "a") ? "your twin is holding the door open. go through, and leave them there!" : w.on("a") && w.man.x > 10.8 * 16 && w.man.x < 12.6 * 16 ? "right here: press [watch] twice. they come up, and hold the button for you." : w.on("a") ? `a little to the ${w.man.x < 11.5 * 16 ? "right" : "left"}...` : "go and stand on the red button.";
-    if (w.man.on === 1) return w.man.x > 6.6 * 16 ? "now jump from their head, and hold right: onto the ledge." : "too far from the wall. go right up to it, and press [watch] twice there.";
-    if (w.man.y - w.bud.y > 8 && Math.abs(w.man.x - w.bud.x) < 12) return "they are standing on your head. press [watch] twice, and they are beside you.";
-    if (w.bud.x > 6.6 * 16 && w.bud.y > 150) return mount(w, "they are at the wall, and that is all they have to do. ");
-    return w.man.x > 6.9 * 16 ? "right here: press [watch] twice. your twin comes, and their head is your step." : "too high for one jump. go right up to the wall.";
+    const up = w.man.y < 150, by = onButton(w, "a"), there = w.on("a") && w.man.x > 10.8 * 16 && w.man.x < 12.6 * 16;
+    if (up && by) return "your twin is holding the door open. go through, and leave them there!";
+    if (w.mode === "watch") return called(w) ? there || !up ? "press [watch] again: now they are where you are." : "stand still, and press [watch] again." : there ? "you are on the button. press [watch]." : "walk onto the red button, then press [watch].";
+    if (!up) return w.man.on >= 0 || w.man.y < 175 ? "now jump, and hold right: onto the ledge." : "climb back up: stand under the wooden step, jump straight up, then once more to the right.";
+    return there ? "right here: press [watch] twice. they come from anywhere, and hold the button for you." : w.on("a") ? `a little to the ${w.man.x < 11.5 * 16 ? "right" : "left"}...` : "go and stand on the red button.";
   },
   "The top shelf": w => {   // only for whoever is still down there after a few tries
     if (!stuck(w) || w.man.y < 110 || w.man.x > 8 * 16) return null;
@@ -204,17 +198,15 @@ export const COACH: Record<string, (w: World) => string | null> = {
     return jumps(w) < 2 ? w.man.x > 7.6 * 16 || w.man.y < 180 ? "they have to see a climb. first go back down, to the left of the wooden steps." : "right here: press [watch], climb both wooden steps, press [watch]." : w.man.y > 180 && Math.abs(w.man.x - 15 * 16) < 14 ? "right here: press [watch] twice. they come, and still know the climb." : "they know the climb. stand on the floor just right of the wooden steps, and press [watch] twice there.";
   },
   "Right on time": w => {
-    if (stuck(w) && w.mode === "watch" && !called(w) || stuck(w) && w.mode === "watch" && w.tape.length < 60) return w.man.y < 150 ? null : w.bud.y > 110 && w.bud.x > 5.9 * 16 ? "not from here: the lesson has to begin on the left, on firm ground. press [watch], and go back there." : w.man.x < 6 * 16 ? "wait until the platform is right beside you, and walk onto it. they learn from your first step on." : w.man.x < 13 * 16 ? "stand still while it carries you. on the other side walk on, until the red gate." : "walk up to the red gate, then press [watch].";
-    if (!stuck(w) || w.mode !== "wait") return null;
-    if (w.on("a")) return w.man.y < 150 ? "the red gate is open. go down to the bottom left: the platform there takes you across to the door." : w.man.x < 7 * 16 ? "the red gate is open. wait until the platform is right beside you, and just walk onto it." : null;
-    const ready = w.tape.length >= 60 && w.bud.y < 110 && w.bud.x < 6 * 16 && everHits(w);
-    if (ready) return "they know the ride, and they are in the right place. wait until they say 'now!', then press [go].";
-    if (w.man.y < 110 && w.man.x > 12 * 16 && w.man.x < 15 * 16) return "the blue glass stops only you. show them this ride: from the top left, press [watch], ride again, and keep holding right against the glass.";
-    const no = w.tape.length < 60 ? "they have to see a ride. " : "what they know doesn't end on the button up there. ";
-    if (w.tape.length < 60 || !rides(w)) return w.man.y < 180 ? no + "first go down to the floor on the left, to the edge of the pit." : w.man.x > 13 * 16 - 8 ? "you know the ride now, they don't. go back over the pit, and show them." : w.man.x > 5.9 * 16 ? "don't show them yet: the lesson has to begin on the left, on firm ground. ride back there." : w.man.x > 4 * 16 ? "right here: press [watch], and wait for the platform. ride it over the pit, walk on to the red gate, and press [watch] again." : no + "go right, to the edge of the pit.";
-    const up = w.man.y < 110 && w.man.x < 6 * 16;
-    if (w.bud.y > 110 || w.bud.x > 6 * 16 || !everHits(w)) return up ? w.man.x > 70 ? "right here, at the edge: press [watch] twice." : "the ride is right, but it has to begin at the edge. go right, to the end of this ledge, and press [watch] twice there." : `they know the ride. ${w.man.x > 13 * 16 && w.man.y > 110 ? "go back over the pit, and climb up" : "now climb up"} to the top left: jump straight up through the wooden steps, and go to the right edge up there.`;
-    return "wait until they say 'now!', then press [go]. the platform has to be as close as yours was at your first step.";
+    if (!stuck(w) || w.mode === "go") return null;
+    const down = w.man.y > 6 * 16, knows = w.tape.some(k => k) && rides(w), glass = down && w.man.x > 9.8 * 16, b = w.bud;
+    if (w.mode === "watch") return called(w) ? knows && glass ? CAME : glass ? "not from here: press [watch], and go back to the wall on the far left first." : "they are watching: one long walk to the right, up to the blue glass." : glass ? "you are at the glass. press [watch]." : "walk on, up to the blue glass.";
+    if (w.on("a")) return down ? "they made it, and the red gate up there is open. climb the wooden steps on the left: jump straight up, twice." : "the red gate is open. go right, and drop down to the door.";
+    if (!knows) return down && w.man.x < 4 * 16 ? "right here: press [watch], walk right up to the blue glass, press [watch]." : (w.tape.some(k => k) ? "what they know doesn't take them over to the button. " : "") + (down ? "go back to the wall on the far left. there you show them a long walk." : "go back down, to the floor on the far left. there you show them a long walk.");
+    if (b.x > 15.7 * 16) return "they are over! press [go] again: a few more steps, onto the button.";
+    if (b.x > 11.7 * 16) return "the lift was down when they came, so the wall stopped them. wait until it is up, then press [go] again.";
+    if (everHits(w)) return "they are ready, but the lift has to be up when they get to it. wait until they say 'now!', then press [go].";
+    return glass ? "right here: press [watch] twice. they come, and still know the walk." : down ? "they know the walk. go right, up to the blue glass, and press [watch] twice there." : "they know the walk. go back down, then right, up to the blue glass, and press [watch] twice there.";
   },
   "The cookie jar": w => {
     if (stuck(w) && w.on("a") && w.bud.ground && w.mode === "wait") return "they are up on the button, and the red door is open. go through it.";
@@ -286,26 +278,25 @@ export const COACH: Record<string, (w: World) => string | null> = {
     const from = far ? spot(w, "mirror", every4(mirror - 4, mirror + 12), put, e => cellAt(w, e) === "a") : null, knows = () => from !== null;
     if (w.mode === "watch") return called(w) && knows() ? CAME : up ? null : Math.abs(w.bud.x + 5 - mirror - 8) > 16 ? "not from here: it has to begin at the mirror. press [watch], and go there." : w.man.x > 17.1 * 16 ? "now press [watch]." : "now hold right for three seconds, up to the stone block.";
     if (up && w.on("b")) return "the second door is open. go through!";
-    if (up && w.man.x > 7.5 * 16) return w.on("a") ? end === "b" ? "stay in here, and press [go] again: there is no mirror now, so they walk to the second button." : "their walk is too short for the second button. go back out through the red door, drop through the thin floor with [down], and show them the whole way: from the mirror up to the stone block." : "nobody is at the buttons now, and you are shut in. hold [undo] to go back.";
-    if (w.on("a")) return up ? "the first door is open. go in, and stop before the next one." : "they hold the first door. now you: the amber floor holds only them. from its edge jump onto the wooden step, then up through the thin floor.";
-    if (end === "a" && far) return up ? "press [go]: at the mirror they turn round, and walk to the first button." : "they are at the mirror. now you: the amber floor holds only them. from its edge jump onto the wooden step, then up through the thin floor.";
+    if (up && w.man.x > 9.5 * 16) return w.on("a") ? end === "b" ? "stay in here, and press [go] again: there is no mirror now, so they walk to the second button." : "their walk is too short for the second button. go back out through the red door, drop through the thin floor with [down], and show them the whole way: from the mirror up to the stone block." : "nobody is at the buttons now, and you are shut in. hold [undo] to go back.";
+    if (w.on("a")) return up ? "the first door is open. go in, and stop before the next one." : "they hold the first door. now you: jump onto the wooden step on the left, then straight up through the thin floor.";
+    if (end === "a" && far) return up ? "press [go]: at the mirror they turn round, and walk to the first button." : "they are at the mirror. now you: jump onto the wooden step on the left, then straight up through the thin floor.";
     const at = from;
     if (at === null) return here ? (w.tape.some(k => k) ? "what they know is too short, or not only a walk. " : "") + "right here: press [watch], walk right up to the stone block, press [watch]." : teach;
     return Math.abs(w.man.x - at) < 5 && !up ? "right here: press [watch] twice." : here ? `a little to the ${w.man.x < at ? "right" : "left"}...` : "they know the walk. go back to the mirror, and press [watch] twice there.";
   },
   "After you": w => {
-    if (w.on("a") && w.man.y < 170 && w.mode === "wait") return w.man.y > 6 * 16 ? "they are on the button, and you are going up. stand still." : "now jump off to the left, and through the door.";
+    const m = w.man, b = w.bud, lift = m.x > 12.4 * 16 && m.x < 15 * 16 && m.on === 100, floor = m.y < 170 && m.y > 6 * 16 && m.x < 13 * 16;
+    if (m.y < 84) return "now go left, to the door.";
+    if (w.on("a") && m.on === 100) return "they are on the button, and you are going up. stand still.";
     if (!stuck(w) || w.mode === "go") return null;
-    const lift = w.man.x > 13.6 * 16 && w.man.x < 15 * 16 && w.man.y < 11.5 * 16 && w.man.ground, left = w.man.x < 11 * 16, teach = (w.tape.some(k => k) ? "what they know doesn't get them up here. " : "") + "go to the floor on the far left, a step before the block. there press [watch], jump onto the block, then onto the wooden ledge, and press [watch].";
-    if (w.mode === "watch" && called(w) && w.tape.some(k => k) && callAt(w) !== null) return CAME;
-    if (w.mode === "watch" && (w.bud.x > 4.4 * 16 || w.bud.y < 180)) return "not from here: it has to begin on the floor on the far left. press [watch], and go there.";
-    if (w.mode === "watch") return called(w) ? left && w.man.y > 180 ? "now jump onto the block, and from there onto the wooden ledge. hold [jump] for a high jump." : null : left && w.man.y < 9 * 16 && w.man.ground ? "you are up. press [watch]." : null;
-    if (w.on("a")) return "they are up there already, so the lift is up too. press [watch] twice to call them down.";
-    const at = w.tape.some(k => k) ? callAt(w) : null;
-    if (at === null) return left && w.man.x < 26 && w.man.y > 180 ? "a little to the right..." : left && w.man.x < 4.4 * 16 && w.man.y > 180 ? "right here: press [watch], jump onto the block, then onto the wooden ledge, and press [watch]." : teach;
-    if (w.bud.x > 11 * 16 && w.bud.x < 13.6 * 16 && w.bud.y > 180 && (lift ? onLedge(endOf(w)) : Math.abs(w.bud.x - at) < 5)) return lift ? "stand still and press [go]: they climb over your head, up to the button." : "they are in the right place. now hop onto the little lift, and stand still.";
-    const d = at - w.man.x;
-    return w.man.y > 180 && Math.abs(d) < 5 ? "right here: press [watch] twice. from here your head on the lift is as far as the block was." : w.man.y > 180 && Math.abs(d) < 40 ? `a little to the ${d < 0 ? "left" : "right"}...` : "they know the climb. now go right, and stand between the wall and the little lift.";
+    const knows = w.tape.some(k => k) && overHead(w, 11.8 * 16) > 0, fell = b.y > 180;
+    if (w.mode === "watch") return called(w) ? knows && floor ? CAME : floor ? "they are watching: hold right, as far as you can. never mind the gap." : "not from here: press [watch], and go back up to the floor on the left." : m.x > 19 * 16 ? "far enough. press [watch]." : "hold right, up to the wall. you fall through amber glass, they don't.";
+    if (w.on("a")) return m.x > 18 * 16 && m.y > 170 ? null : "they are up on the button already, but the lift went without you. go left, and press [watch] twice on the floor there: they come back.";
+    if (!knows) return floor ? "right here: press [watch], and hold right up to the wall. then press [watch]." : (w.tape.some(k => k) ? "what they know doesn't take them over to the button. " : "") + "go back to the left, up on the floor there. then you show them a long walk to the right.";
+    if (!fell && b.x > 14.5 * 16) return lift ? "press [go] again: a few more steps, onto the button." : "they are over. now stand on the lift in the gap, and press [go] again: a few more steps.";
+    if (fell || !overHead(w)) return floor ? "right here: press [watch] twice. they come, and still know the walk." : `${fell ? "they fell into the gap. " : ""}go up to the floor on the left, and press [watch] twice there.`;
+    return lift ? "your head fills the gap. stand still, and press [go]: they walk over you." : m.y > 190 && m.x > 12.6 * 16 && m.x < 14.6 * 16 ? "you are beside the lift. jump straight up: you have to stand on it." : "they know the walk, but there is a gap in the way. fill it: hop onto the little lift down there, and stand still.";
   },
   "Up the clock": w => {
     if (!stuck(w) || w.mode === "go") return null;
@@ -363,7 +354,7 @@ export const COACH: Record<string, (w: World) => string | null> = {
     return w.on("a") && w.man.x < 5.5 * 16 ? "they hold the red door open. go through, and wait at the green one." : w.man.x < 9.5 * 16 ? "press [go], and go through each door as it opens." : null;
   },
   "Break a leg": w => {
-    if ([...w.crumble.values()].some(k => k < 0)) return "the hole is open for a few seconds only. " + (w.man.y < 128 && w.man.x < 7 * 16 ? "quick: go down, and climb onto the ledge under it." : w.man.y > 128 && w.man.y < 150 && w.man.x > 13 * 16 && w.man.x < 20 * 16 ? w.man.x > 281 ? "a step to the left, then hold [jump] and right together." : w.man.x < 247 ? "a step to the right, then hold [jump] and right together." : "hold [jump] and right together: up through the hole, and onto the floor." : "get onto the ledge right under it, then hold [jump] and right together.");
+    if ([...w.crumble.values()].some(k => k < 0)) return "the boards are gone, and the hole stays open. " + (w.man.y < 128 && w.man.x < 7 * 16 ? "go down, and climb onto the ledge under it." : w.man.y > 128 && w.man.y < 150 && w.man.x > 13 * 16 && w.man.x < 20 * 16 ? [15, 16, 17].some(c => !((w.crumble.get(8 * 24 + c) ?? 0) < 0)) ? "stand right under the gap, jump straight up, and then hold right." : w.man.x > 281 ? "a step to the left, then hold [jump] and right together." : w.man.x < 247 ? "a step to the right, then hold [jump] and right together." : "hold [jump] and right together: up through the hole, and onto the floor." : "get onto the ledge right under it, then hold [jump] and right together.");
     if ([...w.crumble.values()].some(k => k > 0)) return null;   // breaking at this very moment: nothing to add
     const under = w.man.y > 128 && w.man.y < 150 && w.man.x > 236 && w.man.x < 282;
     if (stuck(w) && w.mode !== "go") {
@@ -453,7 +444,7 @@ export const HINTS: Record<string, string[]> = {
   "Watch me": ["someone has to stay on the button while you go through the door.", "stand left of the button. press [watch], walk onto the button, press [watch] again.", "walk to the door and press [go]. when your twin is on the button, go through."],
   "Leg up": ["your twin's head is a step.", "stand next to the wall. press [watch] twice without moving. step away, jump on their head, then jump up."],
   "Up and over": ["your twin can make the whole trip if you show them the whole trip.", "start at the far left: press [watch], cross the spikes, stop on the button, press [watch] again.", "drop off the right side of the ledge, stand at the red gate and press [go]."],
-  "Come up here": ["the red door is held open from the button up there. you can't do both.", "you can't lift them up. but call, and they come, however high you are.", "climb first: their head is your step. stand on the button, press [watch] twice, and walk to the door."],
+  "Come up here": ["the red door is held open from the button. you can't stand there and go through.", "you can't reach your twin down there. but call, and they come, wherever they are.", "stand on the button, press [watch] twice, and walk to the door."],
   "The top shelf": ["one jump from their head is not enough. what if they jump too?", "next to the wall, show them one high jump: [watch], hold [jump], land, [watch].", "stand on their head and press [go]: they jump, with you on top. up there jump again, and hold right."],
   "Amber": ["the button is across the amber, so you can't show them there. show them the same walk somewhere else.", "stand by the red door on the left. press [watch], walk right to the edge of the amber, press [watch].", "now, still at the edge, press [watch] twice to call them. press [go]: they walk just as far again, onto the button."],
   "Understudy": ["the amber steps have the same shape as the wooden ones.", "press [watch] a little before the wooden steps, climb both, press [watch] on top.", "stand the same distance before the amber steps, press [watch] twice, then [go]. use the dotted line to check."],
@@ -462,7 +453,7 @@ export const HINTS: Record<string, string[]> = {
   "Break a leg": ["the way up is boarded shut, and the boards are rotten. they give way under anyone who walks on them.", "you can't get past the blue wall, but your twin can. show them a long walk to the right up there.", "go down again, climb to the ledge under the boards and press [go]. when they have walked over them, hold [jump] and right together: up through the hole."],
   "Dress rehearsal": ["the moves that take you over the block on the left take them up onto the amber one.", "far left: press [watch], jump over the block, walk to the edge of the amber, press [watch].", "press [watch] twice there, stand on their head, press [go]. when they are up on the amber block, jump for the ledge."],
   "Wait for me": ["the doors open in this order: red, green, yellow. once you are past the red door you can only press [go] once.", "a lesson is everything between your first move and your last, also standing still. a new lesson replaces the old one: show it all in one go.", "start the lesson on the red button. walk to the green one, stand there for two seconds, then walk back to the yellow one. climb up, go through red, wait at green and press [go]."],
-  "Right on time": ["they remember the moves, not where the platform was.", "ride the lower platform across while they watch, and walk on until the red gate. a lesson starts with your first step: waiting before it doesn't count. then call them at the right edge of the top left ledge.", "look where your platform was when you took your first step. press [go] when the upper one is just as close to them. they say 'now!' when it fits."],
+  "Right on time": ["they remember the moves, not the moment. the blue glass stops only you.", "on the floor at the far left: press [watch], walk right up to the blue glass, press [watch]. there press [watch] twice to call them.", "look at the lift behind the glass. press [go] so that it is up when they get to it. they say 'now!' when it fits. nothing is lost if it doesn't: wait, and press [go] again."],
   "The cookie jar": ["they need a step to get up there, and there is none. what about you?", "on the left, show them the whole climb: [watch], onto the block, onto the ledge, [watch].", "call them on the right, as far from the amber as you started from the wooden ledge. then stand where the block would be and press [go]."],
   "Up the clock": ["the amber steps zigzag like the wooden ones. your twin can climb them, with you on their head.", "press [watch] before the wooden steps, climb right and then left, press [watch].", "call them with [watch] twice before the amber steps. stand on their head and press [go], twice."],
   "Let go": ["with the wind blowing you can't get down to the door. without it you can't get over the wall.", "let them hold the wind until you are over the wall.", "then make them leave the button: press [go] again, or call them away. you will fall to the door."],
@@ -473,9 +464,9 @@ export const HINTS: Record<string, string[]> = {
   "Mirror stair": ["at every mirror they turn around. so one lesson goes right, left, right, left.", "on the wooden step: press [watch] before it, jump onto it, press [watch].", "call them just before the first amber step, stand on their head and press [go] three times. then jump to the right."],
   "The copying game": ["two walls apart, you move as one: when you go left, they go right.", "each button opens a door for the other. walls stop one of you while the other walks on.", "hold right until they are up on the wind. then go left, and keep your eyes on them: jump when they are at the gap."],
   "Let me down": ["your twin's floor has two buttons. one lifts you, the other holds you up on the far side.", "over the door the wind won't let you sink, because they stand on its button. where do they go when you walk right?", "fly up, go over the wall to the left. then hold right against the wall you came over: they walk off the button and you sink. on the floor, go left to the door."],
-  "There and back": ["one lesson, two ways: first turned around by the mirror, then straight.", "press [watch] at the mirror, walk right up to the stone block on the right, press [watch]. back at the mirror press [watch] twice.", "press [go]: they open the first door. climb up on the left: wooden step, then up through the thin floor. go in, and press [go] again: they walk to the second button."],
+  "There and back": ["one lesson, two ways: first turned around by the mirror, then straight.", "press [watch] at the mirror, walk right up to the stone block on the right, press [watch]. back at the mirror press [watch] twice.", "press [go]: they open the first door. the blue glass stops you, so climb: wooden step, then up through the thin floor. go in, and press [go] again: they walk to the second button."],
   "It used to be here": ["they walk the way they remember, but the floor is gone and there is a gate. you can hold both from up here.", "stand on the first button and press [go]. when they are over the gap, run to the second button.", "once the gate has let them through, run back to the first button: there is one more gap."],
-  "After you": ["only they can reach the button that lifts the little lift. they need a step as high as the block on the left.", "stand on the lift: now you are as high as that block.", "show them block and ledge on the left. call them as far from the lift as you started from the block. stand on the lift, watch the dotted line, and press [go]."],
+  "After you": ["only they can stand on amber glass, so only they can reach the button. but there is a gap in their way.", "your head is as good as a floor. where would you have to stand?", "on the left press [watch], hold right up to the wall, press [watch]. then stand on the little lift in the gap, and press [go]: they walk over you, and the button lifts you."],
   "One more thing": ["one lesson, used twice: first they carry you, then you carry them. they start at a mirror, so they do it the other way round.", "show them block and ledge on the left, starting at the first mirror. then ride on their head over the amber: [go].", "the blue wall lets only them through. stand just before it, where their first hop lands (watch the dotted line), and press [go]. your head is the block now."],
   "Keep up": ["the floor is there for you only while they have just stood on it. watching first and going alone doesn't work.", "stand where they stand, press [go], and do what they do half a second later: right over two floors, up the wind, wait for them there, then left again."],
 };

@@ -4,7 +4,7 @@ export type Line = [0 | 1, string];
 export const TALK: Record<string, Line[]> = {
   "Come in": [[1, "who are you?"], [0, "your twin."], [1, "then who am i?"], [0, "come on. i'll show you."]],
   "Leg up": [[0, "don't worry. i'm not leaving without you."]],
-  "Come up here": [[1, "that picture up there. is it us?"], [0, "it is. let's take it along."]],
+  "Come up here": [[1, "it's dark down here."], [0, "then come up here. there's a picture of us."]],
   "The top shelf": [[1, "have we done this before?"], [0, "every day."]],
   "Amber": [[1, "did i like it here?"], [0, "you loved it."]],
   "Break a leg": [[1, "break a leg? i'd rather not."], [0, "it only means good luck."]],
