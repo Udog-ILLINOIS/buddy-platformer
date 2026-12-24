@@ -1,9 +1,9 @@
 ```
 node tools/measure/night.ts
-floors 360  solvable 100.0%  can be left alone 0 of 32 (search gave up on 0)  solved by only calling your twin over 0 of 32
+floors 360  solvable 100.0%  can be left alone 0 of 33 (search gave up on 0)  solved by only calling your twin over 0 of 33
 30 towers of 45: kinds of floor 85  different pictures 1164  same kind comes back after: median 25, soonest tenth 21  near-copies of one of the last 10 floors (under 15% different) 0.1%
 two towers, floors 1 to 15: the same kind on the same floor 18.1%, kinds in common 41.8%
-climb 1, 2, 3, 4 of ten floors: a kind solved before 0.0% 0.0% 0.0% 3.3%, only ideas met before 3.0% 28.3% 63.8% 62.5%
+climb 1, 2, 3, 4 of ten floors: a kind solved before 0.0% 0.0% 0.0% 3.0%, only ideas met before 3.0% 27.8% 63.2% 63.2%
 expressive range: climb 0.41 ±0.25  built 0.15 ±0.11  kinds 5.21 ±2.08  secs 8.91 ±2.98  boxes filled 76
 climber        floors p10/median/p90   minutes median   lamp under 25%   choices a minute   never ends   first under half on floor
 first night    3 / 5 / 7               4.6              11.7%            3.3                0.0%         3

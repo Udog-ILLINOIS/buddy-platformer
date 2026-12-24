@@ -192,7 +192,7 @@ export const MEMORY = 48;
 function memory(known: string[]) {
   const age = new Map<string, number>(), ideas = new Map<string, number>(), places = new Map<string, number>(), met = new Set<string>();
   known.slice(-MEMORY).forEach((key, i, all) => { const fresh = 1 - (all.length - 1 - i) / MEMORY, k = key.split("+"), id = k.filter(x => x !== "/").join(); age.set(key, fresh); ideas.set(id, fresh); k.forEach(x => { places.set(x.split("-")[0], fresh); if (x !== "/") met.add(x); }); });
-  return { lift: Math.min(8, Math.floor(met.size * 0.8)), cost: (q: number) => { const k = KINDS[q].filter(x => x !== "/"); return 60 * (age.get(kindOf(q)) ?? 0) + 14 * (ideas.get(k.join()) ?? 0) + (k.every(x => met.has(x)) ? 6 : 0) + [...IDEA[q]].reduce((s, x) => s + PLACE * (places.get(x) ?? 0), 0); } };   // the same button in the same place is the same walk, whatever it opens
+  return { lift: Math.min(8, Math.floor(met.size * 0.8)), cost: (q: number) => { const k = KINDS[q].filter(x => x !== "/"); return 60 * (age.get(kindOf(q)) ?? 0) + 14 * (ideas.get(k.join()) ?? 0) + (k.every(x => met.has(x)) ? 6 : 0) + (KINDS[q].some(x => (x === "step" || x === "tall") && met.has(x)) ? 10 : 0) + [...IDEA[q]].reduce((s, x) => s + PLACE * (places.get(x) ?? 0), 0); } };   // the same button in the same place is the same walk, whatever it opens
 }
 /** Which kind each floor of this climb is: whatever has been used least, and has least in common with the last three. */
 function kinds(seed: number, n: number, known: string[] = []): number[] {

@@ -51,6 +51,15 @@ export function amberEdges(fb: Fb, w: World, t: number) {
     for (let q = 1; q < 5; q++) { fb.set(x + 9 - q, y + q, 0xffd890); fb.blend(x + 10 - q, y + q, 0xffd890, 0.5); } for (let q = 6; q < 12; q++) fb.rect(x, y + q, 16, 1, 0xffa040, 0.14 - (q - 6) * 0.02);
     const g = (t * 0.7) % 190 - x % 96; if (g > 0 && g < 15) fb.rect(x + Math.floor(g), y + 1, 2, 4, 0xfff6d8, 0.7); }));
 }
+/** Where something throws you up: small arrows that climb, so a spring and a sleeping vent say what they do. */
+export function upSigns(fb: Fb, w: World, t: number) {
+  const g = w.level.map, mark = (x: number, y: number, c: Col, a: number) => { fb.blend(x, y, c, a); for (let q = 1; q < 3; q++) { fb.blend(x - q, y + q, c, a); fb.blend(x + q, y + q, c, a); } };
+  g.forEach((m, r) => [...m].forEach((ch, c) => {
+    const x = c * 16 + 8, y = r * 16 - OY;
+    if (ch === "S") { fb.disc(x, y + 11, 12, 0xffd860, 0.12); fb.rect(x - 7, y + 9, 14, 2, 0xffe8a0); fb.rect(x - 7, y + 11, 14, 1, 0xc86a48); for (let i = 0; i < 2; i++) { const k = ((t / 40 + i / 2) % 1); mark(x, y + 3 - Math.round(k * 12), 0xffe8a0, 0.9 * (1 - k)); } }
+    if ("wxy".includes(ch) && !"wxy".includes(m[c - 1]) && g[r + 1]?.[c] === "#") { const wide = m[c + 1] === ch ? 8 : 0; for (let i = 0; i < 3; i++) { const k = ((t / 90 + i / 3) % 1); mark(x + wide, y + 6 - Math.round(k * 26), 0xbfe8f0, 0.5 * Math.min(1, 3 * k) * (1 - k)); } }
+  }));
+}
 /** The lamp, what you carry, and how high you are. */
 export function drawHud(fb: Fb, n: Night, w: World, t: number, landing: boolean, speed: number, fly = 0) {   // fly: the light the firefly in this room would give
   const k = n.light / NIGHT.full, x0 = w.man.x + 5, y0 = w.man.y - OY + 7;
@@ -69,8 +78,8 @@ export function drawHud(fb: Fb, n: Night, w: World, t: number, landing: boolean,
 }
 export function drawLanding(fb: Fb, n: Night, w: World, t: number, keys: HudKeys) {
   const s = n.n % NIGHT.morning === 0 ? "morning. you climbed all night." : `${n.n} floors up. ${NIGHT.morning - n.n % NIGHT.morning} more to the morning.`;
-  textC(fb, s, VW / 2, 22, n.n % NIGHT.morning ? PAPER : 0xffe0a0, 1, INK); const all = both(n); textC(fb, n.windy < 0 ? "you braved the wind: all three are yours, take either door." : n.extra ? "three fireflies: a gift is yours, whichever door you take." : n.caught ? `${n.caught === 1 ? "one firefly" : "two fireflies"}. three bring a gift behind each door. choose one.` : "the lamp gets some light here. choose a door.", VW / 2, 34, all || n.extra ? GOLD : DIM, 1, INK);
-  const gift = n.offer?.find(k => k !== "dare"), says = (k: Keep) => n.extra && gift && k === "dare" ? `${KEEPSAKES[gift].name} now, and a faster lamp. five floors up, three more and a full lamp` : KEEPSAKES[k].does;
+  textC(fb, s, VW / 2, 22, n.n % NIGHT.morning ? PAPER : 0xffe0a0, 1, INK); const all = both(n); textC(fb, n.windy < 0 ? "you braved the wind: all three are yours, take either door." : n.extra ? "three fireflies: a gift is yours, whichever door you take." : n.caught ? `${n.caught === 1 ? "one firefly" : "two fireflies"}. three bring a gift behind each door. choose one.` : "choose a door. with three fireflies, there is a gift behind each.", VW / 2, 34, all || n.extra ? GOLD : DIM, 1, INK);
+  const gift = n.offer?.find(k => k !== "dare"), says = (k: Keep) => n.extra && gift && k === "dare" ? `${KEEPSAKES[gift].name} now, and a faster lamp. five floors up, three more gifts and a full lamp` : KEEPSAKES[k].does;
   const two = n.extra && gift ? [gift, n.extra].map(k => ({ k, ls: wrap(KEEPSAKES[k].does, 118, keys) })) : null;   // the calm door, with two gifts behind it
   const h = Math.max(two ? 8 + two.reduce((a, q) => a + 14 + 9 * q.ls.length, 0) : 0, 40 + 10 * Math.max(0, ...(n.offer ?? []).filter(k => !two || k !== gift).map(k => wrap(says(k), 118, keys).length)));
   n.offer?.forEach((k, i) => {

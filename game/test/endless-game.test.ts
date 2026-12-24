@@ -48,7 +48,7 @@ test("old saves load, broken night entries fall back", () => { const s = read('{
 test("everything the twins say at night fits on the screen", () => { for (const [, s] of TALES.flat()) assert.ok(textW(s) < 300, s); for (const k of Object.values(KEEPSAKES)) assert.ok(wrap(k.does, 118, night().scene.keys).length <= 4, k.does); });
 test("the night menu starts tonight's tower", () => { const g = new Game(fresh(), host); g.save.cleared["3-1"] = 1; g.screen = "night"; g.draw(); g.tick(0); tap(g, DOWN); tap(g, OK); assert.equal(g.night!.date, ""); g.toTitle(); g.screen = "night"; g.sel = 0; g.prev = 0; tap(g, OK); assert.equal(g.night!.date, today()); void LEFT; });
 test("solved floors are remembered for the next tower, never for tonight's, and the same tower again is the same", () => {
-  const g = night(); assert.deepEqual(g.save.solved, []); const known = ["amber", "lift"]; g.save.solved = [...known];
+  const g = night(); assert.deepEqual(g.save.solved, [(g.room as Floor).kind]); const known = ["amber", "lift"]; g.save.solved = [...known];
   g.startNight("", 9); const a = g.room.map.join(); assert.deepEqual(g.night!.known, known);
   const n = g.night!; g.save.solved.push("two"); g.startNight(n.date, n.seed, n.from, n.known); assert.equal(g.room.map.join(), a);
   g.startNight("2026-12-24"); assert.deepEqual(g.night!.known, []);
