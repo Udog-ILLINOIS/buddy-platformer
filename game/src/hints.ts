@@ -64,8 +64,8 @@ export const COACH: Record<string, (w: World) => string | null> = {
   "The cookie jar": w => {
     if (!stuck(w) || w.mode === "go" || w.on("a")) return null;
     if (called(w) && jumps(w) > 1) return CAME;
-    if (w.mode === "watch") return w.bud.x < 5 * 16 ? "onto the block, onto the wooden ledge. then press [watch]." : null;
-    if (jumps(w) < 2) return w.man.x < 5 * 16 && w.man.y > 180 ? "right here: press [watch], jump onto the block, then onto the wooden ledge, press [watch]." : "they have to see a climb. first go back to the far left, before the block.";
+    if (w.mode === "watch") return w.bud.x < 5 * 16 ? "hold right and jump: onto the block, then onto the wooden ledge. then press [watch]." : null;
+    if (jumps(w) < 2) return w.man.x < 5 * 16 && w.man.y > 180 ? "right here: press [watch]. hold right and jump: onto the block, then onto the wooden ledge. press [watch]." : "they have to see a climb. first go back to the far left, before the block.";
     if (w.bud.x < 9.5 * 16 || w.bud.x > 13 * 16 || w.bud.y < 180) return "they know the climb. go a little way right of the wooden ledge, and press [watch] twice there.";
     return "there is no block here. so you are the block: stand where the dotted line jumps, and press [go].";
   },
