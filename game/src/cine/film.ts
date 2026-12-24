@@ -15,7 +15,7 @@ export const K = (t: number, ...ks: [number, number, Ease?][]): number => { if (
 export interface Key extends Partial<Omit<Pose3, "mouth">> { t: number; d?: number; e?: Ease; mouth?: Mouth }
 export interface Walk { t0: number; t1: number; from: V; to: V; step?: number }
 export interface Hop { t: number; h: number; dx?: number }          // t: the moment the feet leave the ground
-export interface Part { who: 0 | 1; mem?: number; grown?: boolean; at: V; yaw: number; keys: Key[]; walks?: Walk[]; hops?: Hop[]; blinks?: number[]; wind?: V | ((t: number) => V); breath?: number; still?: boolean; hang?: boolean }   // hang: feet over an edge
+export interface Part { who: 0 | 1; mem?: number; grown?: boolean; small?: boolean; at: V; yaw: number; keys: Key[]; walks?: Walk[]; hops?: Hop[]; blinks?: number[]; wind?: V | ((t: number) => V); breath?: number; still?: boolean; hang?: boolean }   // hang: feet over an edge
 export interface Say { t: number; d: number; who: 0 | 1; s: string; x?: number; y?: number }
 export interface Shot {
   name: string; why: string; dur: number; cam: Cam | ((t: number) => Cam); look: Look3 | ((t: number) => Look3); around?: [V, number];
@@ -25,15 +25,17 @@ export interface Shot {
 const G = 11;                                             // gravity, in body units
 const LEAD: Partial<Record<keyof Pose3, number>> = { lx: 0.13, ly: 0.13, brow: 0.08, hy: 0.05, hp: 0.05, hr: 0.03, twist: 0, lean: 0, roll: 0, L: -0.04, R: -0.09 };   // eyes first, then the head, the hands last
 
+/** From one place to another round the shoulder: hands move in arcs, not along a ruler. */
+const arc = (a: V, b: V, e: number): V => { const q = v.lerp(a, b, e), l = v.len(q), L = v.len(a) + (v.len(b) - v.len(a)) * e; return l < 0.05 ? q : v.mul(q, 1 + (L / l - 1) * 0.8); };
 export function poseAt(p: Part, t: number): Pose3 {
   const first = p.walks?.[0], fd = first && v.sub(first.to, first.from), yaw0 = fd ? Math.atan2(fd[0], fd[2]) : p.yaw;   // whoever walks already faces the way they go
   const o: Pose3 = { ...REST, p: p.at, yaw: yaw0 }, num = o as unknown as Record<string, unknown>;
   for (const c of Object.keys(REST) as (keyof Pose3)[]) {
     const tt = t + (LEAD[c] ?? 0); let cur: unknown = num[c];
-    for (const k of p.keys) { const to = k[c]; if (to === undefined) continue; const d = k.d ?? 0.35; if (tt >= k.t) cur = to; else if (tt > k.t - d) { const e = ease((tt - k.t + d) / d, k.e); cur = c === "mouth" ? (e > 0.5 ? to : cur) : Array.isArray(to) ? (to as number[]).map((q, i) => (cur as number[])[i] + (q - (cur as number[])[i]) * e) : (cur as number) + ((to as number) - (cur as number)) * e; } }
+    for (const k of p.keys) { const to = k[c]; if (to === undefined) continue; const d = k.d ?? 0.35; if (tt >= k.t) cur = to; else if (tt > k.t - d) { const e = ease((tt - k.t + d) / d, k.e); cur = c === "mouth" ? (e > 0.5 ? to : cur) : Array.isArray(to) ? arc(cur as V, to as V, e) : (cur as number) + ((to as number) - (cur as number)) * e; } }
     num[c] = cur;
   }
-  if (!p.still) { const b = Math.sin((t * 0.3 + p.who * 0.37) * 6.283); o.sq += b * 0.022 * (p.breath ?? 1); o.hp += b * 0.012; }
+  if (!p.still) { const b = Math.sin((t * 0.3 + p.who * 0.37) * 6.283); o.sq += b * 0.022 * (p.breath ?? 1); o.hp += b * 0.012; const w = Math.sin(t * 1.15 + p.who * 2.4), u = Math.sin(t * 0.83 + 1 + p.who * 1.7); o.roll += 0.022 * w; o.twist += 0.03 * u; o.hy += 0.03 * Math.sin(t * 0.7 + p.who * 3); o.hr += 0.02 * u; o.L = v.add(o.L, [0.008 * b, 0.012 * b, 0]); o.R = v.add(o.R, [0.008 * b, 0.012 * b, 0]); }   // nobody ever stands quite still
   // turning on the spot takes two small steps: left foot, then right
   { let y0 = yaw0; for (const k of p.keys) { if (k.yaw === undefined) continue; const d = k.d ?? 0.35, q = (t - k.t + d) / d, dy = k.yaw - y0; if (q > 0 && q < 1 && Math.abs(dy) > 0.12) for (const [c, a] of [["fL", q * 2], ["fR", q * 2 - 1]] as const) { const e = ease(a), s = c === "fL" ? 1 : -1, r = y0 + dy * e - o.yaw, f = o[c], x = f[0] * s, z = f[2]; o[c] = [(x * Math.cos(r) + z * Math.sin(r)) * s, f[1] + (a > 0 && a < 1 ? Math.sin(a * Math.PI) * 0.05 : 0), z * Math.cos(r) - x * Math.sin(r)]; } y0 = k.yaw; } }
   for (const w of p.walks ?? []) {
@@ -45,13 +47,13 @@ export function poseAt(p: Part, t: number): Pose3 {
     o.p = [w.from[0] + u[0] * along, w.from[1] + u[1] * along, w.from[2] + u[2] * along]; if (w !== first) o.yaw = yaw; const side = [0.11, 0.11];
     o.fL = [side[0], i % 2 === 0 ? up * 0.075 : 0, pos[0] - along]; o.fR = [side[1], i % 2 === 1 ? up * 0.075 : 0, pos[1] - along]; o.tL = i % 2 === 0 ? 0.35 * Math.sin(f * 3.6 + 0.3) : 0; o.tR = i % 2 === 1 ? 0.35 * Math.sin(f * 3.6 + 0.3) : 0;
     for (const [c, tc] of [["fL", "tL"], ["fR", "tR"]] as const) { const back = -o[c][2] - 0.14; if (back > 0 && o[c][1] < 0.02) { o[c] = [o[c][0], o[c][1] + back * 0.42, o[c][2] + back * 0.12]; o[tc] = Math.max(o[tc], back * 2.6); } }   // the heel comes up before the foot does
-    const amp = Math.min(1, q * 1.2, (n + 1 - q) * 1.2); o.hip += (0.035 - up * 0.03) * amp; const s = (i % 2 ? 1 : -1) * Math.cos(f * Math.PI) * amp; o.L = v.add(o.L, [0, 0.02, s * 0.12]); o.R = v.add(o.R, [0, 0.02, -s * 0.12]); o.twist += s * 0.09; o.lean += 0.05 * amp; o.roll += (i % 2 ? -1 : 1) * up * 0.03;
+    const amp = Math.min(1, q * 1.2, (n + 1 - q) * 1.2); o.hip += (0.05 - up * 0.045) * amp; const s = (i % 2 ? 1 : -1) * Math.cos(f * Math.PI) * amp; o.L = v.add(o.L, [0, 0.02, s * 0.12]); o.R = v.add(o.R, [0, 0.02, -s * 0.12]); o.twist += s * 0.09; o.lean += 0.05 * amp; o.roll += (i % 2 ? -1 : 1) * up * 0.03;
   }
   for (const h of p.hops ?? []) {
-    const air = 2 * Math.sqrt(2 * h.h / G), a = t - h.t, dn = a - air; if (a < -0.24 || dn > 0.34) continue;
+    const air = 2 * Math.sqrt(2 * h.h / G), a = t - h.t, dn = a - air; if (a < -0.24 || dn > 0.44) continue;
     if (a < 0) { const k = K(a, [-0.24, 0], [-0.07, 1], [0, 0.1, "in"]); o.hip += 0.13 * k; o.lean += 0.14 * k; o.L = v.add(o.L, [0.05 * k, 0.02, -0.16 * k]); o.R = v.add(o.R, [0.05 * k, 0.02, -0.14 * k]); }
     else if (dn < 0) { const y = Math.sqrt(2 * G * h.h) * a - G * a * a / 2; o.p = v.add(o.p, [0, y, 0]); const m = Math.sin(a / air * Math.PI); o.sq -= 0.1 * m; o.fL = v.add(o.fL, [0, 0.05 * m, 0.05 * m]); o.fR = v.add(o.fR, [0, 0.09 * m, -0.04 * m]); o.tL += 0.4 * m; o.tR += 0.6 * m; o.L = v.add(o.L, [0.18 * m, 0.22 * m, 0]); o.R = v.add(o.R, [0.20 * m, 0.18 * m, 0]); }
-    else { const k = K(dn, [0, 0], [0.07, 1, "out"], [0.34, 0]); o.hip += 0.11 * k; o.sq += 0.08 * k; o.lean += 0.08 * k; }
+    else { const k = K(dn, [0, 0], [0.05, 1, "out"], [0.12, 1], [0.44, 0]); o.hip += 0.14 * k; o.sq += 0.12 * k; o.lean += 0.10 * k; o.L = v.add(o.L, [0.06 * k, 0.05 * k, 0]); o.R = v.add(o.R, [0.06 * k, 0.05 * k, 0]); }
   }
   // blinks: shut fast, open slower; 7 frames of 30
   const own = p.blinks ?? [0, 1, 2, 3, 4].map(i => 1.1 + p.who * 0.9 + i * 3.1 + ((i * 7 + p.who * 3) % 5) * 0.23);
@@ -76,18 +78,19 @@ export class Film {
   get shot() { return this.shots[this.i]; }
   go(i: number) {
     this.i = i; this.t = 0; const s = this.shot;
-    this.cues = [...(s.snd ?? []).map(([a, k, q]): [number, string, number] => [a, k, q ?? 1]), ...(s.cast ?? []).flatMap(c => falls(c, s.dur).map((f): [number, string, number] => [f.t, f.foot === 2 ? "land" : "step", c.who ? 0.7 : 1])), ...notesFor(this.name, s.name).map((n): [number, string, number] => [n.t, `@${n.voice} ${n.m}`, n.vol])]; this.actors = (s.cast ?? []).map(c => new Actor(c.who, c.mem ?? 0, c.grown ? GROWN[c.who] : undefined)); this.pose(0, 0);
+    this.cues = [...(s.snd ?? []).map(([a, k, q]): [number, string, number] => [a, k, q ?? 1]), ...(s.cast ?? []).flatMap(c => falls(c, s.dur).map((f): [number, string, number] => [f.t, f.foot === 2 ? "land" : "step", c.who ? 0.7 : 1])), ...notesFor(this.name, s.name).map((n): [number, string, number] => [n.t, `@${n.voice} ${n.m}`, n.vol])]; this.actors = (s.cast ?? []).map(c => new Actor(c.who, c.mem ?? 0, c.grown ? GROWN[c.who] : undefined)); (s.cast ?? []).forEach((c, i) => { if (c.small) { this.actors[i].tk = 0.84; this.actors[i].lk = 0.86; } }); this.pose(0, 0);
     this.locked = typeof s.cam !== "function"; this.drawn = -1; if (this.locked) this.ground(0);
   }
   private wind(c: Part, t: number): V { return !c.wind ? [0, 0, 0] : typeof c.wind === "function" ? c.wind(t) : c.wind; }
-  private pose(t: number, dt: number) { (this.shot.cast ?? []).forEach((c, i) => { this.actors[i].wind = this.wind(c, t); this.actors[i].set(poseAt(c, t), dt); }); }
+  private pose(t: number, dt: number) { (this.shot.cast ?? []).forEach((c, i) => { const a = this.actors[i], p = a.spring(poseAt(c, t + 0.05), dt); a.wind = this.wind(c, t); if (dt === 0 || this.t % 4 === 0) { const q = poseAt(c, t); this.held[i] = { ...p, p: q.p, yaw: q.yaw, hip: q.hip, sq: q.sq, fL: q.fL, fR: q.fR, tL: q.tL, tR: q.tR }; } a.set(this.held[i], dt); }); }
+  private held: Pose3[] = [];   // what is on screen until the next fourth tick
   private ground(t: number) { const s = this.shot; if (s.flat) return; this.r.aim(typeof s.cam === "function" ? s.cam(t) : s.cam); const [c, z] = s.around ?? [[0, 1, 0] as V, 5]; this.r.begin(typeof s.look === "function" ? s.look(t) : s.look, c, z); s.set(this.r); if (this.locked) this.r.keep(); }
   /** One sixtieth of a second. */
   tick() {
     if (this.done) return; this.frame++; this.t++; const s = this.shot, t = this.t / 60;
     for (const [at, k, vol] of this.cues) if (Math.round(at * 60) === this.t - 1) this.onSound(k, vol);
     if (this.t >= Math.round(s.dur * 60)) { if (this.i + 1 >= this.shots.length) { this.done = true; return; } this.go(this.i + 1); return; }
-    this.pose(Math.floor(this.t / 4) * 4 / 60, 1 / 60); void t;
+    this.pose(t, 1 / 60);
   }
   draw(): Fb {
     const s = this.shot, half = Math.floor(this.t / 2), t = half * 2 / 60, fb = this.fb; if (half === this.drawn) return fb; this.drawn = half; s.sky(fb, t);

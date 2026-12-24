@@ -14,3 +14,7 @@
 | 24 Dec 02:25 | films | put the parents in the photograph; give the family its own house | "who are these two?", "whose house?" | (second viewing) | kept so far |
 | 24 Dec 02:25 | films | show the kite being freed | "the rescue is missing" | (second viewing) | kept so far |
 | 24 Dec 02:40 | films | paint the walls of a kept room once | 219 drawings over 16 ms in the opening | 92, identical pictures | yes |
+| 24 Dec 02:50 | films | second blind viewing | - | story clarity 5.7 -> 6.7, craft average 5.9 of 10; motion judge 4.8 of 10 | - |
+| 24 Dec 03:05 | films | springs on hands, head and chest instead of hand-tuned poses; open hands; bodies lean into gestures | motion 4.8 | (blind A/B next) | kept so far |
+| 24 Dec 03:05 | films | cut the second sad close-up: it said the same as the first | 12 shots | 11 | yes |
+| 24 Dec 03:05 | films | the memory gets its own place, size and speed (small, on a hill, running) | "reads as a repeat" | (third viewing) | kept so far |
