@@ -41,3 +41,9 @@ test("The top shelf: it says now when a jump with right held reaches the shelf",
   }
   assert.ok(said >= 20, `only for ${said} frames`);
 });
+
+test("Stage door: shut in together on the right, you can let yourselves out and still finish", () => {
+  const r = ROOMS.find(r => r.name === "Stage door")!, p = new Player(r);
+  for (const t of `2,10 8,8 w t5 w 2,12 14,12 w t5 w 10,12 w t5 w ${r.solution}`.split(" ")) p.play(t);
+  assert.ok(p.w.done);
+});

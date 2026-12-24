@@ -136,12 +136,13 @@ export const COACH: Record<string, (w: World) => string | null> = {
     return w.frame > 300 && w.mode !== "go" && w.man.y > 128 && w.man.y < 150 && w.man.x > 14 * 16 && w.man.x < 18 * 16 ? "the boards only give way under someone's feet, up there." : null;
   },
   "Stage door": w => {
+    if (w.man.y > 160 && w.bud.y > 160 && w.man.x > 8 * 16 && w.bud.x > 8 * 16 && w.mode === "wait") return Math.abs(w.bud.x - 163) < 14 ? "they hold the green door open. walk out on the left." : "you are both shut in. stand on the green button down here and press [watch] twice: they come, and hold the door for you.";
     if (!stuck(w) || w.mode === "go" || w.on("a")) return null;
     if (called(w) && w.tape.length >= 120) return CAME;
     if (w.mode === "watch") return w.man.y > 160 ? "hold right for three seconds, into the green door too. then press [watch]." : null;
     if (w.tape.length < 120) return "bottom left: press [watch] and hold right for three seconds, even against the green door.";
     if (w.bud.y < 160) return w.man.y > 160 && w.man.x < 64 ? "right here: press [watch] twice. they come, and still know the walk." : "their button is at the bottom. first go down to the bottom left, then press [watch] twice there.";
-    return w.on("b") ? "you hold their door open. press [go]." : "climb up and stand on the green button: it opens their door. then press [go].";
+    return w.on("b") ? "you hold their door open. press [go]." : "climb up and stand on the green button up there: it opens their door. then press [go].";
   },
   "Dress rehearsal": w => {
     if (!stuck(w)) return null;
