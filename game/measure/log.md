@@ -64,3 +64,6 @@
 | 12-24 02:48 | words | "stuck?" comes once a room, not every 20 seconds | named by 1 player | - | kept |
 | 12-24 02:49 | rooms | new "Side by side": two lanes, each opens the other's doors, one long lesson and you walk in step | - | machine 100, works first time; see round 8 | kept for now |
 | 12-24 02:50 | rooms | new "Not yet": the button that opens the door blows the wind in your way, so the first plan fails (players asked for one such room on floor 4) | - | machine 85, 96% first time; see round 8 | kept for now |
+| 12-24 02:52 | rooms | round 7, floor 6 (1 new player, agent): all cleared, no hints, no falls | "One more thing" 8; "Keep up" 23 calls; "After you" 29 calls | 9 of 10; 6 calls, 5 of 10; 15 calls, 7 of 10 | kept |
+| 12-24 02:52 | rooms | "After you": players tried to show a jump straight across, which missed by a hair: a wall now says it isn't the way | 5 restarts | see round 8 | kept for now |
+| 12-24 02:52 | pictures | marks at both ends of the place where a mirror works; the wave key shows after 7 s, not 11 | "invisible" | see round 8 | kept for now |

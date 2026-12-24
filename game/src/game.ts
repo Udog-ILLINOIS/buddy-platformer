@@ -292,7 +292,7 @@ export class Game {
     }
     if (this.night || this.zoneCard || this.out || (this.shot.t && !this.hint)) return;
     const coach = this.roomTime < 60 * 9 || STAY.has(this.room.name) ? COACH[this.room.name]?.(w) : null, late = w.mode !== "go" && this.stuck > 60 * 60 && this.stuck < 60 * 66;
-    if (this.room.roof) { if (!this.waved && this.roomTime > 60 * 11) { const s = "[use]", x = Math.round(w.man.x) + 5 - Math.round(richW(s, keys) / 2); rich(fb, s, x, Math.round(w.man.y) - 30 + Math.round(Math.sin(this.t / 20)), keys); } return; }   // they have waved a few times: here is your hand
+    if (this.room.roof) { if (!this.waved && this.roomTime > 60 * 7) { const s = "[use]", x = Math.round(w.man.x) + 5 - Math.round(richW(s, keys) / 2); rich(fb, s, x, Math.round(w.man.y) - 30 + Math.round(Math.sin(this.t / 20)), keys); } return; }   // they have waved a few times: here is your hand
     const body = this.hint ? hints[this.hint - 1] : this.slip && this.save.settings.prompts ? "slipped? hold [undo] to rewind." : coach ?? (late && hints.length ? "stuck? press [hint] for a hint." : null);
     if (!body) return;
     const head = this.hint ? `hint ${this.hint} of ${hints.length}` : "", foot = this.hint < hints.length ? "[hint] next hint" : "[hint] close";
