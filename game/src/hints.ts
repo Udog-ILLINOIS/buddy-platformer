@@ -125,6 +125,7 @@ export const COACH: Record<string, (w: World) => string | null> = {
   "Come up here": w => {
     if (!stuck(w) || w.mode === "go") return null;
     if (w.mode === "watch") return w.man.y > 150 ? "stand still, and press [watch] again." : "press [watch] again: now they are up here too.";
+    if (!w.man.ground && w.man.x > 6.6 * 16 && w.man.x < 8 * 16 && w.man.y < 179) return "hold right: onto the ledge.";
     if (w.man.y < 150) return onButton(w, "a") ? "your twin is holding the door open. go through!" : w.on("a") ? "right here: press [watch] twice. they come up, and hold the button for you." : "go and stand on the red button.";
     if (w.man.on === 1) return w.man.x > 6.6 * 16 ? "now jump from their head, and hold right: onto the ledge." : "too far from the wall. go right up to it, and press [watch] twice there.";
     if (w.bud.x > 6.6 * 16 && w.bud.y > 150) return "they are at the wall. now you: a step to the left, then jump right, onto their head.";
