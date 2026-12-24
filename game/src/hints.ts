@@ -45,7 +45,30 @@ export const COACH: Record<string, (w: World) => string | null> = {
     if (w.mode === "watch") return "they are watching: climb both wooden steps. on top, press [watch].";
     return jumps(w) < 2 ? "they have to see the climb: press [watch] in front of the wooden steps, then climb both." : "stand as far in front of the amber steps and press [watch] twice: they come, and still know the climb. then press [go].";
   },
-  "Break a leg": w => [...w.crumble.values()].some(k => k < 0) ? "the hole closes again after a few seconds." : w.frame > 300 && w.mode !== "go" && w.man.y > 128 && w.man.y < 150 && w.man.x > 14 * 16 && w.man.x < 18 * 16 ? "the boards only give way under someone's feet, up there." : null,
+  "Break a leg": w => {
+    if ([...w.crumble.values()].some(k => k < 0)) return "the hole closes again after a few seconds.";
+    if (stuck(w) && w.mode !== "go") {
+      if (w.mode === "watch") return w.man.y < 128 ? "hold right against the blue glass for two seconds, then press [watch]." : null;
+      if (w.tape.length < 100) return "climb the planks on the left, up to the blue glass. press [watch] there and hold right: the glass stops you, not them.";
+      if (w.bud.y > 128) return "they know the walk. call them up by the blue glass: press [watch] twice there.";
+      return "they are in place. go down and stand on the ledge under the boards, then press [go].";
+    }
+    return w.frame > 300 && w.mode !== "go" && w.man.y > 128 && w.man.y < 150 && w.man.x > 14 * 16 && w.man.x < 18 * 16 ? "the boards only give way under someone's feet, up there." : null;
+  },
+  "Stage door": w => {
+    if (!stuck(w) || w.mode === "go" || w.on("a")) return null;
+    if (w.mode === "watch") return w.man.y > 160 ? "hold right for three seconds, into the green door too. then press [watch]." : null;
+    if (w.tape.length < 120) return "bottom left: press [watch] and hold right for three seconds, even against the green door.";
+    if (w.bud.y < 160) return "their button is down there. call them at the bottom left: press [watch] twice.";
+    return w.on("b") ? "you hold their door open. press [go]." : "climb up and stand on the green button: it opens their door. then press [go].";
+  },
+  "Dress rehearsal": w => {
+    if (!stuck(w)) return null;
+    if (w.mode === "watch") return w.man.x < 9 * 16 ? "they are watching: jump over the block, and walk on to the amber." : null;
+    if (!jumps(w)) return "rehearse on the left: press [watch] by the wall, jump over the block, walk to the amber, press [watch].";
+    if (w.man.on === 1) return w.mode === "go" ? "stay on their head. up on the amber block: jump, and hold right." : w.man.y < 150 ? "jump for the ledge, and hold right." : "you are on their head. press [go], and stand still.";
+    return w.mode === "go" ? null : "at the edge of the amber press [watch] twice, then jump on their head.";
+  },
   "Ferry": w => {
     if (!stuck(w)) return w.frame < 900 ? "blue glass is the opposite of amber: it holds you, but not your twin." : null;
     if (w.mode === "watch") return "they are watching: one long walk right, up to the amber. then press [watch].";
@@ -61,7 +84,7 @@ export const COACH: Record<string, (w: World) => string | null> = {
 };
 
 /** Rooms whose line follows what you do. The others are gone after a few seconds. */
-export const STAY = new Set(["The top shelf", "Ferry", "Break a leg", "Understudy", "Amber", "The other way round", "Watch me", "Leg up", "Keep up"]);
+export const STAY = new Set(["The top shelf", "Stage door", "Dress rehearsal", "Ferry", "Break a leg", "Understudy", "Amber", "The other way round", "Watch me", "Leg up", "Keep up"]);
 
 /** Rooms where calling them over is enough: no lesson needed. */
 export const CALLS = new Set(["Leg up", "Come up here"]);
@@ -78,7 +101,7 @@ export const HINTS: Record<string, string[]> = {
   "Ferry": ["your twin can cross the amber. you can stand on your twin. the blue block stops only you.", "show them a long walk to the right on the left side, up to the edge. at the edge press [watch] twice.", "jump on their head and press [go]. stand still while they carry you. at the blue block, jump and hold right: they walk on under it."],
   "Stage door": ["they copy the keys you press, even if you were walking into a closed door.", "bottom left: press [watch], hold right against the door for about three seconds, press [watch].", "climb up to the button with two dots. it opens their door. now press [go] and they walk all the way."],
   "Break a leg": ["the way up is boarded shut, and the boards are rotten. they give way under anyone who walks on them.", "you can't get past the blue wall, but your twin can. show them a long walk to the right up there.", "go down again, climb to the ledge under the boards and press [go]. when they have walked over them, jump up through the hole."],
-  "Dress rehearsal": ["the amber has the same shape as the block on the left.", "far left: press [watch], jump over the block, walk to the edge of the amber, press [watch].", "press [watch] twice there, stand on their head, press [go]. when they are up on the amber block, jump for the ledge."],
+  "Dress rehearsal": ["the moves that take you over the block on the left take them up onto the amber one.", "far left: press [watch], jump over the block, walk to the edge of the amber, press [watch].", "press [watch] twice there, stand on their head, press [go]. when they are up on the amber block, jump for the ledge."],
   "Wait for me": ["the doors open in this order: red, green, yellow. once you are past the red door you can only press [go] once.", "a lesson is everything between your first move and your last, also standing still.", "start the lesson on the red button. walk to the green one, stand there for two seconds, then walk back to the yellow one. climb up, go through red, wait at green and press [go]."],
   "Right on time": ["they remember the moves, not where the platform was.", "ride the lower platform across while they watch, and walk on until the red gate. then call them on the top left.", "look where the upper platform is. press [go] when it is as close as yours was when you began to show."],
   "The cookie jar": ["they need a step to get up there, and there is none. what about you?", "on the left, show them the whole climb: [watch], onto the block, onto the ledge, [watch].", "call them on the right, as far from the amber as you started from the wooden ledge. then stand where the block would be and press [go]."],
