@@ -108,3 +108,4 @@
 | 12-24 03:33 | rooms | "Tailwind" cut: one held key, answer in the picture, nothing that Let go and the glass don't teach | 6, 6, 4, 5, 5, 3 of 10 | floor 4 is Let go, Headwind, Kite, Up you go | cut |
 | 12-24 03:33 | rooms | "Kite": head room over the planks (a player lost 10 calls there and would have stopped) | machine 82, 88% first time | machine 86, 92% | kept |
 | 12-24 03:33 | words | when they fall on the last floor it looked like a restart: now "they fell, and you carried them back" | named by 1 player | needs new players | kept for now |
+| 12-24 03:34 | rooms | new "Right on time": two swinging platforms; the moves are right, the moment has to be too, and the dotted line shows a bad one | 3 players: nothing makes them rethink | machine 85, 79% first time; a random [go] works 22% of the time; likeness to its nearest room 0.50 | kept for now |
