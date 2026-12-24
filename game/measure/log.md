@@ -57,3 +57,8 @@
 | 12-24 02:44 | rooms | "Thin ice" (3, 6, 5, 4, 3 after two reworks): "Ferry" shows blue glass better and says the rule now | 4 of 10 | - | cut |
 | 12-24 02:44 | rooms | "Again": wider last step, one missed hop meant doing all four again | 3 restarts | see round 7 | kept for now |
 | 12-24 02:44 | pictures | floor titles make way when you play, help boxes stay put and turn see-through, bubbles move aside from steps, the floor in front of a mirror is lit as far as it works (24 px each way) | named by 2 of 2 players | see round 7 | kept for now |
+| 12-24 02:48 | rooms | round 6, floor 6 (1 new player, agent): all cleared, no hints | "One more thing" 4 of 10 | 8 of 10, best of the floor | kept, and the end made surer: you stand against the blue wall and the floor opens under you (machine 70 to 87, first time 50% to 71%) |
+| 12-24 02:48 | rooms | "Do as they do" after two versions (3, 5, 5, 4, 3: "one key and then retrace"): "It used to be here" now opens the last floor | 3 of 10 | - | cut, its photo moved to "One more thing" |
+| 12-24 02:48 | rooms | "After you" took 29 calls, all execution: longer amber ledge | 7 of 10, 29 calls | see round 7 | kept for now |
+| 12-24 02:48 | rooms | "Keep up" 9 restarts at the last jump: a nearer door ledge, floor grows back in 1.5 s instead of 2.5, dots show where | 23 calls, clarity 6 | see round 7 | kept for now |
+| 12-24 02:48 | words | "stuck?" comes once a room, not every 20 seconds | named by 1 player | - | kept |

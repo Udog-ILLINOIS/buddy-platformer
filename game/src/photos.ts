@@ -17,7 +17,7 @@ export const PHOTOS: Photo[] = [
   { room: "Elevator", zone: 2, line: "grandma's clocks. she knew us apart by our footsteps.", paint: f => { adult(f, 14, 0x5a7a68, 0xd8d8e0); who(f, 0, 44); who(f, 1, 62, { move: "walk", step: 1, mem: 1 }); f.disc(72, 18, 11, 0xd8b860); f.disc(72, 18, 9, 0xf4ead8); f.line(72, 18, 72, 11, 0x2c1a28); f.line(72, 18, 77, 20, 0x2c1a28); } },
   { room: "Lift off", zone: 3, line: "the kite. you let go first, to see if i would.", paint: f => { who(f, 0, 22, { arm: "wave" }); who(f, 1, 42, { arm: "wave", glad: true, mem: 1 }); f.line(33, 41, 74, 16, 0xffffff, 0.7); for (let q = 0; q < 7; q++) { f.rect(74 - q, 8 + q, q * 2 + 1, 1, 0xe0605a); f.rect(74 - 6 + q, 15 + q, 13 - q * 2, 1, 0xf0a050); } } },
   { room: "The copying game", zone: 4, line: "the copying game. whoever laughed first lost. it was always you.", paint: f => { f.rect(47, 10, 2, 44, 0xd8b860); who(f, 0, 30, { arm: "wave" }); who(f, 1, 56, { arm: "wave", glad: true, mem: 1 }, true); } },
-  { room: "Do as they do", zone: 5, line: "all of us, the last summer. you wrote on the back: if we get lost, meet me at the top.", paint: f => { adult(f, 12, 0x8a4a58, 0x4a2c34); adult(f, 70, 0x3a4a6a, 0x3a2830); who(f, 0, 32, { glad: true }); who(f, 1, 52, { glad: true, mem: 1 }, true); } },
+  { room: "One more thing", zone: 5, line: "all of us, the last summer. you wrote on the back: if we get lost, meet me at the top.", paint: f => { adult(f, 12, 0x8a4a58, 0x4a2c34); adult(f, 70, 0x3a4a6a, 0x3a2830); who(f, 0, 32, { glad: true }); who(f, 1, 52, { glad: true, mem: 1 }, true); } },
 ];
 const cache = new Map<string, Fb>();
 export function photo(room: string): Fb | null {

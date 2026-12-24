@@ -188,7 +188,7 @@ export class Scene {
         }
         if ((c + r) % 3 === 0) for (let q = 0; q < (ch === "=" ? 3 : 6); q++) fb.blend(x + 9 - q, y + 2 + q, 0xffffff, 0.35);
       } else if (ch === "c" || (ch === "j" && w.seen.has(i))) {
-        const k = w.crumble.get(i) ?? 0; if (k < 0) { if (k > -20 && t % 4 < 2) fb.frame(x + 1, y, 14, 5, L.wood); continue; }
+        const k = w.crumble.get(i) ?? 0; if (k < 0) { for (let q = 0; q < 14; q += 3) fb.set(x + 1 + q, y, mix(L.wood, INK, 0.3)); if (k > -20 && t % 4 < 2) fb.frame(x + 1, y, 14, 5, L.wood); continue; }   // gone: dots where it comes back
         const j = k > 0 ? Math.round(Math.sin(t * 1.7 + c) * 1) : 0;
         fb.rect(x + 1, y + j, 14, 5, mix(L.wood, INK, 0.2)); fb.rect(x + 1, y + j, 14, 1, mix(L.wood, 0xffffff, 0.3)); fb.set(x + 5, y + 2 + j, INK); fb.set(x + 6, y + 3 + j, INK); fb.set(x + 11, y + 2 + j, INK);
       } else if (ch === "w" || ch === "x" || ch === "y") {
