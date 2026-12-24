@@ -159,7 +159,7 @@ export const COACH: Record<string, (w: World) => string | null> = {
       if (!seen) return w.man.x < red - 14 ? "walk onto the red button, and count to three there. they learn the waiting too." : w.on("a") || w.man.x < red + 14 ? "count to three on the red button, then walk on to the green one. they learn the waiting too." : "walk right, onto the green button.";
       return w.man.x > 16.4 * 16 ? "stand here and count to three. then walk all the way back to the yellow button." : w.man.x > 2.6 * 16 ? "all the way back, to the yellow button." : n > 0 ? "now press [watch]." : null;
     }
-    if (start === null) return "you go up through the doors, they hold the buttons down here. press [watch] and show them how: red, count to three, green, count to three, yellow.";
+    if (start === null) return w.man.y < 160 ? "they have to hold the buttons for you. first go back down to the buttons, all the way left." : "you go up through the doors, they hold the buttons down here. press [watch] and show them how: red, count to three, green, count to three, yellow.";
     if (w.bud.y < 160 || Math.abs(w.bud.x - start) > 14) return up ? w.man.x > 5.5 * 16 ? null : "they know the way, but not from where they are now. go down and call them there." : Math.abs(w.man.x - start) < 10 ? "right here: press [watch] twice. they come, and still know the way." : `they know the way. it starts a little further ${w.man.x < start ? "right" : "left"}: press [watch] twice there.`;
     if (!up) return "they know the way: red, green, yellow. climb up on the left, to the red door.";
     return w.on("a") && w.man.x < 5.5 * 16 ? "they hold the red door open. go through, and wait at the green one." : w.man.x < 9.5 * 16 ? "press [go], and go through each door as it opens." : null;
