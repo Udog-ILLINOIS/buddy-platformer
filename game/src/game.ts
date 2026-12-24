@@ -9,7 +9,7 @@ import { amberEdges, moonlight, drawFirefly, drawHud, drawLanding, drawOver, str
 import { TALK, ROOF, type Line } from "./story.ts";
 import { CALLS, HINTS, HOW, COACH, STAY, cue, keyed } from "./hints.ts";
 import { Scene, VW, VH, LOOKS, paintBack, rich, richW, wrap } from "./scene.ts";
-import { GO, World, LEFT, RIGHT, JUMP, DOWN, USE } from "./sim.ts";
+import { GO, WATCH, World, LEFT, RIGHT, JUMP, DOWN, USE } from "./sim.ts";
 import { fresh, type Save, type Note } from "./save.ts";
 import { Film } from "./cine/film.ts";
 import { FILMS } from "./cine/films.ts";
@@ -53,7 +53,7 @@ export class Game {
     for (let x = 0; x < VW; x++) { const h = 178 - Math.floor(hash(x, 4) * 5); this.titleBg.rect(x, h, 1, VH - h, 0x191022); }
     this.syncKeys();
   }
-  syncKeys() { const k = (a: string) => this.host.keyName(a); this.scene.keys = { move: `${k("left")} ${k("right")}`, jump: k("jump"), watch: k("watch"), go: k("go"), use: k("use"), hint: k("hint"), undo: k("undo"), restart: k("restart") }; }
+  syncKeys() { const k = (a: string) => this.host.keyName(a); this.scene.keys = { move: `${k("left")} ${k("right")}`, jump: k("jump"), watch: k("watch"), go: k("go"), use: k("use"), hint: k("hint"), undo: k("undo"), restart: k("restart"), down: k("down") }; }
 
   // ---------------------------------------------------------------- going places
   enter(room: Room, slide = false) {
@@ -230,7 +230,7 @@ export class Game {
     if (this.card) this.card--; if (this.zoneCard) this.zoneCard = keys && this.zoneCard < 210 && this.zoneCard > 30 ? 30 : this.zoneCard - 1;   // it makes way as soon as you play
     this.roomTime++; this.save.time++; this.stuck++;
     const deaths = w.deaths, showing = w.mode === "watch", held = w.budDead, going = w.mode === "go", knew = w.tape.length;
-    w.step(keys & 127);
+    w.step(keys & (this.room.roof ? 127 & ~(WATCH | GO) : 127));   // on the roof there is nothing left to show
     const note = this.note(); note.t++;
     this.save.deaths += w.deaths - deaths; note.falls += w.deaths - deaths;
     if (w.deaths > deaths && !this.save.settings.knowsUndo) this.slip = 300;
@@ -364,7 +364,7 @@ export class Game {
     }
     if (this.night || this.zoneCard || this.out || (this.shot.t && !this.hint)) return;
     const coach = this.roomTime < 60 * 9 || STAY.has(this.room.name) ? COACH[this.room.name]?.(w) : null, late = w.mode !== "go" && (this.stuck > 60 * 60 && this.stuck < 60 * 66 || w.loops > 5 && !this.note().hints && this.stuck % 1200 < 420);
-    if (this.room.roof) { if (!this.waved && this.roomTime > 60 * 7) { const s = "[use]", x = Math.round(w.man.x) + 5 - Math.round(richW(s, keys) / 2); rich(fb, s, x, Math.round(w.man.y) - 30 + Math.round(Math.sin(this.t / 20)), keys); } return; }   // they have waved a few times: here is your hand
+    if (this.room.roof) { if (!this.waved && this.roomTime > 60 * 7) { const s = "[use] wave back", x = Math.round(w.man.x) + 5 - Math.round(richW(s, keys) / 2); rich(fb, s, x, Math.round(w.man.y) - 30 + Math.round(Math.sin(this.t / 20)), keys); } return; }   // they have waved a few times: here is your hand
     const body = this.hint ? hints[this.hint - 1] : this.fell && this.save.settings.prompts ? this.room.lead ? "they fell, and you carried them back. press [go] and try again." : "the boards broke under them. they are rotten: they hold a walk, not a stop." : this.lost && this.save.settings.prompts ? "you fell. they learned it up to the edge." : this.halt && this.save.settings.prompts ? "you stopped them halfway. press [go] once more, and they start again from the first step." : this.scrap && this.save.settings.prompts ? "now they know only those few steps. to get the old moves back, hold [undo]." : this.slip && !coach && this.save.settings.prompts ? "slipped? hold [undo] to rewind." : coach ?? ((w.frame > 60 * 20 || this.here > 1 && w.frame > 600 || w.deaths > 2) && !w.tape.length && w.mode === "wait" && !CALLS.has(this.room.name) && this.room.needsBuddy !== false ? "your twin only does what you show them. press [watch], do the moves, press [watch]." : late && hints.length ? "stuck? press [hint] for a hint." : null);
     if (this.room.name === "Watch me" && !w.on("a") && w.mode !== "go") { const b = w.buttons[0], x = b.x * 16 + 8, y = b.y * 16 - 14 + Math.round(Math.sin(this.t / 9) * 2); for (let i = 0; i < 6; i++) { fb.rect(x - 7 + i, y + i, 14 - i * 2, 2, INK); } for (let i = 0; i < 5; i++) fb.rect(x - 5 + i, y + i, 10 - i * 2, 1, 0xff7080); }   // the first button of all: this is it
     if (!body) return;

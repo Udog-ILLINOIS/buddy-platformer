@@ -236,17 +236,20 @@ export const COACH: Record<string, (w: World) => string | null> = {
   },
   "Let go": w => w.man.y < 150 ? null : "wind lifts you and holds you up. this one blows only while someone stands on the button.",
   "Headwind": w => {
+    // off the button for long enough to walk out from under the wind, even if they come back to one
+    const leaves = (v: World) => v.preview().filter(p => v.cell(Math.floor(p.x / 16), Math.floor(p.y / 16)) !== "a").length * 5 > 40;
     if (!stuck(w)) return w.frame < 540 ? "a lesson starts with your first step. waiting after that counts too." : null;
     if (w.mode !== "wait") return null;
     const e = endOf(w), hits = !!e && w.cell(Math.floor(e.x / 16), Math.floor(e.y / 16)) === "a", more = !!e && !hits && e.x > w.bud.x + 12 && e.x < 14 * 16, again = "start again: go down on the right, then to the far left, press [watch], walk right onto the small button, press [watch].";
     if (w.man.y < 100 && w.bud.y < 100) return "nobody is at the buttons now. go down again on the right, and press [watch] twice on the far left.";
-    if (w.man.y < 100) return w.man.x > 8.6 * 16 ? w.on("a") ? hits ? "their next walk ends on a button again, and the wind stays. " + again : "the wind over there blows while they are on the button. press [go]: they step off the button, and it stops." : "no wind now: walk under it, to the left, until the red door." : w.on("a") ? null : hits ? "press [go] once more: they walk onto the next button, and the door opens." : more ? "they are not there yet: press [go] again, until they stand on the wide button." : "the dotted line misses the next button. " + again;
+    if (w.man.y < 100 && w.on("a") && !w.tape.some(k => k)) return "they know no walk yet, so they can't step off the button. hold [undo] to go back down, and show them one.";
+    if (w.man.y < 100) return w.man.x > 8.6 * 16 ? w.on("a") ? hits && !leaves(w) ? "their next walk ends on a button again, and the wind stays. " + again : "the wind over there blows while they are on the button. press [go]: they step off the button, and it stops." : "no wind now: walk under it, to the left, until the red door." : w.on("a") ? null : hits ? "press [go] once more: they walk onto the next button, and the door opens." : more ? "they are not there yet: press [go] again, until they stand on the wide button." : "the dotted line misses the next button. " + again;
     if (!w.tape.length || w.tape.length > 60) return "one short walk is enough: stand a little left of the small button, press [watch], walk onto it, press [watch].";
     if (!w.on("a") && w.bud.x > 1.5 * 16 && w.bud.x < 5 * 16 && !hits) return "the dotted line misses the small button. show them again: from the far left, walk right onto it.";
     return w.on("a") && w.bud.x > 4 * 16 && w.bud.x < 7 * 16 ? "they hold the wind. fly up on the right." : w.man.x > 13 * 16 && hits ? "press [go]: they walk onto the button, and the wind blows." : hits && w.bud.x < 5 * 16 ? "they are in place. go to the wind on the right, and press [go] there." : "they know a short walk. press [watch] twice where it began, then go to the wind.";
   },
   "It used to be here": () => "they know the way, but the tower has changed. help them through.",
-  "Keep up": w => w.loops > 2 && w.mode !== "go" ? "alone it won't hold you. press [go] and jump right after them, not when they are across." : w.loops ? null : "hidden floor: it holds you only for a moment after they stood on it. press [go] and stay close behind!",
+  "Keep up": w => w.loops > 2 && w.mode !== "go" ? "alone it won't hold you. press [go] and jump right after them, not when they are across." : w.loops ? null : "hidden floor: it holds you only for a moment after they stood on it. press [go], let them go first, and jump right after them.",
   "The copying game": () => "in this glass your twin does what you do at the same moment, the other way round.",
   "The other way round": () => "a twin who starts at a lit mirror does your moves the other way round. stand in front of it to call them there.",
 };

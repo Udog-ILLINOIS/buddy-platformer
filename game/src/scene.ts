@@ -13,17 +13,17 @@ interface Look {
 export const LOOKS: Look[] = [
   { sky: [0x33222f, 0x54363a], wall: 0x3a2530, wallHi: 0x4b303a, wallSh: 0x2a1a25, lip: 0xb87a4a, lipHi: 0xe3a866, wood: 0xc08850, far: 0x5f3e40, far2: 0x6f4a46, dark: 0.3, tint: 0xffe2c0, lamp: 0xffc070, mote: 0xffd9a0, kind: "dust" },
   { sky: [0x2b1526, 0x4a1f30], wall: 0x33192b, wallHi: 0x45233a, wallSh: 0x231020, lip: 0xc05a58, lipHi: 0xf08a72, wood: 0xc98a58, far: 0x5c2436, far2: 0x74303c, dark: 0.3, tint: 0xffd8d0, lamp: 0xffb080, mote: 0xffc0a0, kind: "dust" },
-  { sky: [0x12292e, 0x1f4644], wall: 0x17303a, wallHi: 0x21424b, wallSh: 0x0f222b, lip: 0x4fa08a, lipHi: 0x8fdcb0, wood: 0x93a184, far: 0x24504e, far2: 0x2e625a, dark: 0.28, tint: 0xd0ffe8, lamp: 0xa0ffd0, mote: 0xffd080, kind: "ember" },
+  { sky: [0x12292e, 0x1f4644], wall: 0x17303a, wallHi: 0x21424b, wallSh: 0x0f222b, lip: 0x4fa08a, lipHi: 0x8fdcb0, wood: 0xa88c5e, far: 0x24504e, far2: 0x2e625a, dark: 0.28, tint: 0xd0ffe8, lamp: 0xa0ffd0, mote: 0xffd080, kind: "ember" },
   { sky: [0x4a7fa6, 0xf0c8a0], wall: 0x4a3f5c, wallHi: 0x5d506e, wallSh: 0x382f49, lip: 0x7bbf6a, lipHi: 0xc4ea88, wood: 0xb07848, far: 0x7fa8bc, far2: 0xa8bfc0, dark: 0.06, tint: 0xffffff, lamp: 0xfff0c0, mote: 0xffffff, kind: "leaf" },
-  { sky: [0x1d1838, 0x3c2f63], wall: 0x2a2350, wallHi: 0x3a3168, wallSh: 0x1c173a, lip: 0x9a86e0, lipHi: 0xd8ccff, wood: 0xb08a90, far: 0x40356e, far2: 0x54488a, dark: 0.28, tint: 0xe0d8ff, lamp: 0xc8b8ff, mote: 0xd8ccff, kind: "spark" },
-  { sky: [0x0d1030, 0xd87a70], wall: 0x231f42, wallHi: 0x332c58, wallSh: 0x171431, lip: 0xc8a0b8, lipHi: 0xffe0d0, wood: 0x8a6a80, far: 0x3a2c56, far2: 0x563a62, dark: 0.12, tint: 0xffe8e8, lamp: 0xffd0a0, mote: 0xffffff, kind: "star" },
+  { sky: [0x1d1838, 0x3c2f63], wall: 0x2a2350, wallHi: 0x3a3168, wallSh: 0x1c173a, lip: 0x9a86e0, lipHi: 0xd8ccff, wood: 0xb4835c, far: 0x40356e, far2: 0x54488a, dark: 0.28, tint: 0xe0d8ff, lamp: 0xc8b8ff, mote: 0xd8ccff, kind: "spark" },
+  { sky: [0x0d1030, 0xd87a70], wall: 0x231f42, wallHi: 0x332c58, wallSh: 0x171431, lip: 0xc8a0b8, lipHi: 0xffe0d0, wood: 0xa27258, far: 0x3a2c56, far2: 0x563a62, dark: 0.12, tint: 0xffe8e8, lamp: 0xffd0a0, mote: 0xffffff, kind: "star" },
 ];
 export const AMBER = 0xffa040, BLUE = 0x6ab8ff;
 export const SIG: Record<string, Col> = { a: 0xf0605a, b: 0x58d0a0, d: 0xf0c84a };
 const GATE: Record<string, string> = { A: "a", B: "b", D: "d", "1": "a", "2": "b", "3": "d" };
 
 interface Part { x: number; y: number; vx: number; vy: number; g: number; life: number; max: number; c: Col; r: number }
-export interface HudKeys { move: string; jump: string; watch: string; go: string; use: string; hint: string; restart: string; undo: string }
+export interface HudKeys { move: string; jump: string; watch: string; go: string; use: string; hint: string; restart: string; undo: string; down: string }
 
 export class Scene {
   back = new Fb(VW, VH + 8); fb = new Fb(VW, VH, 0);
@@ -34,7 +34,7 @@ export class Scene {
   path: { x: number; y: number }[] = []; pathT = 0; shown: { x: number; y: number }[] = [];
   gate: Record<string, number> = { a: 0, b: 0, d: 0 };
   bubble = { t: 0, s: "" }; glad = 0; flash = 0; calm = false; still = 0; out = 0;   // still: how long you have stood still; out: 0..1, leaving the room
-  keys: HudKeys = { move: "A D", jump: "SPACE", watch: "J", go: "K", use: "L", hint: "H", restart: "R", undo: "U" };
+  keys: HudKeys = { move: "A D", jump: "SPACE", watch: "J", go: "K", use: "L", hint: "H", restart: "R", undo: "U", down: "S" };
 
   enter(w: World) {
     this.world = w; this.look = LOOKS[w.level.zone]; this.parts = []; this.ghosts = []; this.path = []; this.shown = [];

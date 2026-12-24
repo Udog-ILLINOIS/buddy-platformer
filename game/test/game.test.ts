@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { Game, OK, PAUSE, BACK, HINT, UNDO, type Host } from "../src/game.ts";
@@ -98,6 +99,7 @@ test("every room but the roof has hints, all of them fit and use real keys", () 
   const names = new Set(ROOMS.map(r => r.name)), g = new Game(fresh(), host);
   for (const n of [...Object.keys(HINTS), ...Object.keys(COACH)]) assert.ok(names.has(n), `no room called ${n}`);
   const words = [...HOW, ...Object.values(HINTS).flat()];
+  for (const m of readFileSync(new URL("../src/hints.ts", import.meta.url), "utf8").matchAll(/"[^"]*"/g)) for (const k of m[0].matchAll(/\[([a-z]+)\]/g)) assert.ok(k[1] in g.scene.keys, k[0]);
   for (const s of words) { for (const m of s.matchAll(/\[(\w+)\]/g)) assert.ok(m[1] in g.scene.keys, m[0]); assert.ok(wrap(s, 270, g.scene.keys).length <= 4, s); }
   for (const r of ROOMS) {
     if (r.roof) continue;
@@ -145,4 +147,9 @@ test("an open hint makes room for the help that knows where you are, and comes b
   const g = new Game(fresh(), host), r = ROOMS.find(q => q.name === "Headwind")!; g.enter(r); for (let i = 0; i < 400; i++) g.tick(0);
   tap(g, HINT); tap(g, HINT); assert.equal(g.hint, 2); for (let i = 0; i < 2000; i++) g.tick(0); assert.equal(g.hint, 2, "reading takes as long as it takes");
   for (let i = 0; i < 1000 && g.hint; i++) g.tick(i % 60 < 30 ? 1 : 2); assert.equal(g.hint, 0); g.draw(); tap(g, HINT); assert.equal(g.hint, 2); tap(g, HINT); assert.equal(g.hint, 3); tap(g, HINT); assert.equal(g.hint, 0); tap(g, HINT); assert.equal(g.hint, 1);
+});
+
+test("on the roof only the wave is left, and it says so", () => {
+  const g = new Game(fresh(), host); g.enter(ROOMS.at(-1)!); for (let i = 0; i < 300; i++) g.tick(0);
+  tap(g, WATCH); for (let i = 0; i < 60; i++) g.tick(2); tap(g, GO); assert.equal(g.w.mode, "wait"); assert.equal(g.w.tape.length, 0); for (let i = 0; i < 200; i++) g.tick(0); g.draw(); tap(g, USE); assert.ok(g.waved > 0);
 });
