@@ -30,3 +30,5 @@
 | 24 Dec 02:40 | films | fifth blind viewing: "probably twins" said without help | craft 6.4 | craft 6.5; ending's continuity 4 of 10 | - |
 | 24 Dec 02:40 | films | the house far below a parapet; one dawn through four shots; the inn's window on the right side of its door; orange turns the photograph to look at it; roofs at one height | 8 real mistakes | 6 fixed (left: an arm across the face in the leap, simple clasped hands) | yes |
 | 24 Dec 02:35 | films | the far arm reaches for the kite so the face shows; fingers on clasped hands; the twins keep one distance through the ending | 2 mistakes left | 0 left of the 8 | yes |
+| 24 Dec 02:42 | films | sixth blind viewing | craft 6.5 | craft 6.6, motion 6.5 | - |
+| 24 Dec 02:42 | films | orange keeps the photograph in sight and their face to us as they step up and take the hand; the lamp stands in the reverse shot; the dark house is already there in the first shot of the ending; shadows come from the sunrise; the kite is let go on purpose; shorter "sees" | 11 real mistakes | 10 changed | yes |

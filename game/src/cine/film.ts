@@ -44,9 +44,10 @@ export function poseAt(p: Part, t: number): Pose3 {
     const n = Math.max(1, Math.round(D / (w.step ?? 0.34))), l = D / n, k = (t - w.t0) / (w.t1 - w.t0), q = (k + 0.06 * Math.sin(k * 6.283) * -1) * (n + 1), i = Math.min(n, Math.floor(q)), f = q - i, along = l * (q < 1 ? q * q / 2 : q > n ? n - (n + 1 - q) ** 2 / 2 : q - 0.5);   // the body stays midway between the feet
     const planted = (foot: number, step: number) => { let a = 0; for (let j = 0; j < step; j++) if (j % 2 === foot) a = Math.min(D, (j + 1) * l); return a; };
     const g = f * f * (3 - 2 * f), pos = [0, 1].map(foot => i % 2 === foot ? planted(foot, i) + (Math.min(D, (i + 1) * l) - planted(foot, i)) * g : planted(foot, i)), up = Math.sin(f * Math.PI);
-    o.p = [w.from[0] + u[0] * along, w.from[1] + u[1] * along, w.from[2] + u[2] * along]; if (w !== first) o.yaw = yaw; const side = [0.11, 0.11];
+    o.p = [w.from[0] + u[0] * along, w.from[1] + u[1] * along, w.from[2] + u[2] * along]; if (w !== first) o.yaw = yaw; const side = [0.11, 0.11], off = yaw - o.yaw;
     o.fL = [side[0], i % 2 === 0 ? up * 0.075 : 0, pos[0] - along]; o.fR = [side[1], i % 2 === 1 ? up * 0.075 : 0, pos[1] - along]; o.tL = i % 2 === 0 ? 0.35 * Math.sin(f * 3.6 + 0.3) : 0; o.tR = i % 2 === 1 ? 0.35 * Math.sin(f * 3.6 + 0.3) : 0;
     for (const [c, tc] of [["fL", "tL"], ["fR", "tR"]] as const) { const back = -o[c][2] - 0.14; if (back > 0 && o[c][1] < 0.02) { o[c] = [o[c][0], o[c][1] + back * 0.42, o[c][2] + back * 0.12]; o[tc] = Math.max(o[tc], back * 2.6); } }   // the heel comes up before the foot does
+    if (Math.abs(off) > 0.02) for (const [c, sd] of [["fL", 1], ["fR", -1]] as const) { const z = o[c][2]; o[c] = [o[c][0] + Math.sin(off) * z * sd, o[c][1], Math.cos(off) * z]; }   // stepping sideways: the feet go where the body goes, the face stays where it looks
     const amp = Math.min(1, q * 1.2, (n + 1 - q) * 1.2); o.hip += (0.05 - up * 0.045) * amp; const s = (i % 2 ? 1 : -1) * Math.cos(f * Math.PI) * amp; o.L = v.add(o.L, [0, 0.02, s * 0.12]); o.R = v.add(o.R, [0, 0.02, -s * 0.12]); o.twist += s * 0.09; o.lean += 0.05 * amp; o.roll += (i % 2 ? -1 : 1) * up * 0.03;
   }
   for (const h of p.hops ?? []) {
