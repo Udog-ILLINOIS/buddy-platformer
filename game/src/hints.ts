@@ -53,7 +53,7 @@ export const COACH: Record<string, (w: World) => string | null> = {
     if (!stuck(w) || w.mode === "go" || w.on("a")) return null;
     if (called(w) && jumps(w) > 1) return CAME;
     if (w.mode === "watch") return "they are watching: climb both wooden steps. on top, press [watch].";
-    return jumps(w) < 2 ? "they have to see the climb: press [watch] in front of the wooden steps, then climb both." : "stand as far in front of the amber steps and press [watch] twice: they come, and still know the climb. then press [go].";
+    return jumps(w) < 2 ? "they have to see the climb: press [watch] in front of the wooden steps, then climb both." : "stand on the floor just right of the wooden steps and press [watch] twice: they come, and still know the climb. then step aside and press [go].";
   },
   "Break a leg": w => {
     if ([...w.crumble.values()].some(k => k < 0)) return "the hole closes again after a few seconds.";

@@ -7,7 +7,7 @@ export const TALK: Record<string, Line[]> = {
   "Come up here": [[1, "that picture up there. is it us?"], [0, "it is. let's take it along."]],
   "The top shelf": [[1, "have we done this before?"], [0, "every day."]],
   "Amber": [[1, "did i like it here?"], [0, "you loved it."]],
-  "Break a leg": [[1, "why would i break a leg?"], [0, "it means good luck."]],
+  "Break a leg": [[1, "break a leg? i'd rather not."], [0, "it only means good luck."]],
   "Dress rehearsal": [[1, "my feet know this. i don't."]],
   "The cookie jar": [[1, "what was her name?"], [0, "grandma. just grandma."]],
   "Right on time": [[1, "now?"], [0, "wait for it."]],
