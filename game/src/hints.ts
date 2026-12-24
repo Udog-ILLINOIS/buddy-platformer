@@ -28,8 +28,8 @@ export const COACH: Record<string, (w: World) => string | null> = {
     return w.loops ? "your twin missed the button. show them again: start left of it, end on it." : w.on("a") ? "now they know that walk. go and stand at the red gate, then press [go]." : "press [go]. they walk as you did.";
   },
   "Leg up": w => w.mode === "watch" ? "stand still and press [watch] again." : w.bud.x > 180 && w.bud.x > 0 ? "now jump on their head, and from there up the wall." : "too high for one jump. stand by the wall and press [watch] twice to call your twin.",
-  "Amber": () => "only your twin can stand on amber glass. you fall through it.",
-  "Thin ice": w => w.bud.y > w.man.y + 20 ? "blue glass is the opposite of amber: it holds you, but not your twin." : null,
+  "Amber": w => w.deaths ? "you can't walk there, but you can walk as far somewhere else. show them that." : "only your twin can stand on amber glass. you fall through it.",
+  "Thin ice": () => "blue glass is the opposite of amber: it holds you, but not your twin.",
   "Lift off": () => "step into the wind. it lifts you and holds you. press [jump] to leap off.",
   "Let go": () => "this wind blows only while someone stands on the button.",
   "It used to be here": () => "they know the way, but the tower has changed. help them through.",
@@ -40,7 +40,7 @@ export const COACH: Record<string, (w: World) => string | null> = {
 };
 
 /** Rooms whose line follows what you do. The others are gone after a few seconds. */
-export const STAY = new Set(["The other way round", "Thin ice", "Watch me", "Leg up", "Do as they do", "Keep up"]);
+export const STAY = new Set(["Amber", "The other way round", "Thin ice", "Watch me", "Leg up", "Do as they do", "Keep up"]);
 
 export const HINTS: Record<string, string[]> = {
   "Come in": ["hold [move] to run and [jump] to jump. up the steps, to the doorway on the right."],
@@ -48,7 +48,6 @@ export const HINTS: Record<string, string[]> = {
   "Leg up": ["your twin's head is a step.", "stand next to the wall. press [watch] twice without moving. step away, jump on their head, then jump up."],
   "Up and over": ["your twin can make the whole trip if you show them the whole trip.", "start at the far left: press [watch], cross the spikes, stop on the button, press [watch] again.", "drop off the right side of the ledge, stand at the red gate and press [go]."],
   "Come up here": ["the red door is held open from the button up there. you can't do both.", "you can't lift them up. but call, and they come, however high you are.", "climb first: their head is your step. stand on the button, press [watch] twice, and walk to the door."],
-  "Operator": ["the lift goes up only while someone stands on the button, and comes back down after.", "press [watch] left of the button, walk onto it, press [watch]. now they can be the operator.", "stand on the lift first, then press [go]. at the top, jump off to the right."],
   "Two is taller": ["one jump from their head is not enough. what if they jump too?", "next to the wall, show them one high jump: [watch], hold [jump], land, [watch].", "stand on their head and press [go]. jump again at the top of their jump."],
   "Come along": ["each button makes one bridge solid. your twin has to work both, one after the other.", "show them to walk left onto the first button, press [go], and cross the first bridge.", "stand on the second button and press [watch] twice. they appear there, and you can cross."],
   "Amber": ["the button is across the amber, so you can't show them there. show them the same walk somewhere else.", "stand by the door on the left. press [watch], walk right to the edge of the amber, press [watch].", "now, still at the edge, press [watch] twice to call them. press [go]: they walk just as far again, onto the button."],
@@ -58,7 +57,6 @@ export const HINTS: Record<string, string[]> = {
   "As if it were open": ["they copy the keys you press, even if you were walking into a closed door.", "bottom left: press [watch], hold right against the door for about three seconds, press [watch].", "climb up to the button with two dots. it opens their door. now press [go] and they walk all the way."],
   "Dress rehearsal": ["the amber has the same shape as the block on the left.", "far left: press [watch], jump over the block, walk to the edge of the amber, press [watch].", "press [watch] twice there, stand on their head, press [go]. when they are up on the amber block, jump for the ledge."],
   "Again": ["each amber step is like the wooden one, only higher. one lesson, used four times.", "press [watch] left of the wooden step, hop onto it and off the other side, press [watch].", "call them with [watch] twice a little before the first amber step. press [go] each time they stop, until they are on the button. then leave by the door."],
-  "Your turn, my turn": ["your twin has to stop on the first button, then go on to the second. same walk both times.", "bottom left: press [watch], walk right onto the first button, press [watch]. climb up.", "press [go]: the first door opens. stand on the upper button to open their door, and press [go] again."],
   "Wait for me": ["the doors open in this order: red, green, yellow. once you are past the red door you can only press [go] once.", "a lesson is everything you do, also standing still.", "start the lesson on the red button. walk to the green one, stand there for two seconds, then walk back to the yellow one. climb up, go through red, wait at green and press [go]."],
   "Stand still": ["they need a step to get up there, and there is none. what about you?", "on the left, show them the whole climb: [watch], onto the block, onto the ledge, [watch].", "call them on the right, as far from the amber as you started from the wooden ledge. then stand where the block would be and press [go]."],
   "Elevator": ["the amber steps zigzag like the wooden ones. ride them up.", "press [watch] before the wooden steps, climb right and then left, press [watch].", "call them with [watch] twice before the amber steps. stand on their head and press [go], twice."],
@@ -74,7 +72,7 @@ export const HINTS: Record<string, string[]> = {
   "Do as they do": ["the steps are hidden. press [go] and watch where they land.", "do the same jumps they did. steps they touched stay visible."],
   "It used to be here": ["they walk the way they remember, but the floor is gone and there is a gate. you can hold both from up here.", "stand on the first button and press [go]. when they are over the gap, run to the second button.", "once the gate has let them through, run back to the first button: there is one more gap."],
   "After you": ["only they can reach the button that lifts the little lift. they need a step as high as the block on the left.", "stand on the lift: now you are as high as that block.", "show them block and ledge on the left. call them as far from the lift as you started from the block. stand on the lift, watch the dotted line, and press [go]."],
-  "One more thing": ["everything at once: a climb, a mirror and a ride. and only they can reach the last button.", "show them the hop onto the wooden step. call them with [watch] twice just before the first amber step.", "stand on their head and press [go] each time they stop. they turn at the mirror. at the top they hold the door for you."],
+  "One more thing": ["one lesson, used twice: first they carry you, then you carry them.", "show them block and ledge on the left, starting at the first mirror. then ride on their head over the amber: [go].", "the blue wall lets only them through. stand just before it, where their first hop lands (watch the dotted line), and press [go]. your head is the block now."],
   "Keep up": ["press [go] and follow right behind them. the floor they show you breaks, then grows back.", "right over the hidden floor, up the wind, then left again to the doorway. floor you have seen stays visible."],
 };
 

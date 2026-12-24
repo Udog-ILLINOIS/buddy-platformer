@@ -44,3 +44,10 @@
 | 12-24 02:27 | pictures | a mirror lights up while your twin stands where it works; 4 px wider; wind that is off has a tint and clear edges | 5-1 clarity 5, 4-4 clarity 5 | see round 5 | kept for now |
 | 12-24 02:27 | rooms | "Lift off": floor instead of spikes under the second wind, your twin fell in while you flew | "looked like a death I caused" | see round 5 | kept for now |
 | 12-24 02:27 | words | "last room: one lesson was enough" read as "this is the last room" (3 players): now names the room | 3 complaints | see round 5 | kept for now |
+| 12-24 02:42 | rooms | round 5 of players (3 new so far, all agents; every room cleared, no hints) | round 4 | "Wait for me" 4 to 8 of 10; "Come up here" 19 calls to 6, clarity 3 to 6; 4-4 clarity 5 to 9; 5-1 clarity 5 to 7 | kept: those four |
+| 12-24 02:42 | rooms | "Operator" is "Watch me" with a lift (4, 4, 4; two players: "cut it") | 4 of 10 | - | cut |
+| 12-24 02:42 | rooms | "Your turn, my turn" is what "Wait for me" now does better (5, 6, 4; two players: "cut it") | 5 of 10 | - | cut |
+| 12-24 02:42 | rooms | new "Room for two": your twin floats in the wind and is your step up there | - | does not work: a jump from their head gets no higher than a jump out of the wind (5 heights tried) | dropped before anyone played it |
+| 12-24 02:42 | rooms | "One more thing" was "Mirror stair" again (4 and 4 of 10): now they carry you over the amber, then your head is the block in the very same lesson | 4 of 10 | machine 70, 50% first time; see round 6 | kept for now |
+| 12-24 02:42 | rooms | "Lift off": the second wind is nearer the door and a row higher | 18 calls, 5 missed leaps | see round 6 | kept for now |
+| 12-24 02:42 | words | "Thin ice" says its rule at the start, "Amber" helps after a first fall | "came after I had solved it" (4 players) | see round 6 | kept for now |

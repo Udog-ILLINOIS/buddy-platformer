@@ -38,16 +38,16 @@ a gap meant to stop you is at least 6 tiles, a wall at least 3 (6 with a jump fr
 
 **What the measuring night changed (2026-12-24, see `measure/`).** Blind players and a machine table agreed on these:
 
-- *A call must be taught before it is needed.* "Come along" now comes before "Come up here"; that was where the first player got stuck.
+- *A call must be taught before it is needed.* "Come up here" is now one floor with a button and a door, and "Come along" follows it; that is where the first player got stuck.
 - *Every lesson ends on something:* a wall, a gate or a wide button. Otherwise a small error grows with every repeat.
 - *Wind holds you still at the top of its column and can be jumped off.* Bobbing made stepping off a matter of luck.
 - *No room without the twin* after the first one. Rooms that were only running and jumping got 3 of 10 every time; players said they came for the twin.
 - *Messages never lie on the floor,* and nobody is told they used too many lessons: it read as telling off.
 - *One room, one use of the rule.* What each asks, in a few words: stay there for me (Watch me), be my step (Leg up), do the whole trip (Up and over),
-  come from anywhere (Come along, Come up here), work the lift (Operator), jump under me (Two is taller), go where I can't (Amber, The same stairs),
-  walk below what I walk above (Thin ice), carry me (Ferry), walk through what stopped me (As if it were open), do it again (Again), take turns (Your turn, my turn),
+  come from anywhere (Come along, Come up here), jump under me (Two is taller), go where I can't (Amber, The same stairs),
+  walk below what I walk above (Thin ice), carry me (Ferry), walk through what stopped me (As if it were open), do it again (Again),
   I am your step (Stand still), waiting is a move too (Wait for me), let me down again (Let go), the same keys in another sky (Same walk),
-  the other way round (floor 5), at the same moment (The copying game), I make your old way work again (It used to be here).
+  the other way round (floor 5), at the same moment (The copying game), I make your old way work again (It used to be here), first you carry me, then I carry you (One more thing).
 
 **Mastery and company (2026-12-23).** Every room that needs Buddy can be done with one lesson, so that is the star. A room ends with him
 hopping at the door. He can be patted, and sits down when you do; he never waves back before the roof, because that is the ending.
