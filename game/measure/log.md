@@ -81,3 +81,7 @@
 | 12-24 03:02 | words | seven room names gave the answer away (named by 5 players): The top shelf, Understudy, Stage door, The cookie jar, Tailwind, Headwind, Up the clock | "the title hands it over" | see round 9 | kept for now |
 | 12-24 03:02 | rooms | the weak player on floors 2 and 3 without floor 1 (round 7): only 2 of 6 cleared, gave up early on most | - | their twin kept landing on their head: "Understudy" now says to step aside | see a later round |
 | 12-24 03:02 | pictures | speech bubbles also move up to leave steps free | hid a step (3 players) | see round 9 | kept for now |
+| 12-24 03:07 | rooms | round 8, floors 4 to 6 as one sitting (1 new player, agent): all cleared, no hints | "Headwind" (was Not yet) new; "The copying game" 7; "After you" 8 | 6; 8; 8 of 10, "best aha of the game" | kept |
+| 12-24 03:07 | sim | a head is 4 px wider on each side for feet (was 2): "One more thing" took 27 calls, all on landing there | first time: The cookie jar 71%, One more thing 71% | 83%, 75% | kept |
+| 12-24 03:07 | rooms | "Backwards ferry" (8, 6, 5, 5, 7, 7, 5) is "Mirror stair" lying down | "a repeat, and weaker" (3 players) | - | cut |
+| 12-24 03:07 | rooms | new "Out of step": you both move at once, and a door you came through is the wall that brings them closer | - | machine 78; see round 10 | kept for now |

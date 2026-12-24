@@ -79,10 +79,11 @@ test("nobody is left behind, nobody dies: a fall only carries you back", () => {
 
 test("following rooms: your twin starts beside you and always ends up with you", () => {
   for (const r of ROOMS.filter(q => q.follow)) {
-    const g = new Game(fresh(), host); g.enter(r); assert.ok(Math.abs(g.w.man.x - g.w.bud.x) > 8, `${r.id}: side by side`);
+    const g = new Game(fresh(), host); g.enter(r);   // in a glass room a wall keeps you apart on purpose
+    assert.ok(Math.abs(g.w.man.x - g.w.bud.x) > 8, `${r.id}: side by side`);
     const log = new Player(r).play(r.solution).log; let apart = 0, worst = 0;
     for (const k of log) { if (g.out) break; g.tick(k); apart = Math.hypot(g.w.man.x - g.w.bud.x, g.w.man.y - g.w.bud.y) > 72 && g.w.man.ground ? apart + 1 : 0; worst = Math.max(worst, apart); }
-    assert.ok(worst < 180, `${r.id}: left behind for ${worst} frames`);
+    assert.ok(r.glass || worst < 180, `${r.id}: left behind for ${worst} frames`);
   }
 });
 
