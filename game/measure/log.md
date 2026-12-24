@@ -33,3 +33,14 @@
 | 12-24 02:21 | sim | a head is 2 px wider on each side for feet landing on it | works first time: 1-8 75%, 3-3 63% | 1-8 92%, 3-3 71% | kept |
 | 12-24 02:21 | rooms | new "After you": you stand on a lift and are the step, they send you up | - | score 72, 63% first time; blind players: see round 5 | kept for now |
 | 12-24 02:21 | rooms | "After you" with a longer amber ledge, a wider button, a longer practice ledge (3 tries) | 63% | 67%, 63%, 67%: the misses are about where you call them, not where they land | dropped |
+| 12-24 02:27 | rooms | round 4 of players (4 new, all agents) | r3 floor 1: 2 of 5 cleared (weak model) | 4 of 6 cleared (weak model, stopped early); strong ones cleared all 29 they met, no hints | easier first jumps kept |
+| 12-24 02:27 | rooms | "Do as they do" with a turn in its path | 3 of 10 (They go first) | 5 of 10, clarity 9, "no puzzle, just four jumps" | kept, still weak |
+| 12-24 02:27 | sim | toes under an edge | 5-4 about 18 calls, 3-5 about 14 | 5 calls, 4 calls | kept |
+| 12-24 02:27 | pictures | photo at the door, help boxes in free space | 9 complaints | none about the photo; title cards and bubbles still named | kept |
+| 12-24 02:27 | rooms | "Wait for me" could be done without waiting (4 of 10, "cut it"): the last button is now on the way back, so one press has to hold two doors and a third | 4 of 10 | see round 5 | kept for now |
+| 12-24 02:27 | rooms | "Wait for me" drafts: a 4% and a 0% first-time score came from a fixed-length key press in the test script, not from the room | 4%, 0% | 100% with a longer press | script fixed |
+| 12-24 02:27 | rooms | "Come up here" had a corridor that looked like the way (19 calls, clarity 3): one floor up there, button, door | 6 of 10, clarity 3 | see round 5 | kept for now |
+| 12-24 02:27 | rooms | "Come along" moved after "Come up here", which teaches its answer; the text that gave it away is gone | not cleared by the weak model, clarity 3 | see round 5 | kept for now |
+| 12-24 02:27 | pictures | a mirror lights up while your twin stands where it works; 4 px wider; wind that is off has a tint and clear edges | 5-1 clarity 5, 4-4 clarity 5 | see round 5 | kept for now |
+| 12-24 02:27 | rooms | "Lift off": floor instead of spikes under the second wind, your twin fell in while you flew | "looked like a death I caused" | see round 5 | kept for now |
+| 12-24 02:27 | words | "last room: one lesson was enough" read as "this is the last room" (3 players): now names the room | 3 complaints | see round 5 | kept for now |

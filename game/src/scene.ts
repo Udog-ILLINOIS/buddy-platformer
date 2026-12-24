@@ -197,7 +197,7 @@ export class Scene {
           fb.rect(x, y, T, T, col, 0.2); if (w.cell(c - 1, r) !== ch) fb.rect(x, y, 1, T, col, 0.45); if (w.cell(c + 1, r) !== ch) fb.rect(x + 15, y, 1, T, col, 0.45);
           for (let q = 0; q < 4; q++) { const v = 1.4 + ((c * 7 + q * 5) % 4) * 0.4, sx = x + 2 + q * 4; for (let py = 0; py < T; py++) { const k = ((r * T + py + t * v + hash(c, q) * 48) % 48 + 48) % 48; if (k < 14) fb.blend(sx, y + py, 0xffffff, 0.95 - k * 0.06); } }
         }
-        else { if (w.cell(c - 1, r) !== ch) fb.rect(x, y, 1, T, col, 0.22); if (w.cell(c + 1, r) !== ch) fb.rect(x + 15, y, 1, T, col, 0.22); }   // where it would blow, in the colour of its button
+        else { fb.rect(x, y, T, T, col, 0.07); if (w.cell(c - 1, r) !== ch) fb.rect(x, y, 1, T, col, 0.5); if (w.cell(c + 1, r) !== ch) fb.rect(x + 15, y, 1, T, col, 0.5); }   // where it would blow, in the colour of its button
         if (low && w.cell(c, r + 1) === "#") { fb.rect(x + 1, y + 13, 14, 3, INK); for (let q = 0; q < 4; q++) fb.rect(x + 2 + q * 3 + (q > 1 ? 1 : 0), y + 14, 2, 1, on ? col : mix(col, INK, 0.2)); if (ch !== "w") pips(fb, x + 8, y + 10, ch === "x" ? "a" : "b"); }
       } else if (ch === "S") {
         fb.rect(x + 2, y + 13, 12, 3, mix(L.wood, INK, 0.5)); for (let q = 0; q < 3; q++) fb.rect(x + 4, y + 10 + q, 8, 1, q % 2 ? 0x807890 : 0xd0c8e0); fb.rect(x + 2, y + 8, 12, 2, 0xf07068);
@@ -206,8 +206,9 @@ export class Scene {
       } else if (ch === "i") {
         if (w.seen.has(i)) { for (let q = 0; q < 10; q++) fb.rect(x, y + 2 + q, T, 1, 0xfff0d0, 0.3 * (1 - q / 10)); fb.rect(x, y, T, 2, 0xfff0d0, 0.9); }
       } else if (ch === "m") {
-        const cx = x + 7.5;
-        for (let q = -20; q < 16; q++) { const hw = Math.round(8 * Math.sqrt(Math.max(0, 1 - ((q + 2) / 18) ** 2))); if (hw < 1) continue; fb.rect(Math.round(cx - hw), y + q, hw * 2, 1, 0xd8b860); if (hw > 2) fb.rect(Math.round(cx - hw + 2), y + q, hw * 2 - 4, 1, mix(0x8f9ee0, 0xd8e4ff, Math.max(0, Math.sin((q + t / 6) / 7)) * 0.6)); }
+        const cx = x + 7.5, lit = w.mode !== "go" && !w.budDead && Math.abs(w.bud.x + 5 - x - 8) < 40 && Math.abs(w.bud.y - r * T) < 24 && w.atMirror(w.bud);   // lit: from here they go the other way round
+        if (lit) for (let q = 5; q > 0; q--) fb.disc(x + 8, y - 2, 12 + q * 3, 0xc8c0ff, 0.06 + 0.02 * Math.sin(t / 14));
+        for (let q = -20; q < 16; q++) { const hw = Math.round(8 * Math.sqrt(Math.max(0, 1 - ((q + 2) / 18) ** 2))); if (hw < 1) continue; fb.rect(Math.round(cx - hw), y + q, hw * 2, 1, lit ? 0xfff0b0 : 0xd8b860); if (hw > 2) fb.rect(Math.round(cx - hw + 2), y + q, hw * 2 - 4, 1, mix(0x8f9ee0, 0xd8e4ff, Math.max(0, Math.sin((q + t / 6) / 7)) * 0.6)); }
         const im = Math.abs(w.bud.x + 5 - cx) < 40 && Math.abs(w.bud.y - r * T) < 24 && !w.budDead;
         if (im && Math.abs(w.bud.x + 5 - cx) < 9) fb.blit(hero(this.pose(w.bud, 1)), Math.round(w.bud.x) - HX, y - HY + 1, { flip: w.bud.face > 0, a: 0.35 });
       } else if (ch === "E") drawExit(fb, x, y, t, L);

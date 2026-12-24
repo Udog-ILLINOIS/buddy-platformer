@@ -14,7 +14,7 @@ export const PH = {
   jump: 4.25, up: 0.21875, down: 0.28125, hang: 0.125, maxFall: 4.5,
   spring: 6.5, coyote: 6, buffer: 7, w: 10, h: 14,
   tapeMax: 720, gateHold: 12, crumble: 32, crumbleSlow: 70, regrow: 150,
-  wind: 0.53125, windMax: 2.5, hover: 4, mirror: 14, lip: 3, head: 2,
+  wind: 0.53125, windMax: 2.5, hover: 4, mirror: 18, lip: 3, head: 2,
 };
 
 export interface Plat { x: number; y: number; w: number; dx: number; dy: number; period: number; sig?: string }
