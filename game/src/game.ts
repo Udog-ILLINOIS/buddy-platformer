@@ -19,7 +19,7 @@ import { Watcher, report } from "./notes.ts";
 import { PHOTOS, photo, print, thumb, PW, PH } from "./photos.ts";
 
 export interface Host {
-  save(s: Save): void; sfx(k: string, who?: number, pan?: number): void; volumes(m: number, e: number): void;
+  save(s: Save): void; sfx(k: string, who?: number, pan?: number, vol?: number, rate?: number): void; volumes(m: number, e: number): void;
   keyName(action: string): string; rebind(action: string, done: () => void): void; fullscreen(): void; copy(s: string): Promise<boolean>;
   film?(k: string, vol: number): void;   // a sound or note of a film; "" = the film is over
 }
@@ -268,8 +268,7 @@ startClimb(seed = Math.floor(Math.random() * 1e9)) { this.night = null; this.cli
     for (const e of w.ev) { if (e.t === "here") this.here++; if (e.t === "learned") { this.lessons++; note.lessons++; } if (e.t === "memory" && !this.night) this.shot.room = this.room.name; }
     if (this.room.roof) this.roof(press);
     s.tick(); if (!this.save.settings.shake) s.shake = 0;
-    for (const e of w.ev) if (e.t !== "press" && e.t !== "release" || this.roomTime > 2) this.host.sfx(e.t, e.who, (e.x / VW) * 1.2 - 0.6);
-    if (w.man.ground && Math.abs(w.man.vx) > 1 && this.roomTime % 14 === 0) this.host.sfx("step");
+    for (const h of s.sounds) if (h.k !== "press" && h.k !== "release" || this.roomTime > 2) this.host.sfx(h.k, h.who, (h.x / VW) * 1.2 - 0.6, h.vol, h.rate);
     if (this.night && !this.night.offer) {
       const n = this.night, was = n.kept.length; if (this.hint) this.hint--; if (this.flare) this.flare--; if (w.ev.some(e => e.t === "shrug")) this.toast = { t: 150, s: "you have not shown them anything on this floor yet", star: false };
       const at = (b: { x: number; y: number }) => w.level.map[(b.y + 7) >> 4]?.[(b.x + 5) >> 4];

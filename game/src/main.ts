@@ -27,7 +27,7 @@ function show(s: string): boolean {
 
 const host: Host = {
   save: s => store.set(JSON.stringify(s)),
-  sfx: (k, who, pan) => sound.sfx(k, who, pan),
+  sfx: (k, who, pan, vol, rate) => sound.sfx(k, who, pan, vol, rate),
   volumes: (m, e) => sound.setVolumes(m, e),
   keyName: a => rebinding?.action === a ? "press a key" : pad ? PADNAMES[a] : nice(save.settings.binds[a]?.[0] ?? "?"),
   rebind: (action, done) => { rebinding = { action, done }; },

@@ -26,6 +26,17 @@ export const SFX: Record<string, () => Float32Array> = {
   jump1: () => sweep(0.16, 340, 700, sine, 12),
   land: () => { let l = 0; return render(0.09, t => { l += (noise() - l) * 0.12; return l * 2.2 * Math.exp(-t * 45); }); },
   step: () => { let l = 0; return render(0.04, t => { l += (noise() - l) * 0.25; return l * Math.exp(-t * 90); }); },
+  // feet: what each floor says when stepped on. Landing plays the same, louder, so wood is always wood
+  wood: () => { let l = 0; return render(0.07, t => { l += (noise() - l) * 0.3; return l * 0.9 * Math.exp(-t * 110) + (sine(t * 190) * 0.55 + sine(t * 310) * 0.2) * Math.exp(-t * 75); }); },
+  iron: () => { let l = 0; return render(0.13, t => { l += (noise() - l) * 0.5; return l * 0.6 * Math.exp(-t * 160) + (sine(t * 620) * 0.22 + sine(t * 1010) * 0.14 + sine(t * 170) * 0.3) * Math.exp(-t * 38); }); },
+  grass: () => { let l = 0, h = 0; return render(0.09, t => { l += (noise() - l) * 0.45; h += (l - h) * 0.12; return (l - h) * 1.1 * Math.min(1, t * 90) * Math.exp(-t * 48) + sine(t * 120) * 0.25 * Math.exp(-t * 80); }); },
+  glass: () => render(0.14, t => (sine(t * 1250) * 0.2 + sine(t * 1870) * 0.09) * Math.exp(-t * 42) + sine(t * 210) * 0.35 * Math.exp(-t * 90) + noise() * 0.12 * Math.exp(-t * 260)),
+  head: () => { let l = 0; return render(0.14, t => { l += (noise() - l) * 0.1; return l * 1.8 * Math.exp(-t * 40) + sine(t * (260 - t * 700)) * 0.45 * Math.exp(-t * 26); }); },   // onto the hood of the other: soft
+  thud: () => { let l = 0; return render(0.28, t => { l += (noise() - l) * 0.05; return l * 3 * Math.exp(-t * 20) + sine(t * (78 - t * 90)) * 0.8 * Math.exp(-t * 15); }); },
+  bump: () => { let l = 0; return render(0.08, t => { l += (noise() - l) * 0.12; return l * 1.4 * Math.exp(-t * 60) + sine(t * 130) * 0.6 * Math.exp(-t * 48); }); },
+  skid: () => { let l = 0, h = 0; return render(0.13, t => { l += (noise() - l) * 0.5; h += (l - h) * 0.2; return (l - h) * Math.sin(Math.min(1, t / 0.13) * 3.14) * (0.7 + 0.3 * Math.sin(t * 420)); }); },
+  poof: () => { let l = 0, h = 0; return render(0.24, t => { l += (noise() - l) * (0.06 + t * 1.1); h += (l - h) * 0.03; return (l - h) * 1.2 * Math.sin(Math.min(1, t / 0.24) * 3.14) ** 2; }); },   // called from afar: they rush over
+  shut: () => { let l = 0; return render(0.3, t => { l += (noise() - l) * 0.09; return l * 2.2 * Math.exp(-t * 26) + (sine(t * 92) * 0.6 + sine(t * 231) * 0.2) * Math.exp(-t * 18); }); },
   spring: () => sweep(0.32, 180, 900, p => sine(p + 0.2 * sine(p * 0.5)), 7),
   watch: () => notes([[0, 523], [0.09, 659]], sine, 10, 0.4),
   learned: () => notes([[0, 523], [0.08, 659], [0.16, 784]], sine, 9, 0.5),
@@ -64,7 +75,8 @@ export const SFX: Record<string, () => Float32Array> = {
   menu: () => notes([[0, 660]], tri, 30, 0.1), pick: () => notes([[0, 660], [0.06, 990]], tri, 18, 0.2),
   reveal: () => notes([[0, 1175]], sine, 16, 0.2), no: () => notes([[0, 247]], tri, 14, 0.2),
 };
-const GAIN: Record<string, number> = { step: 0.12, land: 0.35, jump: 0.2, jump1: 0.16, wind: 0.9, press: 0.42, release: 0.45, die: 0.4, memory: 0.24, menu: 0.2, rewind: 0.16, star: 0.22, paper: 0.35, door: 0.5, flap: 0.4, pencil: 0.35, laugh: 0.2, laugh2: 0.2, low: 0.3, match: 0.3, lampout: 0.26 };
+const GAIN: Record<string, number> = { step: 0.12, wood: 0.17, iron: 0.17, grass: 0.24, glass: 0.17, head: 0.34, thud: 0.4, bump: 0.26, skid: 0.13, shut: 0.36, poof: 0.3, land: 0.3, jump: 0.2, jump1: 0.16, wind: 0.9, press: 0.42, release: 0.45, die: 0.4, memory: 0.24, menu: 0.2, rewind: 0.16, star: 0.22, paper: 0.35, door: 0.5, flap: 0.4, pencil: 0.35, laugh: 0.2, laugh2: 0.2, low: 0.3, match: 0.3, lampout: 0.26 };
+const VARY = new Set(["jump", "jump1", "land", "step", "wood", "iron", "grass", "glass", "head", "thud", "bump", "skid", "shut", "crack", "crumble", "spring"]);   // what happens often never sounds quite the same twice
 const AIR: Record<string, number> = { rain: 0.16, gust: 0.3, breeze: 0.22 };   // these go on until the next one
 
 // per zone: beat length, key, chords (scale steps from the key) and the phrase he plays: [beat, step]
@@ -101,11 +113,12 @@ export class Sound {
     const c = this.ctx!, s = c.createBufferSource(), g = c.createGain(); s.buffer = this.buf.get(k)!; s.playbackRate.value = rate; g.gain.value = vol;
     s.connect(g); if (pan) { const p = c.createStereoPanner(); p.pan.value = pan; g.connect(p); p.connect(to); } else g.connect(to); s.start(at);
   }
-  sfx(k: string, who = 0, pan = 0) {
+  private heard = new Map<string, number>();
+  sfx(k: string, who = 0, pan = 0, vol = 1, rate = 1) {
     if (!this.ctx || !this.buf.has(k)) return;
     if (who === 1 && k === "jump") k = "jump1";
-    const vary = k === "jump" || k === "jump1" || k === "land" || k === "step" ? 0.94 + Math.random() * 0.12 : 1;
-    this.play(k, this.ctx.currentTime, vary, (GAIN[k] ?? 0.32) * (who === 1 ? 0.75 : 1), this.fx, pan);
+    const now = this.ctx.currentTime, before = this.heard.get(k) ?? -1; if (now - before < 0.03) return; this.heard.set(k, now);   // both at once is one sound, not twice as loud
+    this.play(k, now, rate * (VARY.has(k) ? 0.94 + Math.random() * 0.12 : 1), (GAIN[k] ?? 0.32) * vol * (who === 1 ? 0.75 : 1), this.fx, pan);
   }
   private airs = new Map<string, GainNode>();
   /** One sound, note or weather of a film. "" ends them all. */

@@ -25,11 +25,22 @@ const GATE: Record<string, string> = { A: "a", B: "b", D: "d", "1": "a", "2": "b
 interface Part { x: number; y: number; vx: number; vy: number; g: number; life: number; max: number; c: Col; r: number }
 export interface HudKeys { move: string; jump: string; watch: string; go: string; use: string; hint: string; restart: string; undo: string; down: string }
 
+interface Ring { x: number; y: number; from: number; to: number; t: number; max: number; c: Col }
+/** A sound something made: which, who, where, how loud, how high. */
+export interface Heard { k: string; who?: number; x: number; vol: number; rate: number }
+/** What the pictures remember of a body from one frame to the next. */
+interface Trail { x: number; y: number; vx: number; vy: number; ground: boolean; top: number; walk: number; foot: number; flow: number; flowV: number; rise: number; riseV: number; low: number; turn: number; brake: number; face: number; carried: boolean }
+const trail = (b: Body): Trail => ({ x: b.x, y: b.y, vx: 0, vy: 0, ground: b.ground, top: b.y, walk: 0, foot: 0, flow: 0, flowV: 0, rise: 0, riseV: 0, low: 0, turn: 0, brake: 0, face: b.face, carried: false });
+const FLOOR = ["wood", "wood", "iron", "grass", "glass", "grass"];   // what the ground of each part of the tower sounds like
+const HOLD = 6;   // frames at the place where they were caught, before they are carried back
+
 export class Scene {
   back = new Fb(VW, VH + 8); fb = new Fb(VW, VH, 0);
   world!: World; look = LOOKS[0]; t = 0;
   parts: Part[] = [];
-  squash = [{ v: 0, k: 0 }, { v: 0, k: 0 }]; walk = [0, 0]; lastX = [0, 0];
+  squash = [{ v: 0, k: 0 }, { v: 0, k: 0 }]; mem: Trail[] = [];
+  /** What this frame sounds like. Made with the picture, so the two can't disagree. */
+  sounds: Heard[] = []; private rings: Ring[] = []; private slam: Record<string, number> = { a: 0, b: 0, d: 0 }; private sprung = new Map<number, number>(); private prize = { t: 0, who: 0 }; private seen: World | null = null; private seenAt = -1;
   shake = 0; ghosts: { p: Pose; x: number; y: number; f: boolean; t: number }[] = [];
   path: { x: number; y: number }[] = []; pathT = 0; shown: { x: number; y: number }[] = [];
   gate: Record<string, number> = { a: 0, b: 0, d: 0 };
@@ -39,57 +50,128 @@ export class Scene {
   enter(w: World) {
     this.world = w; this.look = LOOKS[w.level.zone]; this.parts = []; this.ghosts = []; this.path = []; this.shown = [];
     this.pathT = 0; this.gate = { a: 0, b: 0, d: 0 }; this.bubble.t = 0; this.glad = 0; this.still = 0; this.out = 0;
-    this.lastX = [w.man.x, w.bud.x];
+    this.fresh();
     paintRoom(this.back, w, this.look);
   }
 
+  private fresh() { const w = this.world; this.mem = [trail(w.man), trail(w.bud)]; for (const s of this.squash) s.v = s.k = 0; this.rings = []; this.sounds = []; this.sprung.clear(); this.prize.t = 0; this.slam = { a: 0, b: 0, d: 0 }; }
   /** Time ran backwards: show this earlier world as it was. */
-  rewound(w: World) { this.world = w; this.parts = []; this.ghosts = []; this.path = []; this.pathT = 0; this.shake = 0; this.bubble.t = 0; this.lastX = [w.man.x, w.bud.x]; for (const c of ["a", "b", "d"]) this.gate[c] = w.on(c) ? 1 : 0; }
+  rewound(w: World) { this.world = w; this.parts = []; this.ghosts = []; this.path = []; this.pathT = 0; this.shake = 0; this.bubble.t = 0; this.fresh(); for (const c of ["a", "b", "d"]) this.gate[c] = w.on(c) ? 1 : 0; }
 
   // ---------------------------------------------------------------- things that happen
   burst(x: number, y: number, n: number, c: Col, speed = 1, g = 0.05, life = 24, r = 1) {
     for (let i = 0; i < n; i++) { const a = Math.random() * 6.283, v = speed * (0.3 + Math.random() * 0.7); this.parts.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, g, life, max: life * (0.6 + Math.random() * 0.4), c, r }); }
     for (const p of this.parts) p.life = Math.min(p.life, p.max);
   }
-  puff(x: number, y: number, n: number) {
-    for (let i = 0; i < n; i++) { const s = i % 2 ? 1 : -1; this.parts.push({ x: x + s * 3, y: y - 1, vx: s * (0.3 + Math.random() * 0.7), vy: -Math.random() * 0.35, g: -0.004, life: 18, max: 18, c: mix(this.look.lipHi, 0xffffff, 0.3), r: 2 }); }
+  /** Dust from the ground. `dir`: the way they are going, so it stays behind; 0 = to both sides. */
+  puff(x: number, y: number, n: number, dir = 0, k = 1) {
+    for (let i = 0; i < n; i++) { const s = dir ? -dir : i % 2 ? 1 : -1; this.parts.push({ x: x + s * 3, y: y - 1, vx: s * (0.3 + Math.random() * 0.7) * k, vy: -Math.random() * (dir ? 0.6 : 0.35) * k, g: -0.004, life: 12 + Math.floor(6 * k), max: 12 + Math.floor(6 * k), c: mix(this.look.lipHi, 0xffffff, 0.3), r: 2 }); }
+  }
+  private ring(x: number, y: number, from: number, to: number, max: number, c: Col) { this.rings.push({ x, y, from, to, t: 0, max, c }); }
+  private hear(k: string, x: number, who?: number, vol = 1, rate = 1) { this.sounds.push({ k, who, x, vol, rate }); }
+  /** What they walk on, as a sound: wood, iron, grass, glass, or "head" for the hood of the other. */
+  private under(b: Body): string {
+    if (b.on >= 100) return "wood"; if (b.on >= 0) return "head";
+    const w = this.world, r = Math.floor((b.y + b.h + 1) / T); let ch = ".";
+    for (const x of [b.x + b.w / 2, b.x + 1, b.x + b.w - 1]) { ch = w.cell(Math.floor(x / T), r); if (ch !== "." && (w.solidTile(Math.floor(x / T), r, b.id) || w.thinTile(Math.floor(x / T), r, b.id))) break; }
+    return "o=ui".includes(ch) ? "glass" : "-cj".includes(ch) ? "wood" : GATE[ch] ? "iron" : FLOOR[w.level.zone];
+  }
+  /** Where a body is seen: being carried back they are somewhere between the fall and the safe place. */
+  private place(b: Body, i: number): { x: number; y: number; k: number } {
+    const w = this.world, left = i ? w.budDead : w.dead; if (this.out || !left) return { x: b.x, y: b.y, k: 1 };
+    const k0 = Math.max(0, CARRY - left - HOLD) / (CARRY - HOLD), k = k0 * k0 * (3 - 2 * k0), x1 = i ? w.startX : b.safeX, y1 = i ? w.startY : b.safeY, y0 = Math.min(b.y, w.rows * T - 12);
+    return { x: b.x + (x1 - b.x) * k, y: y0 + (y1 - y0) * k - Math.sin(k * Math.PI) * 26, k: k0 };
   }
   event(e: Ev) {
-    const sq = (w: number, v: number) => { this.squash[w].v = v; };
+    const w = this.world, sq = (i: number, v: number) => { this.squash[i].v = v; };
     const say = (s: string) => { this.bubble = { t: 50, s }; };
+    const b = e.who ? w.bud : w.man, m = this.mem[e.who ?? 0], dir = Math.abs(b.vx) > 0.6 ? Math.sign(b.vx) : 0;
+    let vol = 1, rate = 1, x = e.x;
     switch (e.t) {
-      case "jump": sq(e.who!, 0.16); this.puff(e.x, e.y, 3); break;
-      case "land": sq(e.who!, e.s === "hard" ? -0.24 : -0.12); this.puff(e.x, e.y, e.s === "hard" ? 8 : 4); break;
-      case "spring": sq(e.who!, 0.3); this.burst(e.x, e.y, 8, this.look.lipHi, 1.4); break;
-      case "caught": this.burst(e.x, e.y, 10, e.who ? BLUE : AMBER, 1, 0, 26); break;
-      case "back": this.burst(e.x, e.y, 8, e.who ? BLUE : AMBER, 1.2, 0, 20); break;
-      case "poof": this.burst(e.x, e.y, 10, AMBER, 1.1, -0.02, 20, 2); break;
-      case "watch": this.burst(e.x, e.y + 7, 8, AMBER, 1, 0, 18); say("!"); break;
-      case "learned": this.glad = 40; say("ok"); break;
+      case "jump": sq(e.who!, 0.13); if (m.ground) this.puff(e.x, e.y, 3, dir, 0.8); break;
+      case "land": {   // as heavy as the way down was long: a hop is 0.2, a full jump 0.8, more than that shakes the floor
+        const far = Math.max(0, b.y - m.top), hit = Math.max(0.15, Math.min(1.4, far / 56)), on = this.under(b); m.low = hit > 1.1 ? 12 : hit > 0.5 ? 6 : 0;
+        sq(e.who!, -0.06 - hit * 0.1); vol = 0.3 + hit * 0.7; rate = 1.2 - hit * 0.25;
+        if (b.on === 0 || b.on === 1) { sq(b.on, -0.09 - hit * 0.07); this.mem[b.on].low = 5; this.burst(e.x, e.y, 3, b.on ? AMBER : BLUE, 0.6, 0.02, 12); this.hear("head", x, e.who, 0.5 + hit * 0.5); vol = 0; }   // onto the hood: they give way under you
+        else { this.puff(e.x, e.y, Math.round(2 + hit * 5), hit > 0.9 ? 0 : dir, 0.6 + hit * 0.5); this.hear(on, x, e.who, 0.7 + hit, rate); if (hit > 1.1) { this.shake = Math.max(this.shake, e.who ? 3 : 6); this.hear("thud", x, e.who, hit - 0.4); } }
+        break;
+      }
+      case "spring": sq(e.who!, 0.2); this.sprung.set(Math.floor(e.y / T) * w.cols + Math.floor(e.x / T), 14); this.burst(e.x, e.y, 8, this.look.lipHi, 1.4); break;
+      case "caught": this.shake = Math.max(this.shake, e.who ? 4 : 8); this.ring(e.x, e.y, 3, 15, HOLD + 2, e.who ? BLUE : AMBER); this.burst(e.x, e.y, 10, e.who ? BLUE : AMBER, 1.4, 0, 22); break;
+      case "back": sq(e.who!, -0.12); this.puff(e.x, e.y + 7, 4); this.burst(e.x, e.y, 6, e.who ? BLUE : AMBER, 1, 0, 18); break;
+      case "poof": {   // they come to you as a streak of light, or you wouldn't see from where
+        this.burst(e.x, e.y, 6, AMBER, 1.1, -0.02, 16, 2); const to = w.bud, dx = to.x + 5 - e.x, dy = to.y + 7 - e.y, n = Math.min(26, Math.floor(Math.hypot(dx, dy) / 8));
+        for (let i = 1; i <= n; i++) { const k = i / n, l = 5 + Math.round(k * 13); this.parts.push({ x: e.x + dx * k, y: e.y + dy * k - Math.sin(k * 3.14) * 8, vx: 0, vy: -0.05, g: 0, life: l, max: l, c: mix(AMBER, 0xffffff, k * 0.4), r: 2 }); }
+        vol = Math.min(1, n / 10); break;
+      }
+      case "watch": sq(1, 0.12); this.ring(e.x, e.y + 7, 24, 9, 12, AMBER); say("!"); break;   // a ring that closes on you: eyes here
+      case "learned": this.glad = 40; sq(1, 0.09); say("ok"); break;
       case "here": this.glad = 24; break;
       case "shrug": case "no": say("?"); break;
-      case "go": this.burst(e.x, e.y + 7, 6, AMBER, 1, 0, 16); break;
-      case "mirror": this.burst(e.x, e.y + 7, 18, 0xe8e0ff, 1.8, 0, 26); break;
+      case "go": this.bubble.t = 0; sq(1, -0.12); this.ring(e.x, e.y + 7, 6, 22, 14, AMBER); this.puff(e.x, w.bud.y + 14, 4); break;   // and one that opens: off they go
+      case "stop": sq(1, -0.12); this.mem[1].brake = 6; this.ring(e.x, e.y + 7, 14, 8, 8, 0xfff0d8); break;
+      case "mirror": this.bubble.t = 0; this.burst(e.x, e.y + 7, 18, 0xe8e0ff, 1.8, 0, 26); this.ring(e.x, e.y + 7, 6, 22, 14, 0xe8e0ff); break;
       case "finish": this.glad = 20; break;
-      case "pat": this.glad = 110; sq(1, -0.22); for (let i = 0; i < 3; i++) this.parts.push({ x: e.x - 5 + i * 5, y: e.y - 4 - (i % 2) * 3, vx: (i - 1) * 0.12, vy: -0.45 - i * 0.05, g: 0, life: 52, max: 52, c: 0xff8a90, r: 9 }); break;
+      case "pat": this.glad = 110; sq(1, -0.14); for (let i = 0; i < 3; i++) this.parts.push({ x: e.x - 5 + i * 5, y: e.y - 4 - (i % 2) * 3, vx: (i - 1) * 0.12, vy: -0.45 - i * 0.05, g: 0, life: 52, max: 52, c: 0xff8a90, r: 9 }); break;
       case "wind": this.puff(e.x, e.y, 4); break;
-      case "crumble": this.burst(e.x, e.y, 9, this.look.wood, 0.9, 0.12, 30, 2); break;
-      case "memory": this.burst(e.x, e.y, 30, 0xfff4c0, 2, 0, 44); this.flash = 8; break;
-      case "press": case "release": this.shake = Math.max(this.shake, 2); break;
+      case "crack": for (let i = 0; i < 4; i++) this.parts.push({ x: e.x - 6 + i * 4, y: e.y + 16, vx: 0, vy: 0.1 + Math.random() * 0.3, g: 0.05, life: 16, max: 16, c: this.look.wood, r: 1 }); break;
+      case "crumble": for (let i = 0; i < 12; i++) { const l = 26 + Math.floor(Math.random() * 14); this.parts.push({ x: e.x - 7 + (i % 4) * 4.5, y: e.y - 3 + Math.floor(i / 4) * 5, vx: (Math.random() - 0.5) * 0.7, vy: Math.random() * 0.5 - (i < 4 ? 0.4 : 0), g: 0.14, life: l, max: l, c: mix(this.look.wood, INK, Math.floor(i / 4) * 0.18), r: i % 3 ? 2 : 3 }); } break;   // the planks fall where they lay
+      case "memory": this.burst(e.x, e.y, 24, 0xfff4c0, 2, 0, 44); this.ring(e.x, e.y, 4, 34, 22, 0xfff4c0); this.flash = 8; this.prize = { t: 60, who: e.who ?? 0 }; if (e.who) this.glad = 60; break;
+      case "press": case "release": {   // the world says only which colour; look for the button, so it is heard where it is
+        const bs = w.buttons.filter(q => q.c === e.s), at = bs.find(q => w.pressed(q)) ?? bs.reduce((a, q) => { const d = (z: { x: number; y: number }) => Math.min(...[w.man, w.bud].map(o => Math.hypot(o.x - z.x * T, o.y - z.y * T))); return !a || d(q) < d(a) ? q : a; }, bs[0]);
+        if (!at) break; x = at.x * T + 8; const y = at.y * T + 13;
+        if (e.t === "press") for (let i = 0; i < 6; i++) this.parts.push({ x: x - 7 + i * 3, y, vx: (i - 2.5) * 0.25, vy: -0.9 - Math.random() * 0.5, g: 0.09, life: 18, max: 18, c: mix(SIG[at.c], 0xffffff, 0.35), r: 2 });
+        break;
+      }
       case "reveal": this.burst(e.x, e.y, 5, 0xfff0d0, 0.8, -0.01, 24); break;
       case "exit": this.burst(e.x, e.y, 16, 0xfff4d0, 1.6, 0, 30); break;
     }
+    if (vol) this.hear(e.t, x, e.who, vol, rate);
   }
 
+  /** Everything a body does that the world doesn't announce: steps, turning, stopping, bumping into things, and what trails behind. */
+  private follow(b: Body, i: number) {
+    const w = this.world, m = this.mem[i], at = this.place(b, i), carried = at.k < 1 || (i ? w.budDead : w.dead) > 0, x = b.x + 5, feet = b.y + b.h;
+    let dx = at.x - m.x, dy = at.y - m.y; if (Math.abs(dx) > 12 || Math.abs(dy) > 12 || carried !== m.carried) { dx = dy = 0; m.flowV *= 0.5; }   // called over: not a movement
+    const quiet = i ? 0.45 : 1;
+    if (!carried) {
+      const run = Math.abs(b.vx);
+      if (b.ground && run > 0.2) {
+        if (Math.abs(m.vx) < 0.1 && m.ground) { m.walk = 3 * 5; m.foot = 0; }   // the first step comes quickly
+        if (m.ground && Math.abs(m.vx) < 0.4 && run >= 0.4) this.puff(x, feet, 2, Math.sign(b.vx), 0.8);
+        m.walk += Math.abs(b.vx); const foot = Math.floor(m.walk / 20);
+        if (foot !== m.foot) { m.foot = foot; if (run > 0.9) this.hear(this.under(b), x, i, (foot % 2 ? 0.42 : 0.5) * quiet, foot % 2 ? 1.08 : 0.96); }
+      }
+      if (b.ground && m.ground && b.face !== m.face && m.vx * b.face < -0.7) { m.turn = 5; this.puff(x, feet, 3, -b.face, 1); this.hear("skid", x, i, 0.8 * quiet); }
+      if (m.turn) m.turn--;
+      m.brake = b.ground && m.brake > 0 ? m.brake - 1 : 0; if (b.ground && m.ground && !m.turn && run < Math.abs(m.vx) - 0.2 && run > 0.05) m.brake = 3;
+      // into a wall, or against a ceiling
+      const push = this.pushing(b); if (push && Math.abs(m.vx) > 1.2) { this.squash[i].v = 0.07; this.parts.push(...[2, 6, 10].map(q => ({ x: x + b.face * 5, y: b.y + q, vx: -b.face * 0.4, vy: (q - 6) * 0.05, g: 0.03, life: 10, max: 10, c: mix(this.look.lipHi, 0xffffff, 0.3), r: 1 }))); this.hear("bump", x, i, 0.6 * quiet, 1.2); }
+      if (!b.ground && m.vy < -1 && b.vy >= 0 && b.vy < 0.5) { this.squash[i].v = -0.1; this.parts.push(...[-4, 0, 4].map(q => ({ x: x + q, y: b.y - 1, vx: q * 0.06, vy: 0.2, g: 0.06, life: 18, max: 18, c: this.look.lipHi, r: 1 }))); this.hear("bump", x, i, quiet); }
+      if (m.low) m.low--;
+      m.top = b.ground || b.air || b.vy < 0 ? b.y : Math.min(m.top, b.y);
+    } else { m.top = b.safeY; m.low = m.turn = m.brake = 0; }
+    // scarf and hood: on a soft spring, so they swing on after a stop. The wind blows them up
+    m.flowV = (m.flowV + (Math.max(-3, Math.min(3, dx * 1.72)) - m.flow) * 0.09) * 0.8; m.flow += m.flowV;
+    m.riseV = (m.riseV + ((b.air ? 2.6 : Math.max(-1, Math.min(3, dy * 0.7))) - m.rise) * 0.14) * 0.72; m.rise += m.riseV;
+    m.x = at.x; m.y = at.y; m.vx = b.vx; m.vy = b.vy; m.ground = b.ground; m.face = b.face; m.carried = carried;
+  }
+  /** Walking on the spot against something. */
+  private pushing(b: Body): boolean { return b.ground && Math.abs(b.vx) < 0.3 && (b.prev & (b.face > 0 ? RIGHT : LEFT)) !== 0 && this.world.hits(b, b.x + b.face, b.y); }
+
   tick() {
-    const w = this.world; this.t++;
-    for (const e of w.ev) this.event(e);
+    const w = this.world; this.t++; this.sounds = [];
+    const news = w !== this.seen || w.frame !== this.seenAt || !w.frame; this.seen = w; this.seenAt = w.frame;   // the world stands still behind a photo or a door: what happened there happened once
+    if (news) { for (const e of w.ev) this.event(e); if (!this.out) { this.follow(w.man, 0); this.follow(w.bud, 1); } }
     for (const s of this.squash) { s.k += s.v; s.v = s.v * 0.62 - s.k * 0.28; }
-    [w.man, w.bud].forEach((b, i) => { if (b.ground) this.walk[i] += Math.abs(b.x - this.lastX[i]); this.lastX[i] = b.x; });
     this.still = Math.abs(w.man.vx) < 0.1 && w.man.ground && w.mode !== "watch" && w.mode !== "go" && !w.man.wave ? this.still + 1 : 0;
-    if (this.shake) this.shake--; if (this.flash) this.flash--; if (this.bubble.t) this.bubble.t--; if (this.glad) this.glad--;
+    if (this.shake) this.shake--; if (this.flash) this.flash--; if (this.bubble.t) this.bubble.t--; if (this.glad) this.glad--; if (this.prize.t) this.prize.t--;
     this.parts = this.parts.filter(p => { p.x += p.vx; p.y += p.vy; p.vy += p.g; p.vx *= 0.96; return --p.life > 0; });
-    for (const c of ["a", "b", "d"]) this.gate[c] += ((w.on(c) ? 1 : 0) - this.gate[c]) * 0.25;
+    this.rings = this.rings.filter(r => ++r.t < r.max); for (const [k, v] of this.sprung) if (v > 1) this.sprung.set(k, v - 1); else this.sprung.delete(k);
+    for (const c of ["a", "b", "d"]) {   // open quickly and settle; fall shut like something heavy, faster and faster
+      if (w.on(c)) { this.gate[c] += (1 - this.gate[c]) * 0.3; this.slam[c] = 0; }
+      else if (this.gate[c] > 0) { this.slam[c] += 0.035; this.gate[c] -= this.slam[c]; if (this.gate[c] <= 0) { this.gate[c] = 0; if (this.gateLands(c)) this.shake = Math.max(this.shake, 4); } }
+    }
     if (w.mode === "go" && this.t % 5 === 0) this.ghosts.push({ p: this.pose(w.bud, 1), x: w.bud.x, y: w.bud.y, f: w.bud.face < 0, t: 24 });
     this.ghosts = this.ghosts.filter(g => --g.t > 0);
     // the path he would take now, worked out again only when something could have changed it
@@ -107,37 +189,56 @@ export class Scene {
     }
   }
 
+  /** Dust under every gate of this colour that has just come down. */
+  private gateLands(s: string): boolean {
+    const w = this.world; let any = false;
+    for (let r = 0; r < w.rows; r++) for (let c = 0; c < w.cols; c++) { const ch = w.grid[r][c]; if (GATE[ch] === s && ch > "9" && w.cell(c, r + 1) !== ch && w.cell(c - 1, r) !== ch && w.cell(c + 1, r) !== ch) { any = true; this.puff(c * T + 8, r * T + T, 4); this.hear("shut", c * T + 8, undefined, 0.8); } }
+    return any;
+  }
+
   pose(b: Body, i: number): Pose {
-    const w = this.world, t = this.t;
+    const w = this.world, t = this.t, m = this.mem[i];
     const watching = i === 1 && w.mode === "watch";
     let look = 0;
     if (watching || (i === 1 && w.mode === "wait")) { const d = (w.man.x - b.x) * b.face; look = d < -8 ? -1 : 0; }
     return {
       who: i as 0 | 1,
-      move: watching || (b.ground && !b.wave && Math.abs(b.vx) < 0.1 && this.still > (i ? 420 : 660)) ? "sit" : !b.ground ? (b.vy < 0 ? "up" : "down") : Math.abs(b.vx) > 0.2 ? "walk" : "stand",
-      step: Math.floor(this.walk[i] / 5) % 6,
+      ...this.trailing(i, b.face), sq: Math.max(-4, Math.min(3, Math.round(this.squash[i].k * 22))),
+      move: watching || (b.ground && !b.wave && Math.abs(b.vx) < 0.1 && this.still > (i ? 420 : 660)) ? "sit" : !b.ground ? (b.vy < -1.2 ? "up" : b.vy < 1.2 ? "top" : "down") : m.turn ? "turn" : m.brake ? "brake" : Math.abs(b.vx) > 0.2 ? "walk" : m.low ? "crouch" : this.pushing(b) ? "push" : "stand",
+      step: Math.floor(m.walk / 5) % 8,
       arm: b.wave ? "wave" : "none",
       wig: Math.floor(t / 7) % 2, blink: (t + i * 70) % 190 < 6 && !watching, look, breath: Math.floor((t + i * 20) / 34) % 2,
       glad: i === 1 ? this.glad > 0 : b.wave > 0, mem: i === 1 ? w.level.zone / 5 : 0,
     };
   }
+  private squashOf(i: number) { return Math.max(0, -Math.max(-4, Math.min(3, Math.round(this.squash[i].k * 22)))); }
+  /** Scarf and hood, rounded to whole steps so that every picture of them can be kept. */
+  private trailing(i: number, face: number) {
+    const m = this.mem[i], flow = Math.max(-2, Math.min(3, Math.round(m.flow * face))), rise = Math.max(-1, Math.min(3, Math.round(m.rise)));
+    return { flow, rise, flap: Math.abs(flow) + Math.abs(rise) > 1 ? Math.floor(this.t / 4) % 4 : 0 };
+  }
+  /** Where to stand to be in the doorway nearest to x. */
+  private doorX(x: number): number { let best = x, d = 99; for (const row of this.world.grid) row.forEach((ch, c) => { if (ch === "E" && Math.abs(c * T + 3 - x) < d) { d = Math.abs(c * T + 3 - x); best = c * T + 3; } }); return best; }
   person(b: Body, i: number) {
     const w = this.world, fb = this.fb;
-    if (!this.out && (i === 0 ? w.dead : w.budDead)) {   // caught: carried home in the other twin's light
-      const k0 = 1 - (i ? w.budDead : w.dead) / CARRY, k = k0 * k0 * (3 - 2 * k0), x1 = i ? w.startX : b.safeX, y1 = i ? w.startY : b.safeY, y0 = Math.min(b.y, w.rows * T - 6);
-      const x = b.x + (x1 - b.x) * k, y = y0 + (y1 - y0) * k - Math.sin(k * Math.PI) * 26, c = i ? BLUE : AMBER, cx = Math.round(x) + 5, cy = Math.round(y) + 6 - OY;
-      fb.disc(cx, cy, 14, c, 0.22); fb.disc(cx, cy, 11, c, 0.16); for (let q = 0; q < 28; q++) fb.blend(Math.round(cx + Math.cos(q / 28 * 6.283) * 14), Math.round(cy + Math.sin(q / 28 * 6.283) * 14), mix(c, 0xffffff, 0.4), 0.8);
-      fb.blit(hero({ ...this.pose(b, i), move: "down", arm: "none" }), Math.round(x) - HX, Math.round(y) - HY - OY, { flip: x1 < b.x }); return;
+    if (!this.out && (i === 0 ? w.dead : w.budDead)) {   // caught: a moment where it happened, then carried home in the other twin's light
+      const at = this.place(b, i), c = i ? BLUE : AMBER, cx = Math.round(at.x) + 5, cy = Math.round(at.y) + 6 - OY, R = 14 * Math.min(1, (CARRY - (i ? w.budDead : w.dead)) / HOLD);
+      fb.disc(cx, cy, R, c, 0.22); fb.disc(cx, cy, R * 0.8, c, 0.16); for (let q = 0; q < 28; q++) fb.blend(Math.round(cx + Math.cos(q / 28 * 6.283) * R), Math.round(cy + Math.sin(q / 28 * 6.283) * R), mix(c, 0xffffff, 0.4), 0.8);
+      fb.blit(hero({ ...this.pose(b, i), sq: 0, move: "top", blink: at.k > 0, arm: "none" }), Math.round(at.x) - HX, Math.round(at.y) - HY - OY, { flip: b.face < 0 }); return;
     }
     if (this.out) {   // leaving together: orange comes to the door, then both go in, side by side
       const o = this.out, far = Math.hypot(w.man.x - w.bud.x, w.man.y - w.bud.y) >= 28, come = far ? Math.min(1, o / 0.6) : Math.min(1, o / 0.35), k = come * come * (3 - 2 * come), fade = Math.max(0, 1 - Math.max(0, o - 0.68) * 3.4);
-      const side = w.bud.x < w.man.x ? -9 : 9, px = i ? w.bud.x + (w.man.x + side - w.bud.x) * k : w.man.x, py = i ? w.bud.y + (w.man.y - w.bud.y) * k - (far ? Math.sin(k * Math.PI) * 30 : 0) : w.man.y;
+      const side = w.bud.x < w.man.x ? -9 : 9, inn = Math.min(1, Math.max(0, o - 0.68) * 5), door = this.doorX(w.man.x), px = (i ? w.bud.x + (w.man.x + side - w.bud.x) * k : w.man.x) * (1 - inn) + (door + (i ? side * 0.4 : 0)) * inn, py = i ? w.bud.y + (w.man.y - w.bud.y) * k - (far ? Math.sin(k * Math.PI) * 30 : 0) : w.man.y;
       if (i && far && come < 1) { fb.disc(Math.round(px) + 5, Math.round(py) + 6 - OY, 13, AMBER, 0.2); this.parts.push({ x: px + 5, y: py + 8, vx: 0, vy: 0.1, g: 0, life: 16, max: 16, c: AMBER, r: 2 }); }
       const move = i && come < 1 ? (far ? "up" as const : "walk" as const) : o > 0.68 ? "walk" as const : "stand" as const;
-      fb.blit(hero({ ...this.pose(b, i), move, step: Math.floor(this.t / 5) % 6, arm: "none", glad: true }), Math.round(px) - HX, Math.round(py) - HY - OY - (o > 0.68 ? Math.round((o - 0.68) * 14) : 0), { flip: i ? w.man.x < w.bud.x : w.bud.x < w.man.x && o < 0.68, a: fade }); return;
+      fb.blit(hero({ ...this.pose(b, i), move, step: Math.floor(this.t / 4) % 8, sq: 0, arm: "none", glad: true, flow: move === "stand" ? 0 : 2, rise: move === "up" ? 1 : 0, flap: Math.floor(this.t / 4) % 4 }), Math.round(px) - HX, Math.round(py) - HY - OY - (o > 0.68 ? Math.round((o - 0.68) * 14) : 0), { flip: inn && Math.abs(door - w.man.x) > 2 ? door < w.man.x : i ? w.man.x < w.bud.x : w.bud.x < w.man.x && o < 0.68, a: fade }); return;
+    }
+    if (i === this.prize.who && this.prize.t) {   // the photo, held up for a moment
+      const k = 60 - this.prize.t, up = Math.min(1, k / 8), X = Math.round(b.x) + 5, Y = Math.round(b.y) - 4 - Math.round((1 - (1 - up) ** 2) * 13) - OY - (i ? 8 : 0), a = Math.min(1, this.prize.t / 10);
+      fb.rect(X - 7, Y - 6, 14, 12, INK, a); fb.rect(X - 6, Y - 5, 12, 10, 0xfff4d8, a); fb.rect(X - 5, Y - 4, 10, 7, 0x8ab0c8, a); fb.rect(X - 3, Y - 1, 2, 4, BLUE, a); fb.rect(X + 1, Y - 1, 2, 4, AMBER, a);
     }
     const m = w.man, near = i && Math.abs(m.y - b.y) < 8 ? Math.max(0, 1 - Math.abs(m.x - b.x) / 9) : 0;   // standing exactly behind you: lean out so you can see them
-    const k = this.squash[i].k, x = Math.round(b.x - near * 6 * m.face) - HX, y = Math.round(b.y) - HY - OY;
+    const x = Math.round(b.x - near * 6 * m.face) - HX, under = b.on === 1 - i && b.ground ? 1 - i : -1, give = under < 0 ? 0 : this.squashOf(under) + (this.mem[under].low && Math.abs((under ? w.bud : m).vx) < 0.2 ? 2 : 0), y = Math.round(b.y) - HY - OY + give;   // standing on the other: they give way, and you go down with them
     // where you will land
     if (!b.ground) {
       for (let r = Math.floor((b.y + b.h) / T); r < w.rows; r++) {
@@ -145,7 +246,7 @@ export class Scene {
         if (w.solidTile(c, r, i) || w.thinTile(c, r, i)) { const y = r * T - OY; for (let q = -4; q <= 4; q++) if ((q + 40) % 2 === 0) fb.blend(Math.round(b.x) + 5 + q, y, 0xffffff, 0.45); break; }
       }
     }
-    fb.blit(hero(this.pose(b, i)), x, y, { flip: b.face < 0, sx: 1 - k * 0.8, sy: 1 + k });
+    fb.blit(hero(this.pose(b, i)), x, y, { flip: b.face < 0 });
   }
 
   // ---------------------------------------------------------------- one picture
@@ -203,7 +304,7 @@ export class Scene {
       } else if (ch === "c") {
         const k = w.crumble.get(i) ?? 0, dark = mix(L.wood, INK, 0.45);
         if (k < 0) { for (let q = 1; q < T; q += 5) { fb.rect(x + q, y, 2, 1, dark); fb.rect(x + q, y + 15, 2, 1, dark); } if (k > -20 && t % 4 < 2) fb.frame(x, y, T, T, L.wood); continue; }
-        const j = k > 0 ? Math.round(Math.sin(t * 1.7 + c)) : 0; fb.rect(x, y + j, T, T, INK);
+        const j = k > 20 ? (t % 6 < 2 ? 1 : 0) : k > 0 ? Math.round(Math.sin(t * 1.7 + c)) + (k < 8 ? 1 : 0) : 0; fb.rect(x, y + j, T, T, INK);   // it trembles, then shakes, then sags
         for (let q = 0; q < 3; q++) { fb.rect(x, y + j + q * 5, T, 4, mix(L.wood, INK, 0.12 + q * 0.14)); fb.rect(x, y + j + q * 5, T, 1, mix(L.wood, 0xffffff, 0.25 - q * 0.1)); }
         for (const [a, b] of [[4, 1], [5, 2], [5, 3], [6, 6], [5, 7], [4, 8], [11, 6], [12, 7], [12, 11], [11, 12], [7, 12]]) fb.set(x + (c % 2 ? a : 15 - a), y + b + j, INK);   // cracked through
         if (k > 0) { fb.rect(x + 7, y + j, 2, T, INK); }
@@ -220,7 +321,8 @@ export class Scene {
         else { fb.rect(x, y, T, T, col, 0.07); if (w.cell(c - 1, r) !== ch) fb.rect(x, y, 1, T, col, 0.5); if (w.cell(c + 1, r) !== ch) fb.rect(x + 15, y, 1, T, col, 0.5); }   // where it would blow, in the colour of its button
         if (low && w.cell(c, r + 1) === "#") { fb.rect(x + 1, y + 13, 14, 3, INK); for (let q = 0; q < 4; q++) fb.rect(x + 2 + q * 3 + (q > 1 ? 1 : 0), y + 14, 2, 1, on ? col : mix(col, INK, 0.2)); if (ch !== "w") pips(fb, x + 8, y + 10, ch === "x" ? "a" : "b"); }
       } else if (ch === "S") {
-        fb.rect(x + 2, y + 13, 12, 3, mix(L.wood, INK, 0.5)); for (let q = 0; q < 3; q++) fb.rect(x + 4, y + 10 + q, 8, 1, q % 2 ? 0x807890 : 0xd0c8e0); fb.rect(x + 2, y + 8, 12, 2, 0xf07068);
+        const s = this.sprung.get(i) ?? 0, top = 8 - (s ? Math.round(Math.sin((14 - s) * 0.9) * s * 0.45 + 1) : 0);   // it shoots up and shivers
+        fb.rect(x + 2, y + 13, 12, 3, mix(L.wood, INK, 0.5)); for (let q = top + 2; q < 13; q++) fb.rect(x + 4, y + q, 8, 1, q % 2 ? 0x807890 : 0xd0c8e0); fb.rect(x + 2, y + top, 12, 2, 0xf07068);
       } else if (ch === "^") {
         for (let q = 0; q < 4; q++) for (let h = 0; h < 8; h++) { const ww = Math.ceil(h / 4) ; fb.rect(x + q * 4 + 2 - ww, y + 8 + h, ww * 2, 1, h < 3 ? 0xffffff : mix(0xc8c4d8, INK, h / 14)); }
       } else if (ch === "i") {
@@ -251,9 +353,10 @@ export class Scene {
       const k = p.life / p.max, x = Math.round(p.x), y = Math.round(p.y) - (p.r ? OY : 0);
       if (p.r === 0) fb.blend(x, y, p.c, 0.5 * Math.min(1, k * 4, (1 - k) * 8));
       else if (p.r === 9) { const a = Math.min(1, k * 2.5); fb.rect(x - 2, y - 1, 2, 2, p.c, a); fb.rect(x + 1, y - 1, 2, 2, p.c, a); fb.rect(x - 2, y, 5, 2, p.c, a); fb.rect(x - 1, y + 2, 3, 1, p.c, a); fb.rect(x, y + 3, 1, 1, p.c, a); }
-      else fb.rect(x, y, p.r > 1 && k > 0.4 ? 2 : 1, p.r > 1 && k > 0.4 ? 2 : 1, p.c, Math.min(1, k * 2));
+      else if (p.r === 3) fb.rect(x, y, 4, 2, p.c, Math.min(1, k * 2)); else fb.rect(x, y, p.r > 1 && k > 0.4 ? 2 : 1, p.r > 1 && k > 0.4 ? 2 : 1, p.c, Math.min(1, k * 2));
     }
     this.light(); this.plan();
+    for (const r of this.rings) { const k = r.t / r.max, d = r.from + (r.to - r.from) * (1 - (1 - k) ** 2), n = Math.round(d * 3); for (let q = 0; q < n; q++) fb.blend(Math.round(r.x + Math.cos(q / n * 6.283) * d), Math.round(r.y + Math.sin(q / n * 6.283) * d) - OY, r.c, r.to < r.from ? 0.35 + k * 0.5 : 0.85 * (1 - k)); }
     if (!w.got) w.grid.forEach((row, r) => row.forEach((ch, c) => { if (ch !== "*") return;   // a photo shines through the dark: you should always know where it is
       const x = c * T + 8, y = r * T + 8 - OY, b = Math.round(Math.sin(t / 18) * 2); for (let q = 0; q < 12; q++) { const a = q * 0.5236 + t / 90, d = 13 + Math.sin(t / 22 + q * 2) * 2; fb.blend(Math.round(x + Math.cos(a) * d), Math.round(y + b + Math.sin(a) * d), 0xfff0a0, 0.75); }
       fb.disc(x, y + b, 11, 0xfff0a0, 0.13); fb.rect(x - 7, y - 6 + b, 14, 12, INK); fb.rect(x - 6, y - 5 + b, 12, 10, 0xfff4d8); fb.rect(x - 5, y - 4 + b, 10, 7, 0x8ab0c8); fb.rect(x - 5, y + b, 10, 3, 0x7a9a70); fb.rect(x - 3, y - 1 + b, 2, 4, BLUE); fb.rect(x + 1, y - 1 + b, 2, 4, AMBER); }));
@@ -288,8 +391,7 @@ export class Scene {
         const d = Math.hypot(i - x, j - y) / r; if (d < 1) lm[j * lw + i] += k * (1 - d) ** 1.5;
       }
     };
-    if (!w.dead) add(w.man.x + 5, w.man.y + 6, 78, 0.55);
-    if (!w.budDead) add(w.bud.x + 5, w.bud.y + 6, 60, 0.45);
+    const P = this.place(w.man, 0), Q = this.place(w.bud, 1); add(P.x + 5, P.y + 6, 78, 0.55); add(Q.x + 5, Q.y + 6, 60, 0.45);   // carried home, their light goes with them
     for (let r = 0; r < w.rows; r++) for (let c = 0; c < w.cols; c++) {
       const ch = w.grid[r][c];
       if (ch === "E") add(c * T + 8, r * T + 4, 90, 0.65 + 0.04 * Math.sin(this.t / 11)); else if (ch === "a" || ch === "b" || ch === "d") add(c * T + 8, r * T + 12, 34, 0.4);
@@ -307,7 +409,7 @@ export class Scene {
 
   /** Over his head: what he's doing. While he watches, a filling eye; while he performs, how far along he is. */
   private overhead() {
-    const w = this.world, fb = this.fb, b = w.bud, x = Math.round(b.x) + 5, y = Math.round(b.y) - 16 - OY;
+    const w = this.world, fb = this.fb, b = w.bud, x = Math.round(b.x) + 5, Y = Math.round(b.y) - 16 - OY, y = Y;
     if (w.budDead || this.out) return;
     if (w.mode === "watch") {
       const k = w.rec.length / PH.tapeMax;
@@ -315,7 +417,7 @@ export class Scene {
       const lx = Math.max(-2, Math.min(2, Math.round((w.man.x - b.x) / 30))); fb.rect(x - 1 + lx, y, 3, 4, AMBER); fb.rect(x + lx, y + 1, 1, 2, INK);
       this.strip(w.rec, w.rec.length, k > 0.75);
     } else {
-      if (this.bubble.t) { const s = this.bubble.s, ww = textW(s) + 6; fb.rect(x - ww / 2, y - 6, ww, 9, INK); fb.rect(x - ww / 2 + 1, y - 5, ww - 2, 7, 0xfff4e0); textC(fb, s, x, y - 4, INK); }
+      if (this.bubble.t) { const s = this.bubble.s, ww = textW(s) + 6, y = Y + Math.max(0, this.bubble.t - 46); fb.rect(x - ww / 2, y - 6, ww, 9, INK); fb.rect(x - ww / 2 + 1, y - 5, ww - 2, 7, 0xfff4e0); textC(fb, s, x, y - 4, INK); }
       const up = [w.man, w.bud].some(b => b.y < 40 && Math.abs(b.x - VW / 2) < 90);   // somebody flies up there: they matter more than the strip
       if (w.tape.length && w.mode !== "follow" && !up) this.strip(w.tape, w.mode === "go" ? w.pos : -1, false);
     }
