@@ -67,6 +67,7 @@ export class World {
   pos = 0;                    // where he is in the tape
   flip = false;               // he started in front of a mirror: left is right
   loops = 0;
+  firm = 0;                   // how much of what you are showing ended on firm ground
   homeX = 0; homeY = 0;       // where the room put him
   startX = 0; startY = 0;     // where his performance began (he re-forms there if he bursts)
   plats: PlatState[] = [];
@@ -112,7 +113,7 @@ export class World {
     w.level = this.level; w.rows = this.rows; w.cols = this.cols; w.grid = this.grid;
     w.man = { ...this.man }; w.bud = { ...this.bud };
     w.mode = this.mode; w.tape = this.tape; w.rec = this.rec.length ? this.rec.slice() : [];
-    w.pos = this.pos; w.flip = this.flip; w.loops = this.loops; w.homeX = this.homeX; w.homeY = this.homeY; w.startX = this.startX; w.startY = this.startY;
+    w.pos = this.pos; w.flip = this.flip; w.loops = this.loops; w.firm = this.firm; w.homeX = this.homeX; w.homeY = this.homeY; w.startX = this.startX; w.startY = this.startY;
     w.plats = this.plats.length ? this.plats.map(p => ({ ...p })) : this.plats;
     w.sig = { a: this.sig.a, b: this.sig.b, d: this.sig.d };
     w.crumble = new Map(this.crumble); w.seen = new Set(this.seen);
@@ -320,7 +321,7 @@ export class World {
         b.ghost = true; b.rising = false; b.buffer = 0; b.drop = 0;
         b.coyote = m.ground ? PH.coyote : 0;
         this.budDead = 0;
-        this.mode = "watch"; this.rec = [];
+        this.mode = "watch"; this.rec = []; this.firm = 0;
         this.emit("watch", b.x + 5, b.y);
       }
     } else if (press & GO) {
@@ -361,7 +362,7 @@ export class World {
     this.emit("caught", b.x + b.w / 2, b.y + b.h / 2, b.id);
     if (b.id === 0) {
       this.deaths++; this.dead = CARRY;
-      if (this.mode === "watch") { this.mode = "wait"; this.bud.ghost = false; this.rec = []; }
+      if (this.mode === "watch") { this.rec.length = Math.min(this.rec.length, this.firm); this.endWatch(); }   // they learn it up to where you last stood
     } else { this.budDead = CARRY; if (this.mode === "go") this.mode = "wait"; }
   }
 
@@ -405,6 +406,7 @@ export class World {
 
     // Buddy
     if (this.mode === "watch") {
+      if (man.ground) this.firm = this.rec.length;
       if (this.rec.length < PH.tapeMax) this.rec.push(moves); else this.endWatch();
       if (bud.on >= 100 || !bud.ground) { bud.vy = Math.min(PH.maxFall, bud.vy + PH.down); this.physics(bud); }
     } else if (this.mode === "follow" && !this.budDead) {
