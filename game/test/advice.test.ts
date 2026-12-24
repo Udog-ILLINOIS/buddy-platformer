@@ -57,3 +57,24 @@ test("Wait for me: the lesson may start anywhere, and the help knows it", () => 
   for (let i = 0; i < 700 && !p.w.done; i++) p.w.step(RIGHT);
   assert.ok(p.w.done, "shown from the start, then only holding right");
 });
+
+test("The cookie jar: it says where to stand, whatever way the climb was shown", () => {
+  const climbs: Record<string, [number, number][]> = {
+    "one jump, then the next": [[6, 28], [0, 20], [6, 28], [0, 40]], "up against the block": [[6, 28], [0, 20], [6, 28], [0, 40]], "a run-up": [[2, 38], [6, 20], [0, 20], [6, 20], [0, 40]], "short jumps": [[6, 20], [2, 20], [0, 10], [6, 20], [2, 10], [0, 40]],
+  };
+  for (const [name, keys] of Object.entries(climbs)) {
+    const w = after("The cookie jar", name === "up against the block" ? "3,12 w" : "2,12 w"); w.before = 9999;
+    for (const [k, n] of keys) for (let i = 0; i < n; i++) w.step(k);
+    w.step(32); w.step(0);
+    const help = () => COACH["The cookie jar"](w) ?? "", walk = (stop: () => boolean, k: number) => { for (let i = 0; i < 300 && !stop(); i++) w.step(k); for (let i = 0; i < 12; i++) w.step(0); };
+    if (name === "a run-up") { assert.match(help(), /doesn't fit|up to the block/, name); continue; }
+    assert.match(help(), /they know the climb|right here/, name);
+    w.man.y = 190; w.man.x = 9.5 * 16; w.step(0);
+    walk(() => /^right here/.test(help()), RIGHT);
+    for (let i = 0; i < 2; i++) { w.step(32); for (let k = 0; k < 60; k++) w.step(0); }
+    walk(() => !/to the right/.test(help()), RIGHT);
+    assert.match(help(), /stay there, and press/, `${name}: ${help()}`);
+    w.step(GO); for (let i = 0; i < 200 && w.mode === "go"; i++) w.step(0);
+    assert.ok(w.on("a"), `${name}: on the button`);
+  }
+});

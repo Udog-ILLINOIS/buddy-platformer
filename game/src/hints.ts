@@ -39,6 +39,21 @@ const startOf = (w: World) => {
   }
   return startAt;
 };
+/** The cookie jar: called over at x, where would you have to stand for them to jump off your head onto the amber ledge? It depends on the climb you showed, with a run-up or without. Tried out once per lesson and place. */
+const upThere = (e?: { x: number; y: number }) => !!e && e.y < 160 && e.x > 15.8 * 16 && e.x < 19.2 * 16;
+let seatOf = ""; const seats = new Map<number, number | null>();
+const seat = (w: World, x: number): number | null => {
+  const lesson = String(w.tape); if (lesson !== seatOf) { seatOf = lesson; seats.clear(); }
+  const at = Math.round(x / 4) * 4; if (seats.has(at)) return seats.get(at)!;
+  const good: number[] = [];
+  for (let man = at + 16; man < Math.min(at + 9 * 16, 20 * 16); man += 6) {
+    const v = w.clone(); v.budDead = 0; v.mode = "wait"; v.bud.x = at; v.man.x = man; v.bud.y = v.man.y = 12 * 16 + 1; v.bud.vx = v.bud.vy = v.man.vx = v.man.vy = 0;
+    for (let i = 0; i < 6; i++) v.step(0);
+    if (upThere(v.preview().at(-1))) good.push(man); else if (good.length) break;
+  }
+  const s = good.length ? good[good.length >> 1] : null; seats.set(at, s); return s;
+};
+const SPOTS = [10, 10.5, 11, 11.5, 12, 12.5].map(t => t * 16);
 /** Up the clock: does what they know take them onto the first amber step? */
 const climbs = (w: World) => { const e = endOf(w); return !!e && e.y < 9.4 * 16 && e.x > 13.4 * 16 && e.x < 17.4 * 16; };
 /** Right on time: is there any moment at which a [go] would end on the button? Tried out once per lesson and place. */
@@ -115,10 +130,15 @@ export const COACH: Record<string, (w: World) => string | null> = {
     if (called(w) && jumps(w) > 1) return CAME;
     if (w.mode === "watch") return w.bud.x < 5 * 16 ? "hold right and jump: onto the block, then onto the wooden ledge. then press [watch]." : null;
     if (jumps(w) < 2) return w.man.x < 5 * 16 && w.man.y > 180 ? "right here: press [watch]. hold right and jump: onto the block, then onto the wooden ledge. press [watch]." : "they have to see a climb. first jump back over the low block on the left, to the wall.";
-    if (w.bud.y > 180 && w.bud.x > 12.5 * 16) return w.man.x < 12 * 16 && w.man.x > 10 * 16 ? "right here: press [watch] twice." : "they are too far right. go back towards the wooden ledge: just right of it, press [watch] twice.";
-    if (w.bud.x < 9.7 * 16 || w.bud.y < 180) return w.man.x < 12 * 16 && w.man.x > 10 * 16 && w.man.y > 180 ? "right here: press [watch] twice." : "they know the climb. go just right of the wooden ledge, and press [watch] twice there.";
-    if ((endOf(w)?.y ?? 999) < 160) return "the dotted line ends up on the amber ledge. stay there, and press [go].";
-    return w.man.x < w.bud.x + 40 ? "you are the block they need. go two steps to their right: the dotted line has to end up on the amber ledge." : "a little closer to them: the dotted line has to end up on the amber ledge.";
+    if (!SPOTS.some(x => seat(w, x) !== null)) return w.man.x < 5 * 16 && w.man.y > 180 ? "go right, up to the block. there press [watch], jump onto it, stand still, then jump onto the wooden ledge. press [watch]." : "that climb doesn't fit up there. show them a new one: first jump back over the low block on the left, to the wall.";
+    const here = w.man.y > 180 && w.man.x > 9.7 * 16 && w.man.x < 13 * 16 && [-8, 0, 8].every(d => seat(w, w.man.x + d) !== null), to = w.bud.y > 180 && w.bud.x > 9.7 * 16 ? seat(w, w.bud.x) : null;
+    if (to === null) {
+      const spot = SPOTS.find(x => [-8, 0, 8].every(d => seat(w, x + d) !== null)) ?? 176, place = spot > 11 * 16 ? "two steps past the wooden ledge" : "just right of the wooden ledge";
+      return here ? "right here: press [watch] twice." : `they know the climb. go ${w.man.x > spot && w.man.y > 180 ? "back to the left, to " : ""}${place}, and press [watch] twice there.`;
+    }
+    if (upThere(endOf(w))) return "the dotted line ends on the red button. stay there, and press [go].";
+    const far = Math.round(Math.abs(to - w.man.x) / 16), way = to > w.man.x ? "right" : "left";
+    return `you are the block they need. go ${far < 2 ? "a little" : `${["two", "three", "four", "five", "six", "seven", "eight"][far - 2] ?? "some"} steps`} to the ${way}: the dotted line has to end on the red button.`;
   },
   "Up the clock": w => {
     if (!stuck(w) || w.mode === "go") return null;
