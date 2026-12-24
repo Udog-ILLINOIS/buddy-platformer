@@ -315,7 +315,7 @@ export class Game {
     const w = this.w, m = 10, key = this.room.id + s;
     const cost = (x: number, y: number) => {
       const on = (cx: number, cy: number) => cx > x - m && cx < x + wd + m && cy > y - m && cy < y + h + m; let c = 0;
-      w.grid.forEach((row, j) => row.forEach((ch, i) => { if (on(i * 16 + 8, j * 16 + 4)) c += ch === "E" ? 9 : "abd*mS".includes(ch) ? 5 : "ABD=-ouic".includes(ch) ? 1 : ch === "#" ? 0.2 : 0; }));
+      w.grid.forEach((row, j) => row.forEach((ch, i) => { if (on(i * 16 + 8, j * 16 + 4)) c += ch === "E" ? 9 : "abd*mS".includes(ch) ? 5 : "ABD".includes(ch) ? 5 : "=-ouic".includes(ch) ? 1 : ch === "#" ? 0.2 : 0; }));
       for (const b of [w.man, w.bud]) if (on(b.x + 5, b.y + 3)) c += 12; return c;
     };
     if (this.box.s === key) return [this.box.x, this.box.y];

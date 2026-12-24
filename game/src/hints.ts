@@ -39,7 +39,7 @@ export const COACH: Record<string, (w: World) => string | null> = {
   "Break a leg": w => [...w.crumble.values()].some(k => k < 0) ? "the hole closes again after a few seconds." : null,
   "Ferry": () => "blue glass is the opposite of amber: it holds you, but not your twin.",
   "Let go": w => w.man.y < 150 ? null : "wind lifts you and holds you up. this one blows only while someone stands on the button.",
-  "Headwind": () => "a lesson starts with your first step. after that, waiting is part of it too.",
+  "Headwind": () => "a lesson starts with your first step. waiting after that counts too.",
   "It used to be here": () => "they know the way, but the tower has changed. help them through.",
   "Keep up": w => w.loops ? null : "hidden floor that breaks after a moment. press [go]. watch first, or stay close behind them!",
   "The copying game": () => "in this glass your twin does what you do at the same moment, the other way round.",
