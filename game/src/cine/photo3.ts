@@ -37,7 +37,7 @@ export function snapshot(fb: Fb, t: number, o: { flip: number; warm?: number; wr
     PX = on > 0.01 ? [X, Y] : null;
   }
   hold(false);
-  if (reach > 0) mitten(fb, Math.round(cx + 21 + (1 - reach) * 120), Math.round(cy + 15 + (1 - reach) * 80 + (reach === 1 ? Math.round(Math.sin(t * 9)) : 0)));
+  if (reach > 0) mitten(fb, Math.round(cx + 21 - 44 * ease((t - o.point! - 1.0) / 0.4) + (1 - reach) * 120), Math.round(cy + 15 + (1 - reach) * 80 + (reach === 1 ? Math.round(Math.sin(t * 9)) : 0)));
   if (o.write !== undefined && t >= o.flip + 0.6 && PX) pencil(fb, PX[0], PX[1]);
 }
 let PX: [number, number] | null = null;
