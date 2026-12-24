@@ -27,3 +27,5 @@
 | 24 Dec 02:30 | films | fourth blind viewing | craft 5.9, motion 5.9 | craft 6.4, motion 6.5; the hand, "i'm here" and the hands at sunrise are named as the best moments | - |
 | 24 Dec 02:30 | films | the photograph shows its picture when it is handed over; tower always in the left pane; night behind the twins, dawn behind the parents; cheek mark and window candle cut (misread, no job) | 12 listed problems | 8 fixed | yes |
 | 24 Dec 02:30 | films | the house is seen over the twins' shoulders, so the wave has a sender and a receiver | "nobody visibly sees anybody" | (fifth viewing) | kept so far |
+| 24 Dec 02:40 | films | fifth blind viewing: "probably twins" said without help | craft 6.4 | craft 6.5; ending's continuity 4 of 10 | - |
+| 24 Dec 02:40 | films | the house far below a parapet; one dawn through four shots; the inn's window on the right side of its door; orange turns the photograph to look at it; roofs at one height | 8 real mistakes | 6 fixed (left: an arm across the face in the leap, simple clasped hands) | yes |
