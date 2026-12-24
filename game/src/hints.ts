@@ -79,6 +79,7 @@ export const COACH: Record<string, (w: World) => string | null> = {
     if (w.mode === "watch") return w.on("a") ? "you are on the button. press [watch] to stop." : "they are watching. now walk onto the red button on the floor.";
     if (w.mode === "go") return "your twin is doing what you did.";
     if (onButton(w, "a")) return "your twin is holding the door open. go through!";
+    if (w.man.x > 17 * 16) return null;
     if (!w.tape.length) return "press [watch]. your twin comes to you and watches what you do.";
     return w.loops ? "your twin missed the red button on the floor. show them again: start left of it, walk onto it, stop there." : w.on("a") ? "now they know that walk. go and stand at the red gate, then press [go]." : "press [go]. they walk as you did.";
   },
@@ -292,7 +293,7 @@ export const HINTS: Record<string, string[]> = {
   "There and back": ["one lesson, two ways: first turned around by the mirror, then straight.", "press [watch] at the mirror, walk right up to the block, press [watch]. back at the mirror press [watch] twice.", "climb up on the left and press [go]: they open the first door. go in and press [go] again: they walk to the second button."],
   "It used to be here": ["they walk the way they remember, but the floor is gone and there is a gate. you can hold both from up here.", "stand on the first button and press [go]. when they are over the gap, run to the second button.", "once the gate has let them through, run back to the first button: there is one more gap."],
   "After you": ["only they can reach the button that lifts the little lift. they need a step as high as the block on the left.", "stand on the lift: now you are as high as that block.", "show them block and ledge on the left. call them as far from the lift as you started from the block. stand on the lift, watch the dotted line, and press [go]."],
-  "One more thing": ["one lesson, used twice: first they carry you, then you carry them.", "show them block and ledge on the left, starting at the first mirror. then ride on their head over the amber: [go].", "the blue wall lets only them through. stand just before it, where their first hop lands (watch the dotted line), and press [go]. your head is the block now."],
+  "One more thing": ["one lesson, used twice: first they carry you, then you carry them. they start at a mirror, so they do it the other way round.", "show them block and ledge on the left, starting at the first mirror. then ride on their head over the amber: [go].", "the blue wall lets only them through. stand just before it, where their first hop lands (watch the dotted line), and press [go]. your head is the block now."],
   "Keep up": ["the floor is there for you only while they have just stood on it. watching first and going alone doesn't work.", "stand where they stand, press [go], and do what they do half a second later: right over two floors, up the wind, wait for them there, then left again."],
 };
 

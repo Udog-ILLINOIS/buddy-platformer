@@ -451,3 +451,5 @@ Floors 5 and 6 were not played by weak players in the last rounds. Strong player
 | 24 Dec 09:04 | look | "wooden step" was grey on floors 3, 5 and 6 | - | wood is brown on every floor | kept |
 | 24 Dec 09:04 | Keep up | "stay close behind" made players run ahead; every fall is a restart: interest 4, 5, 5 | floor holds 1.8 s | 2.5 s, "let them go first, and jump right after them" | needs a new player |
 | 24 Dec 09:06 | hint key | weak player D (floor 4 backwards): 0 of 3, also lost in 1-5 and 2-1; in Headwind they sat under hint 2 while the help knew the next key | hint 1, 2, 3 | hint 1 (the idea), then help for the very spot you are in (20 of 29 rooms have it at the start), then 2 and 3 | new weak player next |
+| 24 Dec 09:08 | The roof, Keep up | new strong player, 6-2 to the end: all cleared, 0 falls; interest 8, 9, 8, 6; waved at once when the words came | roof never solved, Keep up 5 | "fair", 8; the words came late | they come after 5 s, not 7 |
+| 24 Dec 09:08 | keys | a key tapped while the next room slides in was thrown away ("press go" did nothing) | lost for 0.4 s and at the door | kept until you are there, tested | kept |

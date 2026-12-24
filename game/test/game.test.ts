@@ -153,3 +153,8 @@ test("on the roof only the wave is left, and it says so", () => {
   const g = new Game(fresh(), host); g.enter(ROOMS.at(-1)!); for (let i = 0; i < 300; i++) g.tick(0);
   tap(g, WATCH); for (let i = 0; i < 60; i++) g.tick(2); tap(g, GO); assert.equal(g.w.mode, "wait"); assert.equal(g.w.tape.length, 0); for (let i = 0; i < 200; i++) g.tick(0); g.draw(); tap(g, USE); assert.ok(g.waved > 0);
 });
+
+test("a key tapped while the next room slides in is not lost", () => {
+  const g = new Game(fresh(), host); g.enter(ROOMS[0]); g.tick(0); g.enter(ROOMS[1], true); for (let i = 0; i < 5; i++) g.tick(0); tap(g, WATCH); for (let i = 0; i < 40; i++) g.tick(0); assert.equal(g.w.mode, "watch");
+  g.enter(ROOMS[2], true); for (let i = 0; i < 5; i++) g.tick(0); tap(g, HINT); for (let i = 0; i < 40; i++) g.tick(0); assert.equal(g.hint, 1); for (let i = 0; i < 40; i++) g.tick(0); assert.equal(g.hint, 1);
+});
