@@ -46,7 +46,7 @@ a gap meant to stop you is at least 6 tiles, a wall at least 3 (6 with a jump fr
 - *One room, one use of the rule.* What each asks, in a few words: stay there for me (Watch me), be my step (Leg up), do the whole trip (Up and over),
   come from anywhere (Come up here), jump under me (The top shelf), go where I can't (Amber, Understudy),
   carry me (Ferry), walk through what stopped me (Stage door), break the way open (Break a leg),
-  I am your step (The cookie jar), waiting is a move too (Wait for me), walk in step with me (Side by side), let me down again (Let go), on, off, on, as I need it (Headwind), on, off, on, as they need it (Kite), the same keys in another sky (Tailwind),
+  I am your step (The cookie jar), waiting is a move too (Wait for me), let me down again (Let go), on, off, on, as I need it (Headwind), on, off, on, as they need it (Kite), the same keys in another sky (Tailwind),
   the other way round (floor 5), at the same moment (The copying game), let a wall hold one of us (Out of step), I make your old way work again (It used to be here), first you carry me, then I carry you (One more thing).
 
 **Mastery and company (2026-12-23).** Every room that needs Buddy can be done with one lesson, so that is the star. A room ends with him

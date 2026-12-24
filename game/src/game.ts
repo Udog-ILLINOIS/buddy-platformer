@@ -288,7 +288,7 @@ export class Game {
   /** The words over the room: what the keys do now, what to do next, and any hint asked for. */
   private drawHelp() {
     const fb = this.fb, keys = this.scene.keys, w = this.w, hints = HINTS[this.room.name] ?? [];
-    if (this.save.settings.prompts && !this.night) {
+    if (this.save.settings.prompts && !this.night && !this.shot.t) {
       const c = cue(w, !!this.room.roof);
       if (!this.room.roof) { fb.rect(0, 0, VW, 12, INK, 0.8); rich(fb, c, 5, 3, keys); if (hints.length) { const h = "[undo] rewind [hint] hint"; rich(fb, h, VW - 5 - richW(h, keys), 3, keys, DIM); } }
     }
@@ -342,7 +342,7 @@ export class Game {
     const fb = this.fb, p = PHOTOS.find(x => x.room === this.shot.room); if (!p) return;
     const t = 420 - this.shot.t, e = Math.min(1, t / 24, this.shot.t / 24), k = 1 - (1 - e) ** 3, x = Math.round((VW - PW) / 2), y = Math.round(-PH - 30 + k * (PH + 80));
     const ls = wrap(p.line, PW + 20, this.scene.keys), h = ls.length * 9 + 6; fb.rect(x - 12, y + PH + 12, PW + 24, h, INK, 0.88); ls.forEach((l, i) => textC(fb, l, x + PW / 2, y + PH + 16 + i * 9, PAPER)); print(fb, p.room, x, y);
-    if (t > 90) { const s = "[jump]"; rich(fb, s, Math.round(x + PW / 2 - richW(s, this.scene.keys) / 2), y + PH + 16 + h, this.scene.keys, DIM); }
+    if (t > 90 && this.shot.t > 24) { const s = "[jump]"; rich(fb, s, Math.round(x + PW / 2 - richW(s, this.scene.keys) / 2), y + PH + 16 + h, this.scene.keys, DIM); }
   }
   /** The album, one page at a time. */
   private drawPhotos() {
