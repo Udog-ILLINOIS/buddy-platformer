@@ -64,6 +64,7 @@ export class Actor {
     ([[p.fL, 1, p.tL], [p.fR, -1, p.tR]] as [V, number, number][]).forEach(([f, sd, toe]) => {
       const foot = at(root, [f[0] * sd, f[1] + 0.07, f[2]]), hj = at(C, [0.09 * sd, 0.02, 0]), k = bend(hj, foot, bl, bl, dir(root, [0.15 * sd, 0, 1]));
       r.limb(hj, k, 0.075, 0.07, s.leg, 8); r.limb(k, foot, 0.07, 0.065, s.leg, 8);
+      const d = v.sub(k, C.o), up = v.dot(d, C.y) + 0.13, out = v.dot(d, C.z); if (up > -0.02 && out > 0.06) { r.limb(hj, k, 0.098, 0.092, s.coat, 9); }   // a raised knee lifts the coat, it doesn't come through it
       const F = mul(move(foot), turn(p.yaw + (sd * 0.12), toe)); r.ball(mul(F, move([0, -0.005, 0.045])), [0.078, 0.068, 0.13], s.boot, 10);
     });
     // the coat: a bell that sways a little with the hips

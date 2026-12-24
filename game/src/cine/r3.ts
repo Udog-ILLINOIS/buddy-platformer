@@ -38,7 +38,7 @@ export class R3 {
   cam!: { o: V; x: V; y: V; z: V; f: number; cx: number; cy: number };
   look!: Look3; sm = new Float32Array(SM * SM); private smBase = new Float32Array(SM * SM); private L!: { x: V; y: V; z: V; o: V; s: number };
   tris = 0; detail = 1;   // detail: rounder shapes for close shots
-  private base: { z: Float32Array; nx: Float32Array; ny: Float32Array; nz: Float32Array; mt: Int16Array } | null = null;
+  private base: { z: Float32Array; nx: Float32Array; ny: Float32Array; nz: Float32Array; mt: Int16Array; tc: Int32Array } | null = null;
   constructor(w: number, h: number) { this.w = w; this.h = h; const n = w * h; this.z = new Float32Array(n); this.nx = new Float32Array(n); this.ny = new Float32Array(n); this.nz = new Float32Array(n); this.mt = new Int16Array(n); }
   aim(c: Cam) {
     const z = v.norm(v.sub(c.to, c.from)), x = v.norm(v.cross(z, [0, 1, 0])), y = v.cross(x, z);
@@ -51,7 +51,7 @@ export class R3 {
     this.L = { x, y, z, o: center, s: SM / (size * 2) };
   }
   /** Keep everything drawn so far (the set): later frames with the same camera start from it. */
-  keep() { this.base = { z: this.z.slice(), nx: this.nx.slice(), ny: this.ny.slice(), nz: this.nz.slice(), mt: this.mt.slice() }; this.smBase.set(this.sm); }
+  keep() { this.base = { z: this.z.slice(), nx: this.nx.slice(), ny: this.ny.slice(), nz: this.nz.slice(), mt: this.mt.slice(), tc: new Int32Array(this.mt.length).fill(-1) }; this.smBase.set(this.sm); }
   again() { const b = this.base!; this.z.set(b.z); this.nx.set(b.nx); this.ny.set(b.ny); this.nz.set(b.nz); this.mt.set(b.mt); this.sm.set(this.smBase); }
   private id(m: Mat) { let i = this.ids.get(m); if (i === undefined) { i = this.mats.length; this.mats.push(m); this.ids.set(m, i); } return i; }
   project(p: V): [number, number, number] { const c = this.cam, d = v.sub(p, c.o), z = v.dot(d, c.z); return [c.cx + v.dot(d, c.x) / z * c.f, c.cy - v.dot(d, c.y) / z * c.f, z]; }
@@ -138,14 +138,15 @@ export class R3 {
   shade(fb: Fb, ink: Col) {
     const W = this.w, H = this.h, K = this.look, key = v.norm(K.key), p = fb.p;
     const tint = (c: Col, t: Col) => (((c >> 16) * (t >> 16) / 255) << 16) | ((((c >> 8) & 255) * ((t >> 8) & 255) / 255) << 8) | ((c & 255) * (t & 255) / 255);
-    const C = this.cam, L = this.L, sm = this.sm, P: V = [0, 0, 0], N: V = [0, 0, 0], [ox, oy, oz] = C.o, lights = K.lights, fog = K.fog;
+    const B = this.base, C = this.cam, L = this.L, sm = this.sm, P: V = [0, 0, 0], N: V = [0, 0, 0], [ox, oy, oz] = C.o, lights = K.lights, fog = K.fog;
     const dx = L.x, dy = L.y, dz = L.z, lo = L.o, ls = L.s;
     for (let y = 0; y < H; y++) { const b0 = -(y + 0.5 - C.cy) / C.f; for (let x = 0; x < W; x++) {
       const k = y * W + x, id = this.mt[k]; if (id < 0) continue;
       const m = this.mats[id], z = this.z[k], a = (x + 0.5 - C.cx) / C.f * z, b = b0 * z;
       const px = ox + C.x[0] * a + C.y[0] * b + C.z[0] * z, py = oy + C.x[1] * a + C.y[1] * b + C.z[1] * z, pz = oz + C.x[2] * a + C.y[2] * b + C.z[2] * z;
       let nx = this.nx[k], ny = this.ny[k], nz = this.nz[k]; const nl = 1 / (Math.sqrt(nx * nx + ny * ny + nz * nz) || 1); nx *= nl; ny *= nl; nz *= nl; if (nx * (ox - px) + ny * (oy - py) + nz * (oz - pz) < 0) { nx = -nx; ny = -ny; nz = -nz; }
-      let base = m.c; if (m.tex) { P[0] = px; P[1] = py; P[2] = pz; N[0] = nx; N[1] = ny; N[2] = nz; base = m.tex(P, N); }
+      let base = m.c; const same = B !== null && B.mt[k] === id && B.z[k] === z;   // part of the kept room: painted once
+      if (same && m.tex && B.tc[k] >= 0) base = B.tc[k]; else if (m.tex) { P[0] = px; P[1] = py; P[2] = pz; N[0] = nx; N[1] = ny; N[2] = nz; base = m.tex(P, N); if (same) B.tc[k] = base; }
       let out: Col;
       if (m.glow) out = base;
       else {
