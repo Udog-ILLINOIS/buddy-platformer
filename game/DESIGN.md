@@ -80,7 +80,15 @@ small 3D renderer (`src/cine/`), so they have the game's pixels and need no vide
 - *Checked by* `tools/measure/film.ts` (feet that slide, hands inside heads, jumps, sides that swap) and by viewers who know nothing about
   the game. `measure/log.md` has every try.
 
-**The endless climb (2026-12-24, asked for by the author).** Bouncing by itself, steering only, no rooms: the night climb was more puzzles after
-the puzzles. The rule of the game stays in it: your twin does everything you do, half a second later. Their one extra is a throw, paid for with
-light (five fireflies), and with light left they catch you when you fall. A broken step grows back and a side way always leads on: bots found
-that both could end a climb for good. The old night climb (`src/night.ts`, `src/endless.ts`) is out of the menu, but still in the code.
+**The endless climb (2026-12-24, asked for by the author; rebuilt the same day).** The first one bounced by itself: "we still control the player, no
+auto jump". Now it is the game's own world with a tower that grows at the top: you run and jump, your twin does the same keys 26 frames later from where
+they stand, so what you leave behind you decides whether they can follow. Rotten planks break behind you, hatches fall shut, wind stops. [go]: stay
+there. [watch]: come, free when near, one light when far. The mist takes a light for whoever it reaches; without one it is over: nobody is left behind.
+Quick stretches of planks between seven kinds of parts (`PARTS` in `src/climb.ts`), each new one alone at first. A sound plank is always in reach; the
+rotten one beside it has the firefly. You land on their head only from the air: on firm ground they can't knock you off. The old night climb
+(`src/night.ts`, `src/endless.ts`) is out of the menu, but still in the code.
+
+**One look, one theme (2026-12-24).** The rules for boxes, paper, bubbles and motion are at the top of `src/ui.ts`; the films set the palette. The music
+(`src/music.ts`) is one theme grown from the wave; orange's part goes from two late notes on floor 1 to leading at the top.
+
+**After you (6-2)** is now: my head is your bridge, your button is my lift.
