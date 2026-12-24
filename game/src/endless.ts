@@ -59,7 +59,7 @@ const P: Record<string, Piece> = {
     const h = b.u + 4 + b.take(3), p = b.at(h - 2); b.say(p, "w", "J30", "t20", "w", p, "J12", "t30", "g", "t14"); b.rise(h, 5); b.u = h + 1; b.say(b.at(b.u), "t12"); } },
   ferry: { name: "Ferry", w: 15, from: 1, hint: "your twin can cross the amber, and you can stand on your twin. show them a walk as long as the gap.", make: b => {
     const len = b.slack > 1 ? 7 : 6; if (len === 7) b.slack -= 2; const e = b.u + len + 1 + b.take(3); b.hole(e + 1, e + len, "o"); b.say(b.at(e - len - 1), "w", b.at(e), "w", "w", "t5", "w", "J12", "t30", "g", "."); b.u = e + len + 2; } },
-  after: { name: "After you", w: 15, from: 1, sig: 1, ok: b => b.y - 5 >= b.top, hint: "the blue ledge only holds you, so hold the door for your twin: then they can hold it for you. show a walk from under the ledge to the far button.", make: b => {
+  after: { name: "Hold the door", w: 15, from: 1, sig: 1, ok: b => b.y - 5 >= b.top, hint: "the blue ledge only holds you, so hold the door for your twin: then they can hold it for you. show a walk from under the ledge to the far button.", make: b => {
     const i = b.letters.shift()!, d = 6 + b.take(2), k = b.u + d, m = k + d; b.box(k - 1, b.y - 1, k, b.y - 1, "u"); b.box(k - 1, b.y - 2, k, b.y - 2, i); b.gate(k + 3 + b.n(0, d - 6), i); b.box(m - 1, b.y, m, b.y, i);
     b.say(b.at(k - d), "w", b.at(k), "w", b.at(k, b.y - 2), "w", "t5", "w", "t30", "g", "."); b.u = m + 2; } },
   relay: { name: "One, then two", w: 15, from: 2, sig: 2, hint: "two doors, one twin. show them: wait on the first button, then walk on to the second.", make: b => {
@@ -100,12 +100,15 @@ const WHOLE: Record<string, Whole> = {
     const at = [8, 12, 16], order = [[1, 0, 2], [1, 2, 0], [2, 0, 1], [0, 2, 1]][n(0, 3)], L = ["a", "b", "d"], b = new Grid(n).fill(3, 9, 23, 9, "#").row(1, 9, "--").row(1, 11, "--").row(3, 12, "P").row(21, 8, "E");
     at.forEach((c, i) => b.row(c, 12, L[i])); order.forEach((q, i) => b.fill(8 + i * 4, 1, 8 + i * 4, 5, "#").fill(8 + i * 4, 6, 8 + i * 4, 8, L[q].toUpperCase()));
     const [x, y, z] = order.map(q => at[q]); return { b, solution: `${x - 1},12 w ${x},12 t90 ${y},12 t60 ${z},12 w 2,12 2,10 4,8 g ?${L[order[0]]} 10,8 ?${L[order[1]]} 14,8 . x` }; } },
+  pass: { name: "Pass it on", from: 8, hint: "hold the door for them, then they hold it for you, and then the next one. all in one walk: far enough, a long wait, and on.", make: n => {
+    const k = n(8, 9), b = new Grid(n).row(n(3, 5), 12, "P").row(k - 1, 11, "uu").row(k - 1, 10, "aa").fill(k + 3, 1, k + 3, 9, "#").fill(k + 3, 10, k + 3, 12, "A").row(k + 5, 12, "aa").row(k + 9, 12, "bb").fill(k + 12, 1, k + 12, 9, "#").fill(k + 12, 10, k + 12, 12, "B").row(k + 13, 12, "E");
+    return { b, solution: `1,12 w 7,12 t150 ${k + 2},12 w ${k},10 w t5 w t30 g t80 ${k + 4},12 . x` }; } },
   lift: { name: "Lift", from: 7, hint: "the amber steps zigzag like the wooden ones. stand on their head and ride up, twice.", make: n => {
     const c = n(12, 14), b = new Grid(n).row(6, 11, "--").row(3, 9, "--").row(3, 12, "P").fill(c + 5, 5, 22, 12, "#").row(21, 4, "E");
     for (const [r, x] of [[11, c + 2], [9, c - 1], [7, c + 2], [5, c - 1]] as const) b.row(x, r, "===");
     return { b, solution: `4,12 w 7,10 4,8 w ${c},12 w t5 w J12 t30 g . g . x` }; } },
   glass: { name: "Looking glass", from: 8, hint: "in front of the mirror your twin does it the other way round. climb the wooden steps, then call them to the mirror.", make: n => {
-    const m = n(10, 12), b = new Grid(n).row(m, 12, "m").row(m + 2, 12, "P").row(m - 4, 11, "==").row(m - 7, 9, "==").row(m - 6, 8, "a").row(m + 4, 11, "--").row(m + 7, 9, "--").fill(20, 10, 22, 10, "#").fill(20, 11, 20, 12, "A").row(22, 12, "E");
+    const m = n(10, 12), b = new Grid(n).row(m, 12, "m").row(m + 2, 12, "P").row(m - 5, 11, "===").row(m - 8, 9, "===").row(m - 8, 8, "aaa").row(m + 4, 11, "--").row(m + 7, 9, "--").fill(20, 10, 22, 10, "#").fill(20, 11, 20, 12, "A").row(22, 12, "E");
     return { b, solution: `${m + 1},12 w ${m + 4},10 ${m + 7},8 w ${m},12 w t5 w g . x` }; } },
 };
 
@@ -144,7 +147,7 @@ for (const a of ["shelf-gate", "flap-gate", "relay"]) for (const b of main) if (
 const fits = (k: string[]) => { const s = k.indexOf("/"); if (k.some((x, i) => i > 0 && P[x]?.first) || (s < 0 ? wide(k) > 20 : P[k[0]].w > 16 || wide(k.slice(s + 1)) > 19)) return false; return [fromOf(k), 40].every(n0 => { let ok = 0; for (let i = 1; i < 21; i++) try { build(k, between(rng(i * 71)), n0); ok++; } catch { /* measured too wide */ } return ok >= 5; }); };
 export const KINDS: string[][] = [...tries.filter(fits), ...Object.keys(WHOLE).map(k => [k])];
 export const FROM = KINDS.map(fromOf);
-const BIG = new Set(["turns", "order", "lift", "glass"]), size = (k: string[]) => k.includes("/") || BIG.has(k[0]) ? 3 : k.length, parts = (q: number) => new Set(KINDS[q].flatMap(x => x === "step" || x === "tall" ? [x, "boost"] : x.split("-")));
+const BIG = new Set(["turns", "order", "pass", "lift", "glass"]), size = (k: string[]) => k.includes("/") || BIG.has(k[0]) ? 3 : k.length, parts = (q: number) => new Set(KINDS[q].flatMap(x => x === "step" || x === "tall" ? [x, "boost"] : x.split("-")));
 
 /** The last floor before a landing: one lesson that has to do for two things. */
 const LAST = KINDS.map(k => k.includes("relay") || k[0] === "again" || BIG.has(k[0]));
@@ -178,7 +181,7 @@ export function floor(seed: number, n: number): Floor {
 }
 
 /** Seconds the shortest way takes, measured with the solver (tools/measure/night.ts checks it). Chained ideas share their walking. */
-const TIME: Record<string, number> = { step: 3.1, tall: 4.6, ferry: 3.9, relay: 7, after: 5, order: 13, "under-gate": 4.1, "under-bridge": 4.2, "under-wind": 5.2, "under-raft": 6, "flap-raft": 7, "shelf-raft": 6.5, "flap-gate": 5, "flap-bridge": 4.8, "flap-wind": 6, "shelf-gate": 4.3, "shelf-bridge": 4.7, "shelf-wind": 5.3, amber: 4.3, again: 4.7, turns: 7.3, lift: 8.8, glass: 6.6 };
+const TIME: Record<string, number> = { step: 3.1, tall: 4.6, ferry: 3.9, relay: 7, after: 5, order: 13, pass: 12, "under-gate": 4.1, "under-bridge": 4.2, "under-wind": 5.2, "under-raft": 6, "flap-raft": 7, "shelf-raft": 6.5, "flap-gate": 5, "flap-bridge": 4.8, "flap-wind": 6, "shelf-gate": 4.3, "shelf-bridge": 4.7, "shelf-wind": 5.3, amber: 4.3, again: 4.7, turns: 7.3, lift: 8.8, glass: 6.6 };
 const parOf = (k: string[]) => k.reduce((s, x) => s + (TIME[x] ?? 3.8), 0) - 2 * (k.length - 1);   // "/" costs 3.8 and saves two joins
 
 /** Somewhere to hang a firefly: within reach from your twin's head, or higher up, only from a jump off their jump. */

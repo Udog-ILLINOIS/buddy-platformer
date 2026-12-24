@@ -1,5 +1,5 @@
 // Play from the picture alone, one move at a time: how a blind playtester (a person or an agent) is measured.
-//   node tools/play.ts <session.json> new <room id | night:<seed>[:<seconds>] | title>
+//   node tools/play.ts <session.json> new <room id | night:<seed>[:<seconds>[:<landing to begin on: 5, 10 or 15>]] | title>
 //   (seconds: lamplight each command costs at night, standing in for the time a person thinks)
 //   node tools/play.ts <session.json> "R40 RJ12 .10 W G"
 // Hold keys for frames (60 = 1 second): L R J D, "." = nothing, together: RJ20.
@@ -29,7 +29,7 @@ function parse(s: string): [number, number][] {
 }
 function start(s: string): Game {
   const save = fresh(), g = new Game(save, host);
-  if (s.startsWith("night:")) { g.startNight("", +s.split(":")[1]); }
+  if (s.startsWith("night:")) { const [, seed, , from] = s.split(":"); g.startNight("", +seed, +(from ?? 0)); }
   else if (s !== "title") { const r = ROOMS.find(r => r.id === s); if (!r) throw new Error(`no room ${s}`); for (const q of ROOMS) { if (q === r) break; save.cleared[q.id] = 1; } g.enter(r); }
   return g;
 }

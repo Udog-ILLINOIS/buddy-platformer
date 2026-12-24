@@ -31,3 +31,7 @@
 | 12-24 03:14 | night | what they praise in every version (one walk that does two things) comes by chance | on floor 5 in one tower of three | last floor of every stretch, first landing always offers the dare to a bright lamp; boosts on 29% of floors | kept |
 | 12-24 03:14 | night | floors 1 to 5 look the same in every climb | always the parlour | every tower begins in another part of the building | kept |
 | 12-24 03:18 | night | the shaped climb is more fun | 6.5 alone; side by side 5 for the second build | 7 alone (floor 8), side by side 7 (one order so far) | kept |
+| 12-24 03:19 | night | the same comparison in the other order | 6 for the second build | 7 (played first this time): better in both orders | kept |
+| 12-24 03:23 | night | the climb survives the new physics of the rooms branch (trial merge, outside the repository) | 82 of 83 kinds | Looking glass got wider steps: 83 kinds x 25 sizes solve under both | kept |
+| 12-24 03:25 | night | Pass it on: hold the door, they hold it, then the next, in one walk | first try stuck in 4 of 10 | 14 of 14, no shortcut found | kept |
+| 12-24 03:25 | night | at night unlit buttons vanish, orange turns brown when the lamp is low | named by 3 players | light round every button and round orange | kept |

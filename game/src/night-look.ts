@@ -24,7 +24,7 @@ export function icon(fb: Fb, k: Keep, x: number, y: number, z = 1) { ICON[k].for
 /** The same places by moonlight. Only the open-air floors need it: the others are dark enough. */
 export function moonlight(fb: Fb, w: World) {
   if (w.level.zone !== 3) return;
-  const lit: [number, number, number][] = [[w.man.x + 5, w.man.y + 6, 62], [w.bud.x + 5, w.bud.y + 6, 50]]; w.level.map.forEach((m, r) => [...m].forEach((ch, c) => { if (ch === "E") lit.push([c * 16 + 8, r * 16 + 4, 58]); }));
+  const lit: [number, number, number][] = [[w.man.x + 5, w.man.y + 6, 62], [w.bud.x + 5, w.bud.y + 6, 50]]; w.level.map.forEach((m, r) => [...m].forEach((ch, c) => { if (ch === "E") lit.push([c * 16 + 8, r * 16 + 4, 58]); else if ("abd".includes(ch)) lit.push([c * 16 + 8, r * 16 + 12, 30]); }));
   for (let y = 0; y < VH; y++) for (let x = 0; x < VW; x++) {
     let k = 0; for (const [a, b, d] of lit) k = Math.max(k, 1 - Math.hypot(x - a, y + OY - b) / d);
     k = Math.min(1, Math.floor((k * 1.5 + (bayer(x, y) - 0.5) * 0.16) * 6) / 6); if (k < 0) k = 0;
@@ -50,7 +50,7 @@ export function drawHud(fb: Fb, n: Night, w: World, t: number, landing: boolean,
   const k = n.light / NIGHT.full, x0 = w.man.x + 5, y0 = w.man.y - OY + 7;
   const dark = landing ? 0 : Math.min(1, Math.max(0, 0.5 - k) * 2);   // the room closes in as the lamp burns down, but the door always glows
   if (dark) { let dx = -999, dy = -999; w.level.map.forEach((m, r) => { const c = m.indexOf("E"); if (c >= 0) { dx = c * 16 + 8; dy = r * 16 + 4 - OY; } });
-    for (let y = 0; y < VH; y++) for (let x = 0; x < VW; x++) { const d = Math.min(Math.hypot(x - x0, y - y0) / 230, 0.2 + Math.hypot(x - dx, y - dy) / 130), a = Math.floor(Math.min(1, Math.max(0, d - 0.3 + 0.12 * dark) * 1.5) * dark * 8 + bayer(x, y)) / 8; if (a > 0) fb.blend(x, y, 0x05040c, Math.min(0.72, a * 0.72)); } }
+    for (let y = 0; y < VH; y++) for (let x = 0; x < VW; x++) { const d = Math.min(Math.hypot(x - x0, y - y0) / 230, 0.12 + Math.hypot(x - w.bud.x - 5, y - w.bud.y + OY - 7) / 170, 0.2 + Math.hypot(x - dx, y - dy) / 130), a = Math.floor(Math.min(1, Math.max(0, d - 0.3 + 0.12 * dark) * 1.5) * dark * 8 + bayer(x, y)) / 8; if (a > 0) fb.blend(x, y, 0x05040c, Math.min(0.72, a * 0.72)); } }
   const rests = speed < 1, full = Math.round(58 * cap(n) / NIGHT.full), low = k < 0.25 && t % 30 < 15 && !rests;
   fb.rect(3, 2, full + 15, 11, INK, 0.85); fb.rect(5, 4, 5, 6, low ? 0xff7050 : 0xffe6a0); fb.rect(6, 3, 3, 1, 0x8a5a40); fb.rect(5, 10, 5, 1, 0x8a5a40);
   fb.rect(13, 5, full, 4, 0x3a2c3c); fb.rect(13, 5, Math.max(1, Math.round(58 * k)), 4, rests ? 0xfff4d0 : low ? 0xff7050 : GOLD);
@@ -61,9 +61,10 @@ export function drawHud(fb: Fb, n: Night, w: World, t: number, landing: boolean,
 }
 export function drawLanding(fb: Fb, n: Night, w: World, t: number, keys: HudKeys) {
   const s = n.n % NIGHT.morning === 0 ? "morning. you climbed all night." : `${n.n} floors up. ${NIGHT.morning - n.n % NIGHT.morning} more to the morning.`;
-  textC(fb, s, VW / 2, 22, n.n % NIGHT.morning ? PAPER : 0xffe0a0, 1, INK); textC(fb, n.windy < 0 ? "you braved the wind: both things are yours." : "the lamp gets some light here. choose a door.", VW / 2, 34, n.windy < 0 ? GOLD : DIM, 1, INK);
+  textC(fb, s, VW / 2, 22, n.n % NIGHT.morning ? PAPER : 0xffe0a0, 1, INK); textC(fb, n.windy < 0 ? "you braved the wind: both are yours, take either door." : "the lamp gets some light here. choose a door.", VW / 2, 34, n.windy < 0 ? GOLD : DIM, 1, INK);
+  const h = 40 + 10 * Math.max(0, ...(n.offer ?? []).map(k => wrap(KEEPSAKES[k].does, 118, keys).length));
   n.offer?.forEach((k, i) => {
-    const cx = i ? VW - 76 : 76, near = i ? w.man.x > 280 : w.man.x < 104, o = KEEPSAKES[k], ls = wrap(o.does, 118, keys), h = 40 + ls.length * 10;
+    const cx = i ? VW - 76 : 76, near = i ? w.man.x > 280 : w.man.x < 104, o = KEEPSAKES[k], ls = wrap(o.does, 118, keys);
     fb.rect(cx - 66, 48, 132, h, INK, 0.86); fb.frame(cx - 65, 49, 130, h - 2, near || n.windy < 0 ? GOLD : 0x6f4a46);
     icon(fb, k, cx - 9, 53 + Math.round(Math.sin(t / 20 + i * 2)), 2); textC(fb, o.name, cx, 76, near ? GOLD : PAPER); ls.forEach((l, j) => textC(fb, l, cx, 87 + j * 10, 0xc8b8c0));
   });
