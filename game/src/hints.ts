@@ -39,6 +39,21 @@ const startOf = (w: World) => {
   }
   return startAt;
 };
+/** Up the clock: does what they know take them onto the first amber step? */
+const climbs = (w: World) => { const e = endOf(w); return !!e && e.y < 9.4 * 16 && e.x > 13.4 * 16 && e.x < 17.4 * 16; };
+/** Right on time: is there any moment at which a [go] would end on the button? Tried out once per lesson and place. */
+let hitKey = "", hit = false;
+const everHits = (w: World) => {
+  const key = `${w.level.id} ${w.tape.length} ${Math.round(w.bud.x / 4)} ${Math.round(w.bud.y / 4)}`;
+  if (key === hitKey) return hit;
+  hitKey = key; hit = false;
+  const v = w.clone(), round = Math.max(1, ...(w.level.plats ?? []).map(p => p.period));
+  for (let t = 0; t < round && !hit; t += 10) {
+    const e = v.preview().at(-1); if (e && v.cell(Math.floor(e.x / 16), Math.floor(e.y / 16)) === "a") hit = true;
+    for (let i = 0; i < 10; i++) v.step(0);
+  }
+  return hit;
+};
 const CAME = "they came, and still know it. press [watch] again.";
 const onButton = (w: World, c: string) => w.buttons.some(b => b.c === c && w.bud.x + 10 > b.x * 16 && w.bud.x < b.x * 16 + 16 && Math.abs(w.bud.y + 14 - (b.y + 1) * 16) < 3);
 
@@ -92,10 +107,10 @@ export const COACH: Record<string, (w: World) => string | null> = {
     if (w.on("a")) return w.man.y < 150 ? "the red gate is open. go down to the bottom left." : w.man.x < 7 * 16 ? "the red gate is open. wait until the platform is right beside you, and just walk onto it." : null;
     if (w.man.y < 110 && w.man.x > 12 * 16 && w.man.x < 15 * 16) return "the blue glass stops only you. show them this ride: from the top left, press [watch], ride again, and keep holding right against the glass.";
     if (w.tape.length < 60) return "show them a ride: press [watch] beside a platform, walk onto it when it is close, ride, walk off, press [watch].";
-    return w.bud.y > 110 || w.bud.x > 5 * 16 ? "they know the ride. first go up to the top left, then press [watch] twice there." : "wait until they say 'now!', then press [go]. the platform has to be as close as yours was at your first step.";
+    return w.bud.y > 110 || w.bud.x > 5 * 16 ? "they know the ride. first go up to the top left, then press [watch] twice there." : !everHits(w) ? "their ride is too short: it stops before the red button, whenever they start. show them again, and keep holding right until the red gate." : "wait until they say 'now!', then press [go]. the platform has to be as close as yours was at your first step.";
   },
   "The cookie jar": w => {
-    if (stuck(w) && w.on("a")) return "they are up on the button, and the red door is open. go through it.";
+    if (stuck(w) && w.on("a") && w.bud.ground && w.mode === "wait") return "they are up on the button, and the red door is open. go through it.";
     if (!stuck(w) || w.mode === "go") return null;
     if (called(w) && jumps(w) > 1) return CAME;
     if (w.mode === "watch") return w.bud.x < 5 * 16 ? "hold right and jump: onto the block, then onto the wooden ledge. then press [watch]." : null;
@@ -111,7 +126,7 @@ export const COACH: Record<string, (w: World) => string | null> = {
     if (w.mode === "watch") return w.bud.x < 8 * 16 ? w.bud.y < 180 ? "not from up here: press [watch], and go down to the floor first." : "climb both wooden steps: right, then left. then press [watch]." : null;
     if (jumps(w) < 2) return w.man.x < 6 * 16 && w.man.y > 180 ? "right here: press [watch], climb the wooden steps right, then left, press [watch]." : "they have to see a climb. first go to the wooden steps on the left.";
     if (w.man.on === 1) return w.bud.y < 90 ? "high enough: jump off to the right, to the door." : w.bud.y < 150 ? "again: press [go]." : "press [go], and stay on their head.";
-    return w.bud.y > 180 && w.bud.x > 13.9 * 16 ? "now jump on their head." : w.bud.y > 180 ? w.man.x > 14.2 * 16 && w.man.x < 17 * 16 && w.man.y > 180 ? "right here: press [watch] twice." : "they know the climb. go right, until you are under the lowest amber step, and press [watch] twice there." : null;
+    return w.bud.y > 180 && w.bud.x > 13.9 * 16 && !climbs(w) ? "the dotted line doesn't go up the amber steps. show them a new climb, on the wooden steps on the left: right, then left." : w.bud.y > 180 && w.bud.x > 13.9 * 16 ? "now jump on their head." : w.bud.y > 180 ? w.man.x > 14.2 * 16 && w.man.x < 17 * 16 && w.man.y > 180 ? "right here: press [watch] twice." : "they know the climb. go right, until you are under the lowest amber step, and press [watch] twice there." : null;
   },
   "Kite": w => {
     if (!stuck(w) || w.on("a")) return null;
