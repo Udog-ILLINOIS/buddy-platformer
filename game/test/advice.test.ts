@@ -86,3 +86,22 @@ test("Break a leg: whoever presses go up at the glass still has time to walk rou
     assert.ok(p.w.done, `waited ${wait} frames upstairs`);
   }
 });
+
+test("The cookie jar: with them on your head under the ledge, a jump straight up is enough", () => {
+  for (const x of [15.8, 16.5, 17, 18.2]) for (const hold of [14, 28]) {
+    const w = after("The cookie jar", "t5"); w.before = 9999; w.man.x = w.bud.x = x * 16; w.man.y = 193.9; w.bud.y = w.man.y - 13;
+    for (let i = 0; i < 10; i++) w.step(0);
+    assert.match(COACH["The cookie jar"](w)!, /jump straight up/, `at ${x}`);
+    for (let i = 0; i < 90; i++) w.step(i < hold ? JUMP : 0);
+    assert.ok(w.on("a"), `at ${x}, held ${hold}`);
+  }
+});
+
+test("Wait for me: through red, then holding right is enough, also two seconds late", () => {
+  for (const wait of [0, 60, 120]) {
+    const p = new Player(ROOMS.find(r => r.name === "Wait for me")!);
+    for (const t of "10,12 w 17,12 t130 2,12 w 4,12 2,10 3,8 8,8 g".split(" ")) p.play(t);
+    for (let i = 0; i < 700 && !p.w.done; i++) p.w.step(i < wait ? 0 : RIGHT);
+    assert.ok(p.w.done, `started ${wait} frames late`);
+  }
+});

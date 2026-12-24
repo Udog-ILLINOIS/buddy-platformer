@@ -118,15 +118,17 @@ export const COACH: Record<string, (w: World) => string | null> = {
     return jumps(w) < 2 ? w.man.x > 7.6 * 16 || w.man.y < 180 ? "they have to see a climb. first go back down, to the left of the wooden steps." : "right here: press [watch], climb both wooden steps, press [watch]." : w.man.y > 180 && Math.abs(w.man.x - 15 * 16) < 14 ? "right here: press [watch] twice. they come, and still know the climb." : "they know the climb. stand on the floor just right of the wooden steps, and press [watch] twice there.";
   },
   "Right on time": w => {
+    if (stuck(w) && w.mode === "watch" && !called(w) || stuck(w) && w.mode === "watch" && w.tape.length < 60) return w.man.y < 150 ? null : w.man.x < 6 * 16 ? "wait until the platform is right beside you, and walk onto it. they learn from your first step on." : w.man.x < 13 * 16 ? "stand still while it carries you. on the other side walk on, until the red gate." : "walk up to the red gate, then press [watch].";
     if (!stuck(w) || w.mode !== "wait") return null;
     if (w.on("a")) return w.man.y < 150 ? "the red gate is open. go down to the bottom left." : w.man.x < 7 * 16 ? "the red gate is open. wait until the platform is right beside you, and just walk onto it." : null;
     if (w.man.y < 110 && w.man.x > 12 * 16 && w.man.x < 15 * 16) return "the blue glass stops only you. show them this ride: from the top left, press [watch], ride again, and keep holding right against the glass.";
-    if (w.tape.length < 60) return "show them a ride: press [watch] beside a platform, walk onto it when it is close, ride, walk off, press [watch].";
+    if (w.tape.length < 60) return w.man.y < 180 ? "they have to see a ride. first go down to the floor on the left, to the edge of the pit." : w.man.x > 13 * 16 ? "you know the ride now, they don't. go back over the pit, and show them." : w.man.x > 4 * 16 ? "right here: press [watch], and ride the platform over the pit, to the red gate. then press [watch]." : "they have to see a ride. go right, to the edge of the pit.";
     return w.bud.y > 110 || w.bud.x > 5 * 16 ? "they know the ride. first go up to the top left, then press [watch] twice there." : !everHits(w) ? "their ride is too short: it stops before the red button, whenever they start. show them again, and keep holding right until the red gate." : "wait until they say 'now!', then press [go]. the platform has to be as close as yours was at your first step.";
   },
   "The cookie jar": w => {
     if (stuck(w) && w.on("a") && w.bud.ground && w.mode === "wait") return "they are up on the button, and the red door is open. go through it.";
     if (!stuck(w) || w.mode === "go") return null;
+    if (w.bud.on === 0 && w.mode === "wait") return w.man.x > 15.7 * 16 && w.man.x < 18.3 * 16 ? "they are on your head. jump straight up, and they step onto the ledge." : `they are on your head. carry them ${w.man.x < 17 * 16 ? "right" : "left"}, under the amber ledge, and jump.`;
     if (called(w) && jumps(w) > 1) return CAME;
     if (w.mode === "watch") return w.bud.x < 5 * 16 ? "hold right and jump: onto the block, then onto the wooden ledge. then press [watch]." : null;
     if (jumps(w) < 2) return w.man.x < 5 * 16 && w.man.y > 180 ? "right here: press [watch]. hold right and jump: onto the block, then onto the wooden ledge. press [watch]." : "they have to see a climb. first jump back over the low block on the left, to the wall.";
@@ -169,6 +171,11 @@ export const COACH: Record<string, (w: World) => string | null> = {
     return ledge(w.bud) ? (endOf(w)?.y ?? 999) < 150 ? "the dotted line doesn't come down from the ledge. stand further left, and press [watch] twice." : "press [go]. when they step on the red button, hold right and don't let go." : "right here: press [watch] twice. they come up, and still know the way.";
   },
   "Wait for me": w => {   // any lesson that goes red, wait, green, wait, yellow will do, wherever it began
+    const past = w.man.y < 160 && w.man.x > 5.8 * 16;
+    if (past && w.bud.y < 160 && w.bud.x > 5.8 * 16 && w.mode === "wait") return "now nobody is at the buttons, and you are both shut in. hold [undo] to go back, until they are down there again.";
+    if (past && w.mode === "watch") return "they left the buttons to come to you. hold [undo] to go back.";
+    if (past && w.mode === "wait" && w.loops && w.man.x < 14 * 16 && w.bud.x < 4 * 16 && w.on("d") && !w.on("b")) return "they are at the last button already, and the green door is shut. hold [undo] until they start again. this time hold right all the way.";
+    if (stuck(w) && past && w.mode === "go") return "hold right, all the way: each door opens when they reach its button. don't call them.";
     if (!stuck(w) || w.mode === "go") return null;
     const up = w.man.y < 160 && w.man.x > 3.5 * 16, red = 10.2 * 16, start = w.tape.length > 200 ? startOf(w) : null;
     if (w.mode === "watch") {
@@ -267,7 +274,7 @@ export const HINTS: Record<string, string[]> = {
   "Wait for me": ["the doors open in this order: red, green, yellow. once you are past the red door you can only press [go] once.", "a lesson is everything between your first move and your last, also standing still.", "start the lesson on the red button. walk to the green one, stand there for two seconds, then walk back to the yellow one. climb up, go through red, wait at green and press [go]."],
   "Right on time": ["they remember the moves, not where the platform was.", "ride the lower platform across while they watch, and walk on until the red gate. a lesson starts with your first step: waiting before it doesn't count. then call them on the top left.", "look where your platform was when you took your first step. press [go] when the upper one is just as close to them. they say 'now!' when it fits."],
   "The cookie jar": ["they need a step to get up there, and there is none. what about you?", "on the left, show them the whole climb: [watch], onto the block, onto the ledge, [watch].", "call them on the right, as far from the amber as you started from the wooden ledge. then stand where the block would be and press [go]."],
-  "Up the clock": ["the amber steps zigzag like the wooden ones. ride them up.", "press [watch] before the wooden steps, climb right and then left, press [watch].", "call them with [watch] twice before the amber steps. stand on their head and press [go], twice."],
+  "Up the clock": ["the amber steps zigzag like the wooden ones. your twin can climb them, with you on their head.", "press [watch] before the wooden steps, climb right and then left, press [watch].", "call them with [watch] twice before the amber steps. stand on their head and press [go], twice."],
   "Let go": ["with the wind blowing you can't get down to the door. without it you can't get over the wall.", "let them hold the wind until you are over the wall.", "then make them leave the button: press [go] again, or call them. you will fall to the door."],
   "Headwind": ["the red button blows both winds and opens the door. sometimes you need that, sometimes it is in your way.", "one short walk is enough: onto the first button, off again, onto the second.", "stand at the wind and press [go]. up on the ledge press [go]: the wind stops, walk under it. at the red door press [go] once more."],
   "Gusts": ["their feet make your wind: each button blows for as long as they are on it. the boards are rotten, so they can't stop on the way.", "from the ledge, drop down on the left while they watch, then run right against the blue glass for about four seconds. climb back up and call them.", "press [go] and watch their feet. when they come to the next button, float over to the next wind."],
@@ -290,6 +297,6 @@ export function cue(w: World, roof: boolean): string {
   if (w.mode === "follow") return "your twin just follows you here";
   if (w.level.lead) return w.mode === "go" ? "your twin is showing the way" : "[go] your twin shows the way";
   if (w.mode === "watch") return w.rec.some(k => k) ? "showing them...   [watch] stop   [go] stop, and they start" : "showing them: now move   or [watch] again: just come here";
-  if (w.mode === "go") return "your twin is copying you   [go] stop them";
+  if (w.mode === "go") return "your twin does the moves you showed   [go] stop";
   return (w.tape.length ? "[go] your twin does your moves   [watch] show new moves" : "[watch] show your twin");
 }
