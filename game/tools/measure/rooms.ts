@@ -87,7 +87,7 @@ function measure(r: Room): Row {
   if (r.roof) return { id: r.id, name: r.name, secs: n / 60, wait: 0, think: 0, first: 1, pace: 0, fresh: 0, like: 0, likeId: "", ...words(r), why, lock: 1, hard: 0, score: 0 };
   if (!action) {
     const tries = 24; let ok = 0;
-    for (let i = 0; i < tries; i++) { try { if (new Clumsy(r, i * 97 + 5, 8).play(r.solution).w.done) ok++; } catch (e) { const m = String(e).replace(/^Error: (\S+: )?|\(.*$/g, "").trim(); why[m] = (why[m] ?? 0) + 1; } }
+    for (let i = 0; i < tries; i++) { try { if (new Clumsy(r, i * 97 + 5, 8).play(r.solution).w.done) ok++; } catch (e) { const m = process.env.WHERE ? String(e) : String(e).replace(/^Error: (\S+: )?|\(.*$/g, "").trim(); why[m] = (why[m] ?? 0) + 1; } }
     first = ok / tries;
     ok = 0;
     for (let i = 0; i < 6; i++) {   // nonsense first, then the solution from there

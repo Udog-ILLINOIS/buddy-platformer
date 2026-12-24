@@ -23,6 +23,7 @@ export interface Level {
   id: string; name: string; zone: number; map: string[];
   plats?: Plat[]; signs?: Sign[];
   follow?: boolean;   // a walking room: Buddy trails after you, copying a beat late
+  glass?: boolean;    // with follow: at the same moment and turned around, like a reflection
   lead?: string;      // the last zone: Buddy goes first. Moves he makes on his own, e.g. "R40 RJ20 .10"
 }
 
@@ -45,6 +46,8 @@ export function parseMoves(s: string): number[] {
     return Array(+m[2]).fill([...m[1]].reduce((a, c) => a | K[c], 0));
   });
 }
+
+const turned = (k: number) => (k & ~(LEFT | RIGHT)) | (k & LEFT ? RIGHT : 0) | (k & RIGHT ? LEFT : 0);
 
 const mkBody = (id: number, x: number, y: number): Body => ({
   id, x, y, vx: 0, vy: 0, w: PH.w, h: PH.h, face: 1, ground: true, on: -1, coyote: 0, buffer: 0,
@@ -385,7 +388,8 @@ export class World {
       }
       man.prev = input;
     }
-    if (this.budDead && this.mode === "follow") { this.startX = man.x; this.startY = man.y; }   // carried to where you are now
+    if (this.budDead && this.level.glass) { this.startX = bud.safeX; this.startY = bud.safeY; }
+    else if (this.budDead && this.mode === "follow") { this.startX = man.x; this.startY = man.y; }   // carried to where you are now
     if (this.budDead && --this.budDead === 0) {
       bud.x = this.startX; bud.y = this.startY; bud.vx = bud.vy = 0; bud.ground = false; bud.on = -2;
       this.trail = []; this.emit("back", bud.x + 5, bud.y + 7, 1);
@@ -400,16 +404,16 @@ export class World {
       if (bud.on >= 100 || !bud.ground) { bud.vy = Math.min(PH.maxFall, bud.vy + PH.down); this.physics(bud); }
     } else if (this.mode === "follow" && !this.budDead) {
       // your twin can't always keep up by copying; if they are left somewhere else, they are carried to you
-      this.stray = man.ground && !this.dead && (Math.abs(bud.y - man.y) > 20 || Math.abs(bud.x - man.x) > 72) ? this.stray + 1 : 0;
+      this.stray = !this.level.glass && man.ground && !this.dead && (Math.abs(bud.y - man.y) > 20 || Math.abs(bud.x - man.x) > 72) ? this.stray + 1 : 0;
       if (this.stray > 75) { this.stray = 0; this.caught(bud); }
-      this.trail.push(moves);
-      this.control(bud, this.trail.length > 26 ? this.trail.shift()! : 0);
+      if (!this.level.glass) this.trail.push(moves);
+      this.control(bud, this.level.glass ? turned(moves) : this.trail.length > 26 ? this.trail.shift()! : 0);
       this.physics(bud);
     } else if (!this.budDead) {
       let k = 0;
       if (this.mode === "go") {
         k = this.tape[this.pos++];
-        if (this.flip) k = (k & ~(LEFT | RIGHT)) | (k & LEFT ? RIGHT : 0) | (k & RIGHT ? LEFT : 0);
+        if (this.flip) k = turned(k);
         if (this.pos >= this.tape.length) { this.mode = "wait"; this.emit("finish", bud.x + 5, bud.y); }
       }
       this.control(bud, k); this.physics(bud);
@@ -452,7 +456,7 @@ export class World {
   pressed(bt: { x: number; y: number }): boolean {
     const x = bt.x * T, y = bt.y * T + T - 4;   // a foot anywhere on the tile will do
     for (const b of [this.man, this.bud]) {
-      if (b.ghost || (b.id === 0 ? this.dead : this.budDead) || (b.id === 1 && this.mode === "follow")) continue;
+      if (b.ghost || (b.id === 0 ? this.dead : this.budDead) || (b.id === 1 && this.mode === "follow" && !this.level.glass)) continue;
       if (b.x + b.w > x && b.x < x + T && b.y + b.h > y && b.y < y + 4) return true;
     }
     return false;

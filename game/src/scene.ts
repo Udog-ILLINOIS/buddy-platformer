@@ -214,6 +214,9 @@ export class Scene {
         fb.rect(x + 4, by - 1, 8, 9, 0xfff4d8); fb.rect(x + 5, by + 1, 6, 4, 0x8ab0c8); fb.rect(x + 5, by + 3, 3, 2, 0xe0a060); fb.frame(x + 3, by - 2, 10, 11, 0xc8a878);
       }
     }
+    for (const p of w.plats) {   // the rail it runs on: a lift looks like a lift before it moves
+      const x = (p.x + p.w / 2) * T, y = p.y * T + 3 - OY, n = Math.hypot(p.dx, p.dy) * 4; for (let q = 0; q <= n; q++) fb.rect(Math.round(x + p.dx * T * q / n) - 1, Math.round(y + p.dy * T * q / n), 2, 2, p.sig ? mix(SIG[p.sig], INK, 0.35) : 0x807890, q % 2 ? 0.25 : 0.7);
+    }
     for (const p of w.plats) { const x = Math.round(p.px), y = Math.round(p.py) - OY, ww = p.w * T; fb.rect(x, y, ww, 6, INK); fb.rect(x + 1, y + 1, ww - 2, 3, L.wood); fb.rect(x + 1, y, ww - 2, 1, mix(L.wood, 0xffffff, 0.45)); fb.disc(x + ww / 2, y + 7, 2, 0x807890); }
 
     // his plan: a dotted line, and his outline where it ends

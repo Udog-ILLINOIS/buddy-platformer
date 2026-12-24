@@ -9,7 +9,7 @@ function key(w: World, coarse: number): string {
   const m = w.man, b = w.bud;
   return [q(m.x, coarse), q(m.y, 3), q(m.vx, 0.6), q(m.vy, 0.9), m.coyote ? 1 : 0, m.prev & JUMP,
     w.on("a") ? 1 : 0, w.on("b") ? 1 : 0, w.on("d") ? 1 : 0, w.got ? 1 : 0,
-    w.mode === "follow" ? 0 : q(b.x, 8), w.mode === "follow" ? 0 : q(b.y, 8), w.mode === "go" ? q(w.frame, 8) : w.plats.length ? q(w.plats[0].t % w.plats[0].period, 8) : 0, w.crumble.size ].join();
+    w.mode === "follow" && !w.level.glass ? 0 : q(b.x, w.level.glass ? 3 : 8), w.mode === "follow" && !w.level.glass ? 0 : q(b.y, 8), w.mode === "go" ? q(w.frame, 8) : w.plats.length ? q(w.plats[0].t % w.plats[0].period, 8) : 0, w.crumble.size ].join();
 }
 
 /** Search for inputs that make `goal` true. Returns null if nothing within the budget does. */
