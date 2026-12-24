@@ -56,9 +56,9 @@ export function poseAt(p: Part, t: number): Pose3 {
     else if (dn < 0) { const y = Math.sqrt(2 * G * h.h) * a - G * a * a / 2; o.p = v.add(o.p, [0, y, 0]); const m = Math.sin(a / air * Math.PI); o.sq -= 0.1 * m; o.fL = v.add(o.fL, [0, 0.05 * m, 0.05 * m]); o.fR = v.add(o.fR, [0, 0.09 * m, -0.04 * m]); o.tL += 0.4 * m; o.tR += 0.6 * m; o.L = v.add(o.L, [0.18 * m, 0.22 * m, 0]); o.R = v.add(o.R, [0.20 * m, 0.18 * m, 0]); }
     else { const k = K(dn, [0, 0], [0.05, 1, "out"], [0.12, 1], [0.44, 0]); o.hip += 0.14 * k; o.sq += 0.12 * k; o.lean += 0.10 * k; o.L = v.add(o.L, [0.06 * k, 0.05 * k, 0]); o.R = v.add(o.R, [0.06 * k, 0.05 * k, 0]); }
   }
-  // blinks: shut fast, open slower; 7 frames of 30
+  // blinks: open, shut, open. A half-closed eye this small is a black bar, and every viewer read it as a scowl
   const own = p.blinks ?? [0, 1, 2, 3, 4].map(i => 1.1 + p.who * 0.9 + i * 3.1 + ((i * 7 + p.who * 3) % 5) * 0.23);
-  for (const b of own) { const a = t - b; if (a > 0 && a < 0.24) o.open = Math.min(o.open, a < 0.07 ? 1 - a / 0.07 : a < 0.12 ? 0.05 : (a - 0.12) / 0.12); }
+  for (const b of own) { const a = t - b; if (a > 0 && a < 0.2) o.open = 0.05; }
   return o;
 }
 

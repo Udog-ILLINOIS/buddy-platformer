@@ -112,6 +112,7 @@ export class Actor {
     [-1, 1].forEach(sd => {
       const e = spot(sd * EX + ox, -0.022 + oy); if (!e) return; const w = Math.max(1, Math.round(ew * Math.min(1, e.k * 1.25))), h = Math.max(1, Math.round(eh * p.open)), x = Math.round(e.x - w / 2), y = Math.round(e.y - eh / 2) + (eh - h);
       if (p.mouth === "grin" && p.open < 0.5 && eh > 3) { const q = Math.max(3, Math.round(ew * 1.8)); for (let i = 0; i < q; i++) fb.set(x - Math.floor((q - w) / 2) + i, y - Math.round(Math.sin((i + 0.5) / q * Math.PI) * (eh > 6 ? 2 : 1)), INK); if (big) for (let i = 1; i < q - 1; i++) fb.set(x - Math.floor((q - w) / 2) + i, y - Math.round(Math.sin((i + 0.5) / q * Math.PI) * 2) + 1, INK); }
+      else if (big && h === 1) { const q = Math.max(4, Math.round(ew * 1.9)), x0 = x - Math.floor((q - w) / 2); for (let i = 0; i < q; i++) { const d = Math.round(Math.sin((i + 0.5) / q * Math.PI) * 2); fb.rect(x0 + i, y - 2 + d, 1, 2, INK); } }
       else { fb.rect(x, y, w, h, INK); const lid = big && h > 1 && h < eh * 0.8; if (lid) fb.rect(x - 1, y, w + 2, 1, INK); if (h === 1 && w < 4 && scale > 30) fb.rect(x - 1, y, w + 2, 1, INK); if (big && h > 4 && !lid) { const g = Math.max(1, Math.round(ew * 0.4)); fb.rect(x + (p.lx > 0.3 ? w - g : 0) + (w > 3 ? 1 : 0) * (p.lx > 0.3 ? -1 : 1), y + 1, g, Math.max(1, Math.round(eh * 0.25)), 0xffffff); } }
       if (scale > 38) { const b = spot(sd * EX + ox * 0.6, 0.062 + oy * 0.5 + p.brow * 0.014); if (b) { const bw = Math.max(2, Math.round(0.075 * scale * Math.min(1, b.k * 1.2))), tilt = p.brow < 0 ? -p.brow : 0, c = mix(this.s.skinC, INK, 0.62); for (let i = 0; i < bw; i++) { const inner = sd > 0 ? 1 - i / (bw - 1) : i / (bw - 1); fb.set(Math.round(b.x - bw / 2) + i, Math.round(b.y - inner * tilt * 0.045 * scale), c); if (big) fb.set(Math.round(b.x - bw / 2) + i, Math.round(b.y - inner * tilt * 0.045 * scale) + 1, c); } } }
     });
@@ -129,8 +130,8 @@ export function bend(a: V, b: V, la: number, lb: number, hint: V): V {
   const d = v.sub(b, a), l = Math.min(v.len(d), (la + lb) * 0.999), u = v.norm(d), x = (la * la - lb * lb + l * l) / (2 * l || 1), y = Math.sqrt(Math.max(0, la * la - x * x));
   let h = v.sub(hint, v.mul(u, v.dot(hint, u))); h = v.norm(h); return v.add(a, v.add(v.mul(u, x), v.mul(h, y)));
 }
-/** Two hands that hold each other: one thumb and three fingers over the back of the other hand. `side`: 1 seen from in front, -1 from behind. */
+/** Two hands that hold each other: one mitten closed over the other, and its thumb. `side`: 1 seen from in front, -1 from behind. */
 export function clasp(r: R3, a: V, b: V, side: number) {
-  if (v.len(v.sub(a, b)) > 0.15) return; const m = v.lerp(a, b, 0.5), z = 0.058 * side;
-  for (let i = 0; i < 3; i++) r.limb(v.add(m, [0.05, 0.032 - i * 0.034, z * 0.8]), v.add(m, [-0.035, 0.026 - i * 0.034, z]), 0.02, 0.018, { c: 0xf4d0ac, group: 1, part: 60 + i }, 5, false);
+  if (v.len(v.sub(a, b)) > 0.15) return; const m = v.lerp(a, b, 0.5), z = 0.03 * side;
+  r.limb(v.add(m, [0.05, 0.012, z]), v.add(m, [-0.03, -0.012, z]), 0.062, 0.056, { c: 0xf4d0ac, group: 1, part: 60 }, 8, false); r.limb(v.add(m, [0.03, 0.05, z * 1.6]), v.add(m, [-0.03, 0.04, z * 1.8]), 0.02, 0.018, { c: 0xffe2c4, group: 1, part: 61 }, 5, false);
 }
