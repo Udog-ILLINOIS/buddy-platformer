@@ -16,3 +16,8 @@
 | 12-24 02:19 | night | lamp of 45 s instead of 60 bites earlier | medians 6 / 15 / 22 / 30 | 5 / 12 / 18 / 26; still first under half only on floor 13 for a good climber | kept, not enough |
 | 12-24 02:20 | night | windy stairs (nothing now, lamp 1.35x, then both things) is a dare only the strong should take | - | first landing: knows it 9.4 against 11.6 to 13.4, good 19.0 against 17.4 to 19.8, master 26.4 against 22.8 to 27.1 | kept |
 | 12-24 02:21 | night | beginning on a landing skips the floors that are easy for you without being simply better | - | good 18.5 / 18.4 / 17.7 from floor 1 / 6 / 11, master 25.9 / 26.3 / 23.1 | kept |
+| 12-24 02:28 | night | blind players like the second build better | 6, 5 | 6, 6, and side by side 5 against 4 for the original | small gain: "call them to the button" solves a third of the rooms, lamp never felt |
+| 12-24 02:34 | night | new measure: can a floor be left by only calling your twin over, never letting them copy? | 18 of 50 floors (original), 11 of 50 (second build) | 0 of 28; hold, bridge, wind and ice as plain buttons gone, every button now sits where only they can go (3 places x 3 things it opens) | kept |
+| 12-24 02:41 | night | a firefly behind a closed gate (seed 3, floor 6) | 99.7% solvable | 100% | fixed |
+| 12-24 02:44 | night | blind players never feel the lamp because they think between moves | - | play tool can charge lamplight per command (night:5:3) | kept |
+| 12-24 02:50 | night | with no "just call them" rooms the climb is more fun | 6, 6, side by side 5 against 4 | 6, 6, side by side 7 against 4 for the original | better than the original for sure, stuck at 6 on its own: lamp never low, landing choice weightless, best moments are both twins moving at once |

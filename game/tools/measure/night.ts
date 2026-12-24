@@ -8,9 +8,9 @@ import { floor, KINDS, STRETCH } from "../../src/endless.ts";
 import { NIGHT, KEEPSAKES, newNight, cap, add, offer, choose, type Keep } from "../../src/night.ts";
 import { World } from "../../src/sim.ts";
 import { soloable } from "../../test/solver.ts";
-import { Climber as Player } from "../../test/endless-player.ts";
+import { Climber as Player, lazy } from "../../test/endless-player.ts";
 
-export interface Facts { n: number; seed: number; name: string; ideas: string[]; map: string[]; ok: string; frames: number; first: number; watch: number; go: number; lessons: number; par: number; fly: number; solo?: string }   // fly: seconds the firefly costs, 0 = none
+export interface Facts { n: number; seed: number; name: string; ideas: string[]; map: string[]; ok: string; frames: number; first: number; watch: number; go: number; lessons: number; par: number; fly: number; solo?: string; lazy?: string }   // fly: seconds the firefly costs, 0 = none
 /** Solve one floor for real and note where the time went. */
 export function facts(seed: number, n: number, solo = false): Facts {
   const r = floor(seed, n);
@@ -21,7 +21,7 @@ export function facts(seed: number, n: number, solo = false): Facts {
     f.frames = log.length; if (!w.done) f.ok = "not out";
     if (r.bright) { const p = new Player(r).play(r.bright.split(" * ")[0] + " *"); if (!p.w.got) f.ok = "firefly"; f.fly = Math.max(0.3, (p.log.length - 20) / 60); }
   } catch (e) { f.ok = (e as Error).message; }
-  if (solo) f.solo = soloable(r);
+  if (solo) { f.solo = soloable(r); f.lazy = lazy(r); }
   return f;
 }
 
@@ -74,12 +74,12 @@ else {
   // floors already solved are remembered (outside the project) by picture and solution; delete the file or pass --fresh=1 after changing the physics
   const file = `${tmpdir()}/twins-night-facts.json`, key = (s: number, n: number) => { const f = floor(s, n); return f.map.join("") + f.solution + (f.bright ?? ""); };
   let known: Record<string, Facts> = {}; if (!opt("fresh", 0)) try { known = JSON.parse(readFileSync(file, "utf8")) as Record<string, Facts>; } catch { /* first time */ }
-  const old: Facts[] = [], todo = jobs.filter(([s, n, solo]) => { const k = known[key(s, n)]; if (!k || (solo && !k.solo)) return true; const f = floor(s, n); old.push({ ...k, seed: s, n, par: f.par, name: f.name, ideas: f.ideas }); return false; });
+  const old: Facts[] = [], todo = jobs.filter(([s, n, solo]) => { const k = known[key(s, n)]; if (!k || (solo && !k.lazy)) return true; const f = floor(s, n); old.push({ ...k, seed: s, n, par: f.par, name: f.name, ideas: f.ideas }); return false; });
   const fresh = (await Promise.all([0, 1, 2].map(k => new Promise<Facts[]>((ok, no) => { const w = new Worker(new URL(import.meta.url), { workerData: { jobs: todo.filter((_, i) => i % 3 === k) } }); w.on("message", ok); w.on("error", no); })))).flat(), all = [...old, ...fresh];
   for (const f of fresh) known[key(f.seed, f.n)] = f; writeFileSync(file, JSON.stringify(known));
   const by = new Map<number, Facts[]>(); for (const f of all) (by.get(f.seed) ?? by.set(f.seed, []).get(f.seed)!)[f.n] = f;
   const bad = all.filter(f => f.ok), solo = all.filter(f => f.solo), leak = solo.filter(f => f.solo === "yes"), p1 = (x: number) => (100 * x).toFixed(1) + "%";
-  console.log(`floors ${all.length}  solvable ${p1(1 - bad.length / all.length)}  can be left alone ${leak.length} of ${solo.length} (search gave up on ${solo.filter(f => f.solo === "gave up").length})`);
+  console.log(`floors ${all.length}  solvable ${p1(1 - bad.length / all.length)}  can be left alone ${leak.length} of ${solo.length} (search gave up on ${solo.filter(f => f.solo === "gave up").length})  solved by only calling your twin over ${solo.filter(f => f.lazy === "yes").length} of ${solo.length}`);
   for (const b of [...bad, ...leak].slice(0, 5)) console.log(`  BAD seed ${b.seed} floor ${b.n} ${b.name}: ${b.ok || "solo"}\n${b.map.join("\n")}`);
   // variety
   const looks = Array.from({ length: 30 }, (_, s) => Array.from({ length: N }, (_, n) => floor(s + 1, n))), names = new Set(looks.flat().map(f => f.name)), maps = new Set(looks.flat().map(f => f.map.join())), dist: number[] = [], near: number[] = [];

@@ -1,5 +1,6 @@
 // Play from the picture alone, one move at a time: how a blind playtester (a person or an agent) is measured.
-//   node tools/play.ts <session.json> new <room id | night:<seed> | title>
+//   node tools/play.ts <session.json> new <room id | night:<seed>[:<seconds>] | title>
+//   (seconds: lamplight each command costs at night, standing in for the time a person thinks)
 //   node tools/play.ts <session.json> "R40 RJ12 .10 W G"
 // Hold keys for frames (60 = 1 second): L R J D, "." = nothing, together: RJ20.
 // Taps: W show/stop (J key)  G go (K key)  H hint  X reset  V wave  O choose  E pause.  U30 = hold rewind.
@@ -10,6 +11,7 @@ import { ROOMS } from "../src/levels.ts";
 import { fresh } from "../src/save.ts";
 import { Fb } from "../src/gfx.ts";
 import { LEFT, RIGHT, JUMP, DOWN, USE, WATCH, GO } from "../src/sim.ts";
+import { NIGHT, speed } from "../src/night.ts";
 import { png } from "./png.ts";
 
 const [file, ...rest] = process.argv.slice(2), arg = rest.join(" ");
@@ -27,19 +29,20 @@ function parse(s: string): [number, number][] {
 }
 function start(s: string): Game {
   const save = fresh(), g = new Game(save, host);
-  if (s.startsWith("night:")) { g.startNight("", +s.slice(6)); }
+  if (s.startsWith("night:")) { g.startNight("", +s.split(":")[1]); }
   else if (s !== "title") { const r = ROOMS.find(r => r.id === s); if (!r) throw new Error(`no room ${s}`); for (const q of ROOMS) { if (q === r) break; save.cleared[q.id] = 1; } g.enter(r); }
   return g;
 }
 let s: Session;
 if (rest[0] === "new") s = { start: rest[1], log: [], calls: 0, since: 0, cleared: [] };
-else { if (!existsSync(file)) throw new Error("start with: new <room>"); s = JSON.parse(readFileSync(file, "utf8")) as Session; s.log.push(...parse(arg)); s.calls++; }
+else { if (!existsSync(file)) throw new Error("start with: new <room>"); s = JSON.parse(readFileSync(file, "utf8")) as Session; s.log.push([-1, 0], ...parse(arg)); s.calls++; }
 
 const g = start(s.start), total = s.log.reduce((a, [, n]) => a + n, 0), from = rest[0] === "new" ? 0 : s.since, strip: Fb[] = [];
 if (s.start !== "title") for (let i = 0; i < 330; i++) g.tick(0);   // past the name card
 const at = new Set([0, 1, 2, 3, 4, 5].map(i => from + Math.max(1, Math.round((total - from) * (i + 1) / 6)))), done: string[] = [];
 let t = 0, was = g.room.id;
-for (const [k, n] of s.log) for (let i = 0; i < n; i++) {
+const think = +(s.start.split(":")[2] ?? 0);
+for (const [k, n] of s.log) if (k < 0) { const q = g.night; if (q && think && !q.offer) q.light = Math.max(1, q.light - think * 60 * NIGHT.rate(q.n) * speed(q, "") * (q.windy > 0 ? NIGHT.dare : 1)); } else for (let i = 0; i < n; i++) {
   g.tick(k); t++; if (g.room.id !== was) { done.push(`${was} at ${(t / 60).toFixed(0)}s`); was = g.room.id; }
   if (at.has(t)) { const f = new Fb(384, 216, 0); f.copy(g.draw()); strip.push(f); }
 }
