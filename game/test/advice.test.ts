@@ -232,3 +232,9 @@ test("Break a leg: a lesson that only shows the way down is not called a walk", 
 test("Right on time: a lesson from the wrong place is not called a ride", () => {
   for (const [script, good] of [["4,12 d0 w R22 t105 R110 w", true], ["2,12 w R40 t20 L40 w", false], ["2,12 w R30 J20 t40 w", false]] as [string, boolean][]) { const w = after("Right on time", script); w.slow = true; w.step(0); assert.equal(/they know the ride/.test(COACH["Right on time"](w) ?? ""), good, `${script}: ${COACH["Right on time"](w)}`); }
 });
+
+test("Right on time: with a good ride, wherever you stand on the top ledge, the help leads to a place from which it works", () => {
+  for (let x = 17; x < 92; x += 5) { const w = after("Right on time", "4,12 d0 w R22 t105 R110 w 4,10 2,8 4,6"); w.slow = true; w.man.x = x; w.man.y = 97; for (let i = 0; i < 5; i++) w.step(0);
+    let i = 0; for (; i < 200; i++) { const s = COACH["Right on time"](w) ?? ""; if (/^right here/.test(s)) break; assert.match(s, /go right, to the end/); w.step(RIGHT); } for (let j = 0; j < 20; j++) w.step(0);
+    w.step(WATCH); w.step(0); w.step(WATCH); w.step(0); assert.match(COACH["Right on time"](w) ?? "", /in the right place/, `from ${x}`); }
+});
