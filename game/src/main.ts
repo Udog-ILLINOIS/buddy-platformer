@@ -17,6 +17,14 @@ const NAMES: Record<string, string> = { Space: "space", ArrowLeft: "left", Arrow
 const nice = (code: string) => NAMES[code] ?? code.replace(/^Key|^Digit/, "");
 const PADNAMES: Record<string, string> = { left: "<", right: ">", down: "down", jump: "A", watch: "X", go: "B", use: "Y", restart: "back", hint: "LB", undo: "LT", pause: "start" };
 
+/** The browser will not let us copy: show the words, marked, for the player to copy. */
+function show(s: string): boolean {
+  const box = document.createElement("div"), a = document.createElement("textarea"), b = document.createElement("button"), shut = () => { box.remove(); canvas.focus(); };
+  box.style.cssText = "position:fixed;inset:5%;display:flex;flex-direction:column;gap:8px"; a.style.cssText = "flex:1;font:13px monospace"; a.value = s; a.readOnly = true;
+  b.textContent = "Copy the words above (Ctrl+C or Cmd+C), then click here to close"; b.style.cssText = "padding:12px;font:600 14px system-ui"; b.onclick = shut;
+  box.addEventListener("keydown", e => { e.stopPropagation(); if (e.code === "Escape") shut(); }); box.append(a, b); document.body.append(box); a.select(); return false;
+}
+
 const host: Host = {
   save: s => store.set(JSON.stringify(s)),
   sfx: (k, who, pan) => sound.sfx(k, who, pan),
@@ -26,7 +34,7 @@ const host: Host = {
   fullscreen: () => { if (document.fullscreenElement) void document.exitFullscreen(); else void document.documentElement.requestFullscreen?.().catch(() => {}); },
   copy: async s => {
     try { await navigator.clipboard.writeText(s); return true; } catch { /* a page opened from disk may not be allowed to: the old way */ }
-    const a = document.createElement("textarea"); a.value = s; document.body.append(a); a.select(); let ok = false; try { ok = document.execCommand("copy"); } catch { /* no */ } a.remove(); canvas.focus(); return ok;
+    const a = document.createElement("textarea"); a.value = s; document.body.append(a); a.select(); let ok = false; try { ok = document.execCommand("copy"); } catch { /* no */ } a.remove(); if (!ok) return show(s); canvas.focus(); return ok;
   },
   film: (k, vol) => sound.film(k, vol),
 };
@@ -50,8 +58,8 @@ addEventListener("keydown", e => {
   if (/^(Arrow|Space|Tab)/.test(e.code)) e.preventDefault();
 });
 addEventListener("keyup", e => down.delete(e.code));
-const away = () => { down.clear(); if (game.screen === "play" || game.screen === "climb") { game.screen = "pause"; game.sel = 0; } };
-addEventListener("blur", away);
+const away = () => { host.save(save); down.clear(); if (game.screen === "play" || game.screen === "climb") { game.screen = "pause"; game.sel = 0; } };
+addEventListener("blur", away); addEventListener("pagehide", () => host.save(save));
 document.addEventListener("visibilitychange", () => { if (document.hidden) { away(); void sound.ctx?.suspend(); } else void sound.ctx?.resume(); });
 addEventListener("pointerdown", () => { sound.start(); canvas.focus(); });
 

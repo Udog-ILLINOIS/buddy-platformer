@@ -12,9 +12,10 @@ import { TALK, ROOF, type Line } from "./story.ts";
 import { CALLS, HINTS, HOW, COACH, STAY, cue, keyed } from "./hints.ts";
 import { Scene, VW, VH, LOOKS, paintBack, rich, richW, wrap } from "./scene.ts";
 import { GO, WATCH, World, LEFT, RIGHT, JUMP, DOWN, USE } from "./sim.ts";
-import { fresh, type Save, type Note } from "./save.ts";
+import { blank, fresh, type Save, type Note } from "./save.ts";
 import { Film } from "./cine/film.ts";
 import { FILMS } from "./cine/films.ts";
+import { Watcher, report } from "./notes.ts";
 import { PHOTOS, photo, print, thumb, PW, PH } from "./photos.ts";
 
 export interface Host {
@@ -63,20 +64,18 @@ export class Game {
     const old = slide ? this.snapshot() : null;
     this.room = room; this.w = new World(room); this.scene.enter(this.w);
     this.slide = old ? { old, t: 0 } : null;
-    this.screen = "play"; this.roomTime = 0; this.waved = 0; this.stuck = 0; this.hint = 0; this.past = []; this.rewinding = 0; this.lessons = 0; this.out = 0; this.slip = 0; this.lost = 0; this.fell = 0; this.scrap = 0; this.halt = 0; this.here = 0; this.read = this.acted = 0; this.lines = this.night ? [] : TALK[room.name] ?? []; this.talk = this.lines.length && this.save.cleared[room.id] === undefined ? { n: 0, t: -40 } : null; this.shot = { t: 0, room: "" }; this.zone = room.zone; this.card = 150;
+    this.screen = "play"; this.roomTime = 0; this.waved = 0; this.stuck = 0; this.hint = 0; this.past = []; this.rewinding = 0; this.lessons = 0; this.out = 0; this.slip = 0; this.lost = 0; this.fell = 0; this.scrap = 0; this.halt = 0; this.here = 0; this.read = this.acted = 0; this.lines = this.night ? [] : TALK[room.name] ?? this.rest; this.rest = []; this.talk = this.lines.length && this.save.cleared[room.id] === undefined ? { n: 0, t: -40 } : null; this.shot = { t: 0, room: "" }; this.zone = room.zone; this.card = 150;
     this.zoneCard = !this.night && room.id.endsWith("-1") && room.zone >= 0 ? CARD : 0;
-    if (!this.night) { this.save.at = room.id; this.host.save(this.save); }
+    if (!this.night) { this.said = null; this.watcher.enter(this.note(), !!this.save.cleared[room.id]); this.save.at = room.id; this.host.save(this.save); }
     this.syncKeys();
   }
   /** Is the camera still on its way to the next room? */
   get moving() { return !!this.slide; }
   private snapshot() { const f = new Fb(VW, VH, 0); f.copy(this.night ? this.nightly() : this.fb); return f; }   // at night the lamp stays put while the rooms slide by
   /** This room's line in the play notes. */
-  private note(): Note { return this.save.notes[this.night ? "night" : this.room.id] ??= { t: 0, falls: 0, hints: 0, resets: 0, undos: 0, skips: 0, lessons: 0 }; }
-  notes(): string {
-    const n = this.save.notes, rows = ROOMS.filter(r => n[r.id]).map(r => { const x = n[r.id], c = this.save.cleared[r.id]; return `${r.id} ${r.name}: ${c ? "done" : x.skips ? "SKIPPED" : "NOT DONE"}, ${Math.round(x.t / 60)}s, falls ${x.falls}, lessons ${x.lessons}, hints ${x.hints}, resets ${x.resets}, rewinds ${x.undos}`; });
-    return `Twins play notes\n${rows.join("\n")}\nnight best ${this.save.best}, pats ${this.save.pats}`;
-  }
+  private note(): Note { return this.save.notes[this.night ? "night" : this.room.id] ??= blank(); }
+  private watcher = new Watcher();
+  notes(): string { return report(this.save); }
   restart() { if (this.past.length) this.note().resets++; const tape = this.w.level.lead ? [] : this.w.tape, before = this.w.before + this.w.frame + 240, slow = this.w.slow; this.w = new World(this.room, tape); this.w.before = before; this.w.slow = slow; const t = this.scene; t.enter(this.w); this.host.sfx("back"); }   // the past stays: a reset can be rewound too
   private leave() {
     if (this.night) {
@@ -88,7 +87,7 @@ export class Game {
       if (landing) this.landing(n, true); else this.climbTo(n, true);
       this.host.save(s); return;
     }
-    const s = this.save, id = this.room.id;
+    const s = this.save, id = this.room.id; if (!s.cleared[id]) this.note().won = this.note().t;
     s.cleared[id] = Math.min(s.cleared[id] ?? Infinity, this.roomTime);
     if (this.room.needsBuddy !== false) {
       const star = this.lessons <= 1; s.few[id] = Math.min(s.few[id] ?? Infinity, this.lessons);
@@ -253,7 +252,7 @@ startClimb(seed = Math.floor(Math.random() * 1e9)) { this.night = null; this.cli
     this.roomTime++; this.save.time++; this.stuck++;
     const deaths = w.deaths, showing = w.mode === "watch", held = w.budDead, going = w.mode === "go", knew = w.tape.length;
     w.step(keys & (this.room.roof ? 127 & ~(WATCH | GO) : 127));   // on the roof there is nothing left to show
-    const note = this.note(); note.t++;
+    const note = this.note(); this.watcher.step(note, w, keys, this.hint || this.zoneCard ? null : this.said); if (note.t % 900 === 0) this.host.save(this.save);   // who closes the window in the middle of a room still leaves notes
     this.save.deaths += w.deaths - deaths; note.falls += w.deaths - deaths;
     if (w.deaths > deaths && !this.save.settings.knowsUndo) this.slip = 300;
     if (w.deaths > deaths && showing && w.ev.some(e => e.t === "learned")) this.lost = 330;
@@ -286,8 +285,9 @@ startClimb(seed = Math.floor(Math.random() * 1e9)) { this.night = null; this.cli
   }
   /** Nobody goes through alone: your twin comes to you first, from wherever they are. */
   private depart() {
-    const w = this.w; this.outLen = this.out = this.room.follow || Math.hypot(w.man.x - w.bud.x, w.man.y - w.bud.y) < 28 ? 44 : 72; this.toast.t = 0; this.talk = null; if (this.out > 44) this.host.sfx("here");
+    const w = this.w; this.outLen = this.out = this.room.follow || Math.hypot(w.man.x - w.bud.x, w.man.y - w.bud.y) < 28 ? 44 : 72; this.toast.t = 0; this.rest = this.talk && !this.night ? this.lines.slice(this.talk.n + (this.talk.t > 60 ? 1 : 0)) : []; this.talk = null; if (this.out > 44) this.host.sfx("here");
   }
+  private rest: Line[] = [];   // what they had not said yet at the door: they go on in the next room, unless that has words of its own
   fell = 0;   // on the last floor they walk on their own: say so when they fell, it looks like a restart
   here = 0;   // how often they were called over without being shown anything
   halt = 0; ran = 0;   // a second [go] stopped them halfway: often meant as a push

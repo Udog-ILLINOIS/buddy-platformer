@@ -6,6 +6,7 @@
   "scripts": {
     "dev": "node tools/build.mjs --serve",
     "build": "node tools/build.mjs",
+    "build:one": "node tools/build.mjs --one",
     "check": "tsc --noEmit",
     "test": "node --test --test-concurrency=7 test/*.test.ts",
     "shots": "node tools/shots.ts",

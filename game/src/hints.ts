@@ -155,7 +155,8 @@ export const COACH: Record<string, (w: World) => string | null> = {
     if (onButton(w, "a")) return "your twin is holding the door open. go through!";
     if (w.man.x > 17 * 16) return null;
     if (!w.tape.length) return "press [watch]. your twin comes to you and watches what you do.";
-    return w.loops ? "your twin missed the red button on the floor. show them again: start left of it, walk onto it, stop there." : w.on("a") ? "now they know that walk. go and stand at the red gate, then press [go]." : "press [go]. they walk as you did.";
+    if (cellAt(w, endOf(w)) !== "a") return (w.loops ? "your twin missed the red button on the floor." : "that walk doesn't end on the red button.") + " show them again: start left of it, walk onto it, stop there.";
+    return w.on("a") ? "now they know that walk. go and stand at the red gate, then press [go]." : "press [go]. they walk as you did.";
   },
   "Leg up": w => w.mode === "watch" ? "stand still and press [watch] again." : w.bud.x > 180 && w.bud.x > 0 ? "now jump on their head, and from there up the wall." : "too high for one jump. stand by the wall and press [watch] twice to call your twin.",
   "Come up here": w => {
@@ -178,7 +179,7 @@ export const COACH: Record<string, (w: World) => string | null> = {
   "Up and over": w => {
     if (time(w) < 900 || w.mode === "go" || w.on("a") && w.mode !== "watch") return null;
     if (w.mode === "watch") return w.on("a") ? "you are on the button. press [watch] to stop." : "they are watching: go all the way up to the red button.";
-    return w.tape.length < 40 ? "calling them is not enough: show them the way. press [watch], go up to the red button, press [watch]." : stuck(w) ? "press [watch] twice where your lesson started, then [go], and wait at the red gate." : null;
+    return w.tape.length < 40 ? "your twin can make the whole trip, if you show it to them. press [watch], go up to the red button, press [watch]." : stuck(w) ? "press [watch] twice where your lesson started, then [go], and wait at the red gate." : null;
   },
   "Amber": w => {
     if (!stuck(w) && time(w) < 900) return w.deaths ? "you fall through amber glass, your twin doesn't. show them the same walk where you can walk it." : "only your twin can stand on amber glass. you fall through it.";

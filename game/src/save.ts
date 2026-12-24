@@ -1,8 +1,13 @@
 import { ROOMS } from "./levels.ts";
 export interface Settings { music: number; effects: number; shake: boolean; prompts: boolean; speed: number; timer: boolean; knowsUndo?: boolean; binds: Record<string, string[]> }
 /** What happened in a room, over all visits. Stays on this computer; "copy play notes" puts it on the clipboard. */
-export interface Note { t: number; falls: number; hints: number; resets: number; undos: number; skips: number; lessons: number }
+export interface Note { t: number; falls: number; hints: number; resets: number; undos: number; skips: number; lessons: number;
+  // where and why (src/notes.ts); missing in older saves. Places are "column,row" of the room's map, times are in frames
+  visits?: number; won?: number; at?: string; fell?: Record<string, number>; twin?: Record<string, number>; behind?: number;   // visits and time until the first time through the door; where you were last; falls
+  stall?: [number, string]; idle?: number; last?: number[]; goes?: number; calls?: number; empty?: number;   // longest time with nothing new, and where; no key held; lengths of the last lessons
+  line?: [number, string]; helps?: number }   // the help that was on the screen longest
 export interface Save { notes: Record<string, Note>; few: Record<string, number>; pats: number; rooms: number; at: string; cleared: Record<string, number>; memories: string[]; finished: boolean; best: number; high: number; told: string[]; tonight: { date: string; best: number }; tales: number; solved: string[]; deaths: number; time: number; settings: Settings }
+export const blank = (): Note => ({ t: 0, falls: 0, hints: 0, resets: 0, undos: 0, skips: 0, lessons: 0 });
 export const BINDS: Record<string, string[]> = {
   left: ["KeyA", "ArrowLeft"], right: ["KeyD", "ArrowRight"], down: ["KeyS", "ArrowDown"], jump: ["Space", "KeyW", "ArrowUp", "KeyZ"],
   watch: ["KeyJ", "KeyX"], go: ["KeyK", "KeyC"], use: ["KeyL", "KeyV"], restart: ["KeyR"], hint: ["KeyH"], undo: ["KeyU", "Backspace"], pause: ["Escape", "KeyP"],
@@ -22,6 +27,6 @@ export function read(text: string | null): Save {
       if (ids.length) for (const r of ROOMS) if (r.zone < top - 1 || r.id === "1-1" || (r.id === "3-1" && top > 2 && ids.some(id => id >= "3"))) cleared[r.id] ??= 0;   // 3-1: the night climb was open already
       s.at = `${num(s.at)}-1`; s.few = {}; s.memories = (Array.isArray(s.memories) ? s.memories : []).filter(id => ROOMS.some(r => r.id === id && r.map.some(m => m.includes("*")))); s.rooms = ROOMSET;   // one-lesson stars were won in other rooms
     }
-    return { ...d, ...s, cleared, notes: { ...s.notes }, few: { ...s.few }, tonight: typeof s.tonight?.date === "string" && s.tonight.best >= 0 ? s.tonight : d.tonight, tales: Number.isInteger(s.tales) && s.tales! >= 0 ? s.tales! : 0, told: Array.isArray(s.told) ? s.told.filter(x => typeof x === "string") : [], high: Number.isFinite(s.high) && s.high! >= 0 ? s.high! : 0, memories: Array.isArray(s.memories) ? s.memories : [], solved: Array.isArray(s.solved) ? s.solved.filter(x => typeof x === "string") : [], settings: { ...d.settings, ...s.settings, binds: { ...d.settings.binds, ...s.settings?.binds } } };
+    return { ...d, ...s, cleared, notes: Object.fromEntries(Object.entries({ ...s.notes }).filter(([, n]) => n && typeof n === "object").map(([k, n]) => [k, { ...blank(), ...n }])), few: { ...s.few }, tonight: typeof s.tonight?.date === "string" && s.tonight.best >= 0 ? s.tonight : d.tonight, tales: Number.isInteger(s.tales) && s.tales! >= 0 ? s.tales! : 0, told: Array.isArray(s.told) ? s.told.filter(x => typeof x === "string") : [], high: Number.isFinite(s.high) && s.high! >= 0 ? s.high! : 0, memories: Array.isArray(s.memories) ? s.memories : [], solved: Array.isArray(s.solved) ? s.solved.filter(x => typeof x === "string") : [], settings: { ...d.settings, ...s.settings, binds: { ...d.settings.binds, ...s.settings?.binds } } };
   } catch { return d; }
 }

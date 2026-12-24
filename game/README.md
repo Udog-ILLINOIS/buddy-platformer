@@ -17,6 +17,7 @@ A puzzle platformer about twins. One of them lost their memory; what you show th
     npm install
     npm run dev      # play at http://localhost:5180
     npm run build    # dist/: a plain web page, ready to zip for itch.io
+    npm run build:one   # the same, plus dist/twins.html: the whole game in one file (see PLAYTEST.md)
     npm test         # plays every room; about half a minute
     npm run shots    # a picture of every room in shots/
 
