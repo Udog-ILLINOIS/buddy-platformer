@@ -15,13 +15,13 @@ export const wave = (t: number, hand: "L" | "R", n = 2, beat = 0.24, k = 1): Key
 export const stoneRoad: Mat = { c: 0x2c3050, group: 80, line: false, dither: 0.12, tex: p => { const path = Math.abs(p[2] - 0.35 - Math.sin(p[0] * 0.5) * 0.15) < 0.62; return path ? (Math.sin(p[0] * 9 + Math.floor(p[2] * 4) * 2) > 0.86 ? 0x3a3a58 : 0x4c4a68) : Math.sin(p[0] * 23) * Math.sin(p[2] * 31) > 0.72 ? 0x33506a : 0x263a56; } };
 const outNight: Look3 = { key: [0.5, 0.8, 0.35], keyC: 0xb8c4ff, keyK: 0.55, amb: 0.26, shade: 0x0c0e24, lights: [{ p: [4.35, 1.6, 0.9], r: 4.2, k: 1.1, c: 0xffc478 }] };
 /** The inn from outside: gable, window, door. */
-export function innFront(r: R3, open = false, home = false) {   // home: the family's own house, pale with a green roof
+export function innFront(r: R3, open = false, home = false, stack = true) {   // home: the family's own house, pale with a green roof; stack: the chimney, left out where the frame would show only its foot
   const [w0, w1, r0, r1] = home ? [0xc8b8a0, 0xa89484, 0x4a8078, 0x305c5c] : [0x4a4060, 0x342c48, 0x5e384a, 0x3c2234];
   const wall: Mat = { c: w0, group: 81, dither: 0.08, tex: p => (Math.abs(p[1] / 0.3 - Math.round(p[1] / 0.3)) < 0.06 ? w1 : w0) }, roof: Mat = { c: r0, group: 82, tex: p => (Math.abs(p[1] / 0.17 - Math.round(p[1] / 0.17)) < 0.12 ? r1 : r0) }, beam: Mat = { c: 0x33243a, group: 83 };
   r.box(move([4.3, 1.1, -1.2]), [1.55, 1.1, 1.0], wall);
   for (const s of [1, -1]) r.quad(s > 0 ? [2.45, 2.05, -0.05] : [2.45, 2.05, -2.35], s > 0 ? [6.2, 2.05, -0.05] : [6.2, 2.05, -2.35], [6.2, 3.25, -1.2], [2.45, 3.25, -1.2], roof);
   r.quad([2.75, 2.1, -0.2], [2.75, 2.1, -2.2], [2.75, 3.1, -1.2], [2.75, 3.1, -1.2], wall);
-  r.box(move([5.2, 3.1, -1.3]), [0.2, 0.55, 0.2], wall);
+  if (stack) r.box(move([5.2, 3.1, -1.3]), [0.2, 0.55, 0.2], wall);
   const [D, W] = home ? [3.5, 4.75] : [4.75, 3.5];
   const glow: Mat = { c: 0xffc870, glow: true, group: 84 }; r.box(move([W, 1.25, -0.19]), [0.42, 0.42, 0.02], glow); r.box(move([W, 1.25, -0.17]), [0.035, 0.44, 0.03], beam); r.box(move([W, 1.25, -0.17]), [0.44, 0.035, 0.03], beam); r.box(move([W, 0.78, -0.12]), [0.52, 0.04, 0.09], beam);
   r.box(move([D, 0.78, -0.17]), [0.42, 0.78, 0.04], beam); r.box(move([D, 0.76, -0.14]), [0.34, 0.72, 0.03], open ? { c: 0xffd890, glow: true, group: 85 } : { c: 0x7a4a3c, group: 85 }); if (open) r.box(move([D + 0.34, 0.76, 0.18]), [0.03, 0.72, 0.32], { c: 0x7a4a3c, group: 87 });
