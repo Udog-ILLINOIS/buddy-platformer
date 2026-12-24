@@ -36,10 +36,10 @@ const CLIMBERS: Climber[] = [
 const rnd = (s: number) => () => { s = (s + 0x6d2b79f5) | 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
 const pct = (a: number[], q: number) => { const s = [...a].sort((x, y) => x - y); return s[Math.min(s.length - 1, Math.floor(q * s.length))] ?? 0; };
 
-interface Way { fly: "never" | "always" | "sensible"; keep?: Keep; low?: boolean; from?: number }   // keep: take this first, whatever is offered; from: which tower
+interface Way { fly: "never" | "always" | "sensible"; keep?: Keep; low?: boolean; from?: number; start?: number }   // keep: take this first, whatever is offered; from: which tower
 /** One climb by arithmetic: the same lamp rules as the game, with seconds instead of frames. */
 function climb(c: Climber, F: Facts[], r: () => number, way: Way = { fly: "sensible" }) {
-  const seen = new Map<string, number>(), t = newNight(way.from ?? 1); let low = 0, dec = 0, time = 0, tense = 0, did = false;
+  const t = newNight(way.from ?? 1, "", way.start ?? 0); if (t.offer) choose(t, 0); const seen = new Map<string, number>(); let low = 0, dec = 0, time = 0, tense = 0, did = false, onset = 0;
   for (; t.n < F.length; ) {
     const f = F[t.n], has = (k: Keep) => t.kept.includes(k); let think = 0, wrong = 0;
     for (const id of f.ideas) { const k = c.seen + (seen.get(id) ?? 0); seen.set(id, (seen.get(id) ?? 0) + 1); think += c.think[1] + (c.think[0] - c.think[1]) * 0.6 ** k; for (let g = 0; g < 4 && r() < c.wrong[0] * 0.6 ** k; g++) wrong += c.wrong[1]; }
@@ -51,13 +51,13 @@ function climb(c: Climber, F: Facts[], r: () => number, way: Way = { fly: "sensi
       let cost = 0.5 * c.think[1] + f.fly * c.mult; while (r() < c.fumble) cost += 1.5; const gain = NIGHT.fly / 60 * (has("jar") ? 2 : 1), left = t.light / 60, want = c.think[1] * 0.5 + f.fly * c.mult + c.fumble * 1.5; dec++;
       if (way.fly === "always" || (way.fly === "sensible" && want < Math.min(gain, cap(t) / 60 - t.light / 60 + want) && t.light / 60 > want + 1)) { s += cost; if (t.light / 60 > cost) { add(t, (gain) * 60); } void left; }
     }
-    time += s + 0.9; const burnt = (s - free) * 60 * NIGHT.rate(t.n), Q = NIGHT.full / 4;
+    time += s + 0.9; const burnt = (s - free) * 60 * NIGHT.rate(t.n) * (t.windy > 0 ? NIGHT.dare : 1), Q = NIGHT.full / 4;
     if (burnt >= t.light) { const m = t.kept.indexOf("matches"); if (m >= 0 && burnt < t.light + Q) { t.kept.splice(m, 1); t.light += Q; } else { low += Math.min(t.light, Q); break; } }
-    low += Math.max(0, Math.min(burnt, Q - (t.light - burnt))); tense += t.light - burnt < Q ? 1 : 0; t.light -= burnt;
-    t.n++; add(t, NIGHT.refill(t.n, F[t.n]?.par ?? 5)); if (has("shoes") && s < f.par * 1.7) add(t, 6 * 60);
+    if (!onset && t.light - burnt < cap(t) / 2) onset = t.n + 1; low += Math.max(0, Math.min(burnt, Q - (t.light - burnt))); tense += t.light - burnt < Q ? 1 : 0; t.light -= burnt;
+    t.n++; if (t.windy > 0 && !--t.windy) t.windy = -1; add(t, NIGHT.refill(t.n, F[t.n]?.par ?? 5)); if (has("shoes") && s < f.par * 1.7) add(t, 6 * 60);
     if (t.n % STRETCH === 0 && t.n < F.length) { t.offer = offer(t); dec++; if (way.keep && (way.low === undefined ? t.n === STRETCH : t.n >= 2 * STRETCH && !did && t.light < cap(t) * 0.4)) { did = true; t.offer = [way.keep, way.keep]; choose(t, 0); } else choose(t, r() < 0.5 ? 0 : 1); time += 6; }
   }
-  return { n: t.n, t: time * 60, low, dec, tense, did };
+  return { n: t.n, t: time * 60, low, dec, tense, did, onset: onset || t.n + 1 };
 }
 
 // ---- how different two floors look: same picture, mirrored or shifted a little, counts as the same
@@ -90,13 +90,14 @@ else {
   console.log(`expressive range: ${(["climb", "built", "kinds", "secs"] as const).map(sd).join("  ")}  boxes filled ${bins.size}`);
   // runs
   const seeds = [...by.values()], res = CLIMBERS.map((c, ci) => ({ c, runs: Array.from({ length: RUNS }, (_, i) => climb(c, seeds[i % seeds.length], rnd(i * 7919 + ci * 13 + 1), { fly: "sensible", from: i % seeds.length + 1 })) }));
-  console.log("climber        floors p10/median/p90   minutes median   lamp under 25%   choices a minute   never ends");
-  for (const { c, runs } of res) { const fl = runs.map(x => x.n), T = runs.reduce((a, x) => a + x.t, 0); console.log(`${c.name.padEnd(14)} ${[0.1, 0.5, 0.9].map(q => pct(fl, q)).join(" / ").padEnd(23)} ${(pct(runs.map(x => x.t), 0.5) / 3600).toFixed(1).padEnd(16)} ${p1(runs.reduce((a, x) => a + x.low, 0) / T).padEnd(16)} ${(runs.reduce((a, x) => a + x.dec, 0) / (T / 3600)).toFixed(1).padEnd(18)} ${p1(fl.filter(n => n >= N).length / fl.length)}`); }
+  console.log("climber        floors p10/median/p90   minutes median   lamp under 25%   choices a minute   never ends   first under half on floor");
+  for (const { c, runs } of res) { const fl = runs.map(x => x.n), T = runs.reduce((a, x) => a + x.t, 0); console.log(`${c.name.padEnd(14)} ${[0.1, 0.5, 0.9].map(q => pct(fl, q)).join(" / ").padEnd(23)} ${(pct(runs.map(x => x.t), 0.5) / 3600).toFixed(1).padEnd(16)} ${p1(runs.reduce((a, x) => a + x.low, 0) / T).padEnd(16)} ${(runs.reduce((a, x) => a + x.dec, 0) / (T / 3600)).toFixed(1).padEnd(18)} ${p1(fl.filter(n => n >= N).length / fl.length).padEnd(12)} ${pct(runs.map(x => x.onset), 0.5)}`); }
   const sep = res.slice(1).map((r, i) => { let w = 0; for (const a of r.runs) for (const b of res[i].runs) w += a.n > b.n ? 1 : a.n === b.n ? 0.5 : 0; return p1(w / RUNS / RUNS); });
   console.log(`skill: the stronger of two neighbours gets higher in ${sep.join(", ")} of pairs (50% = luck)`);
   // is a choice a choice?
   const mean = (c: Climber, w: Way) => { let a = 0; for (let i = 0; i < RUNS; i++) a += climb(c, seeds[i % seeds.length], rnd(i * 7919 + 5), { ...w, from: i % seeds.length + 1 }).n; return a / RUNS; };
   console.log("floors by what is done with fireflies        never  always  when it pays"); for (const c of CLIMBERS) console.log(`  ${c.name.padEnd(42)} ${(["never", "always", "sensible"] as const).map(fly => mean(c, { fly }).toFixed(1).padEnd(7)).join("")}`);
+  console.log("floors reached by where you begin (landing)    0      5      10     15"); for (const c of CLIMBERS.slice(1)) console.log(`  ${c.name.padEnd(42)} ${[0, 5, 10, 15].map(start => mean(c, { fly: "sensible", start }).toFixed(1).padEnd(7)).join("")}`);
   const keeps = Object.keys(KEEPSAKES) as Keep[]; console.log(`floors by first keepsake       ${keeps.map(k => k.padEnd(8)).join("")}`);
   for (const c of CLIMBERS.slice(1)) { const v = keeps.map(keep => mean(c, { fly: "sensible", keep })); console.log(`  ${c.name.padEnd(28)} ${v.map(x => (x.toFixed(1) + (x === Math.max(...v) ? "*" : "")).padEnd(8)).join("")}`); }
   console.log("floors gained by taking it at a later landing with the lamp under 40%");

@@ -4,8 +4,8 @@ import { Fb, mix, bayer, hash, text, textC, textW } from "./gfx.ts";
 import { hero, HX, HY, type Pose } from "./hero.ts";
 import { ROOMS, ZONES, type Room } from "./levels.ts";
 import { floor, STRETCH, type Floor } from "./endless.ts";
-import { NIGHT, LANDING, TALES, MORNING, newNight, burn, firefly, up as climb, choose, speed, today, seedOf, type Night } from "./night.ts";
-import { moonlight, drawFirefly, drawHud, drawLanding, drawOver } from "./night-look.ts";
+import { NIGHT, LANDING, TALES, MORNING, newNight, burn, firefly, up as climb, choose, speed, starts, today, seedOf, type Night } from "./night.ts";
+import { amberEdges, moonlight, drawFirefly, drawHud, drawLanding, drawOver } from "./night-look.ts";
 import { TALK, ROOF, type Line } from "./story.ts";
 import { HINTS, HOW, COACH, STAY, cue } from "./hints.ts";
 import { Scene, VW, VH, LOOKS, paintBack, rich, richW, wrap } from "./scene.ts";
@@ -63,7 +63,7 @@ export class Game {
     if (!this.night) { this.save.at = room.id; this.host.save(this.save); }
     this.syncKeys();
   }
-  private snapshot() { const f = new Fb(VW, VH, 0); f.copy(this.fb); return f; }
+  private snapshot() { const f = new Fb(VW, VH, 0); f.copy(this.night ? this.scene.fb : this.fb); return f; }   // at night the lamp stays put while the rooms slide by
   /** This room's line in the play notes. */
   private note(): Note { return this.save.notes[this.night ? "night" : this.room.id] ??= { t: 0, falls: 0, hints: 0, resets: 0, undos: 0, skips: 0, lessons: 0 }; }
   notes(): string {
@@ -78,7 +78,7 @@ export class Game {
       const landing = climb(n, this.room as Floor, floor(n.seed, n.n + 1), this.roomTime);
       if (n.n === s.best + 1 && s.best === this.best && this.best) this.toast = { t: 170, s: "higher than ever before", star: true };
       s.best = Math.max(s.best, n.n); if (n.date) s.tonight = { date: n.date, best: s.tonight.date === n.date ? Math.max(s.tonight.best, n.n) : n.n };
-      if (landing) { this.enter(LANDING(n.n), true); this.lines = n.n % NIGHT.morning ? TALES[s.tales++ % TALES.length] : MORNING; this.talk = { n: 0, t: -50 }; } else this.enter(floor(n.seed, n.n), true);
+      if (landing) this.landing(n, true); else this.enter(floor(n.seed, n.n), true);
       this.host.save(s); return;
     }
     const s = this.save, id = this.room.id;
@@ -103,7 +103,11 @@ export class Game {
     this.play("ending", () => { this.screen = "end"; this.endT = 0; this.zone = 5; });
   }
   /** With a date: the same tower for everybody. With a seed: that tower. With neither: one nobody has seen. */
-  startNight(date = "", seed = date ? seedOf(date) : Math.floor(Math.random() * 1e9)) { this.best = this.save.best; this.toast.t = 0; this.night = newNight(seed, date); this.enter(floor(seed, 0)); }
+  startNight(date = "", seed = date ? seedOf(date) : Math.floor(Math.random() * 1e9), from = this.begin) {
+    this.best = this.save.best; this.toast.t = 0; const n = this.night = newNight(seed, date, from); if (from) this.landing(n); else this.enter(floor(seed, 0));
+  }
+  private landing(n: Night, slide = false) { this.enter(LANDING(n.n), slide); this.lines = n.n % NIGHT.morning ? TALES[this.save.tales++ % TALES.length] : MORNING; this.talk = { n: 0, t: -50 }; }
+  begin = 0;
   toTitle() { this.night = null; this.screen = "title"; this.sel = 0; this.zone = 5; this.host.save(this.save); }
 
   // ---------------------------------------------------------------- menus
@@ -132,16 +136,17 @@ export class Game {
         { label: "clock", value: () => set.timer ? "< on >" : "< off >", side: () => { set.timer = !set.timer; }, act: () => { set.timer = !set.timer; } },
         { label: "controls", act: go("controls") }, { label: "full screen", act: () => this.host.fullscreen() },
         { label: "copy play notes", value: () => this.copied > 0 ? "copied" : this.copied < 0 ? "not allowed" : "", act: () => { void this.host.copy(this.notes()).then(ok => { this.copied = ok ? 150 : -150; }); } },
-        { label: this.ask ? "really? press again" : "erase progress", act: () => { if (!this.ask) this.ask = 180; else { const keep = s.settings; Object.assign(s, fresh(), { settings: keep }); this.ask = 0; this.toTitle(); } } },
+        { label: this.ask ? "really? press again" : "erase progress", act: () => { if (!this.ask) this.ask = 180; else { const keep = s.settings; Object.assign(s, fresh(), { settings: keep }); this.ask = this.begin = 0; this.toTitle(); } } },
         { label: "back", act: () => this.back() },
       ];
       case "controls": return [...["left", "right", "down", "jump", "watch", "go", "use", "restart", "hint", "undo"].map(a => ({ label: ({ use: "wave", go: "your twin copies you", watch: "show your twin", undo: "rewind" } as Record<string, string>)[a] ?? a, value: () => this.host.keyName(a), act: () => this.host.rebind(a, () => this.syncKeys()) })), { label: "back", act: () => { this.screen = "settings"; this.sel = 6; } }];
       case "photos": case "how": return [{ label: "back", act: () => this.back() }];
       case "night": { const d = today(), b = s.tonight.date === d ? s.tonight.best : 0; return [
-        { label: "tonight", value: () => b ? `best ${b}` : "", act: () => this.startNight(d) }, { label: "any night", value: () => s.best ? `best ${s.best}` : "", act: () => this.startNight() }, { label: "back", act: () => this.back() }]; }
+        { label: "tonight", value: () => b ? `best ${b}` : "", act: () => this.startNight(d) }, { label: "any night", value: () => s.best ? `best ${s.best}` : "", act: () => this.startNight() },
+        ...(starts(s.best).length > 1 ? [{ label: "begin on floor", value: () => `< ${this.begin + 1} >`, side: (q: number) => { const l = starts(s.best); this.begin = l[Math.max(0, Math.min(l.length - 1, l.indexOf(this.begin) + q))] ?? 0; } }] : []), { label: "back", act: () => this.back() }]; }
       case "nightover": { const n = this.night!; return [
-        { label: "the same tower again", act: () => this.startNight(n.date, n.seed) }, { label: "another tower", act: () => this.startNight() },
-        { label: "copy the result", value: () => this.copied > 0 ? "copied" : this.copied < 0 ? "not allowed" : "", act: () => { void this.host.copy(`twins, ${n.date ? `the night of ${n.date}` : "a night climb"}: ${n.n} floors, ${n.flies} fireflies`).then(ok => { this.copied = ok ? 150 : -150; }); } },
+        { label: "the same tower again", act: () => this.startNight(n.date, n.seed, n.from) }, { label: "another tower", act: () => this.startNight() },
+        { label: "copy the result", value: () => this.copied > 0 ? "copied" : this.copied < 0 ? "not allowed" : "", act: () => { void this.host.copy(`twins, ${n.date ? `the night of ${n.date}` : "a night climb"}: ${n.n} floors${n.from ? ` from floor ${n.from + 1}` : ""}, ${n.flies} fireflies`).then(ok => { this.copied = ok ? 150 : -150; }); } },
         { label: "leave", act: () => this.toTitle() }]; }
       default: return [];
     }
@@ -217,7 +222,7 @@ export class Game {
     for (const e of w.ev) if (e.t !== "press" && e.t !== "release" || this.roomTime > 2) this.host.sfx(e.t, e.who, (e.x / VW) * 1.2 - 0.6);
     if (w.man.ground && Math.abs(w.man.vx) > 1 && this.roomTime % 14 === 0) this.host.sfx("step");
     if (this.night && !this.night.offer) {
-      const n = this.night, was = n.kept.length; for (const e of w.ev) if (e.t === "light" && !n.lit) { n.lit = true; firefly(n); this.host.sfx("star"); s.burst(e.x, e.y, 14, 0xffe08a, 1.4, -0.01, 34); }
+      const n = this.night, was = n.kept.length; for (const e of w.ev) if (e.t === "light" && !n.lit) { n.lit = true; firefly(n); if (n.flies === 1) this.toast = { t: 150, s: "a firefly for the lamp", star: true }; this.host.sfx("star"); s.burst(e.x, e.y, 14, 0xffe08a, 1.4, -0.01, 34); }
       if (!w.done && !this.slide) {
         if (!burn(n, w, keys & 127)) { this.screen = "nightover"; this.sel = 0; this.overT = 0; this.host.sfx("lampout"); this.host.save(this.save); return; }
         if (n.kept.length < was) this.host.sfx("match"); else if (n.light < NIGHT.full / 4 && n.time % (n.light < NIGHT.full / 8 ? 40 : 60) === 0) this.host.sfx("low");
@@ -265,10 +270,11 @@ export class Game {
     return fb;
   }
   private drawPlay() {
-    const f = this.scene.draw(), fb = this.fb, sl = this.slide; if (this.night) moonlight(f, this.w);
+    const f = this.scene.draw(), fb = this.fb, sl = this.slide; if (this.night) { amberEdges(f, this.w, this.t); moonlight(f, this.w); }
     if (sl) {   // the camera climbs to the next room
       const k = sl.t / 34, e = k * k * (3 - 2 * k), d = Math.round(e * VH);
       for (let y = 0; y < VH; y++) { const src = y < d ? f.p.subarray((VH - d + y) * VW, (VH - d + y + 1) * VW) : sl.old.p.subarray((y - d) * VW, (y - d + 1) * VW); fb.p.set(src, y * VW); }
+      if (this.night) drawHud(fb, this.night, this.w, this.t, !!this.night.offer, 0);
       return;
     }
     if (this.rewinding && this.screen === "play") {   // an old film, run backwards

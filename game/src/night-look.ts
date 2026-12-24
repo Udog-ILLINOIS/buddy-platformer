@@ -16,6 +16,7 @@ const ICON: Record<Keep, string[]> = {
   lamp: ["...nnn...", "..n...n..", "..nnnnn..", ".nyyyyyn.", ".nywwwyn.", ".nywwwyn.", ".nyyyyyn.", "..nnnnn..", ".nnnnnnn."],
   shoes: [".........", "rr.......", "rrr......", "rrrr.....", "rrrrrr...", "rrrrrrrr.", "wwwwwwwww", "k..kkkkkk", "........."],
   matches: ["...o.....", "..oyo....", "..oyo....", "...r.....", "...w.....", "bbbwbbbbb", "bwwwwwwwb", "bwwwwwwwb", "bbbbbbbbb"],
+  dare: [".........", ".wwww..w.", ".....w..w", "wwwwww..w", ".......w.", "wwwwwww..", ".........", ".wwww....", "....w...."],
   soup: ["..s...s..", "...s...s.", "..s...s..", ".........", "ooooooooo", "bbbbbbbbb", ".bbbbbbb.", "..bbbbb..", "..sssss.."],
 };
 export function icon(fb: Fb, k: Keep, x: number, y: number, z = 1) { ICON[k].forEach((r, j) => [...r].forEach((ch, i) => { if (ch !== ".") fb.rect(x + i * z, y + j * z, z, z, PAL[ch]); })); }
@@ -36,6 +37,8 @@ export function drawFirefly(fb: Fb, w: World, t: number) {
     const x = Math.round(c * 16 + 8 + Math.sin(t / 23) * 3), y = Math.round(r * 16 + 8 - OY + Math.sin(t / 15) * 2), k = 0.75 + 0.25 * Math.sin(t / 9);
     fb.disc(x, y, 11, GOLD, 0.1 * k); fb.disc(x, y, 7, GOLD, 0.18 * k); fb.disc(x, y, 3, 0xfff0a0, 0.5 * k); fb.rect(x - 1, y - 1, 3, 3, 0xfffbe0); const up = t % 6 < 3; fb.set(x - 2, y - (up ? 3 : 2), 0xdfe8f0); fb.set(x + 2, y - (up ? 3 : 2), 0xdfe8f0); });
 }
+/** By lamplight the thin amber steps pass for wood: a bright edge, because only your twin can stand there. */
+export function amberEdges(fb: Fb, w: World, t: number) { w.level.map.forEach((m, r) => [...m].forEach((ch, c) => { if (ch === "=") { const y = r * 16 - OY; fb.rect(c * 16, y, 16, 1, 0xffd890, 0.75); fb.rect(c * 16, y + 1, 16, 4, 0xffa040, 0.3 + 0.08 * Math.sin(t / 20 + c)); } })); }
 /** The lamp, what you carry, and how high you are. */
 export function drawHud(fb: Fb, n: Night, w: World, t: number, landing: boolean, speed: number) {
   const k = n.light / NIGHT.full, x0 = w.man.x + 5, y0 = w.man.y - OY + 7;
@@ -45,14 +48,15 @@ export function drawHud(fb: Fb, n: Night, w: World, t: number, landing: boolean,
   fb.rect(3, 2, full + 15, 11, INK, 0.85); fb.rect(5, 4, 5, 6, low ? 0xff7050 : 0xffe6a0); fb.rect(6, 3, 3, 1, 0x8a5a40); fb.rect(5, 10, 5, 1, 0x8a5a40);
   fb.rect(13, 5, full, 4, 0x3a2c3c); fb.rect(13, 5, Math.max(1, Math.round(58 * k)), 4, rests ? 0xfff4d0 : low ? 0xff7050 : GOLD);
   n.kept.forEach((q, i) => { fb.rect(full + 21 + i * 12, 2, 11, 11, INK, 0.7); icon(fb, q, full + 22 + i * 12, 3); });
+  if (n.windy > 0) for (let i = 0; i < 9; i++) { const y = 20 + Math.floor(hash(i, 5) * 170), x = VW + 40 - ((t * (3 + (i % 3)) + i * 97) % (VW + 90)); for (let q = 0; q < 26; q++) fb.blend(Math.round(x + q), Math.round(y + Math.sin((x + q) / 40) * 3), 0xe8f4ff, 0.05 + 0.2 * (1 - q / 26)); }
   const s = `floor ${n.n + 1}`; if (!landing) { fb.rect(VW - textW(s) - 9, 2, textW(s) + 6, 9, INK, 0.7); text(fb, s, VW - textW(s) - 6, 4, PAPER); }
 }
 export function drawLanding(fb: Fb, n: Night, w: World, t: number, keys: HudKeys) {
   const s = n.n % NIGHT.morning === 0 ? "morning. you climbed all night." : `${n.n} floors up. ${NIGHT.morning - n.n % NIGHT.morning} more to the morning.`;
-  textC(fb, s, VW / 2, 22, n.n % NIGHT.morning ? PAPER : 0xffe0a0, 1, INK); textC(fb, "the lamp rests here. take one thing through its door.", VW / 2, 34, DIM, 1, INK);
+  textC(fb, s, VW / 2, 22, n.n % NIGHT.morning ? PAPER : 0xffe0a0, 1, INK); textC(fb, n.windy < 0 ? "you braved the wind: either door, and both things are yours." : "the lamp rests here. take one thing through its door.", VW / 2, 34, n.windy < 0 ? GOLD : DIM, 1, INK);
   n.offer?.forEach((k, i) => {
     const cx = i ? VW - 76 : 76, near = i ? w.man.x > 280 : w.man.x < 104, o = KEEPSAKES[k], ls = wrap(o.does, 118, keys), h = 40 + ls.length * 10;
-    fb.rect(cx - 66, 48, 132, h, INK, 0.86); fb.frame(cx - 65, 49, 130, h - 2, near ? GOLD : 0x6f4a46);
+    fb.rect(cx - 66, 48, 132, h, INK, 0.86); fb.frame(cx - 65, 49, 130, h - 2, near || n.windy < 0 ? GOLD : 0x6f4a46);
     icon(fb, k, cx - 9, 53 + Math.round(Math.sin(t / 20 + i * 2)), 2); textC(fb, o.name, cx, 76, near ? GOLD : PAPER); ls.forEach((l, j) => textC(fb, l, cx, 87 + j * 10, 0xc8b8c0));
   });
 }
@@ -70,7 +74,7 @@ export function drawOver(fb: Fb, n: Night, f: Floor, best: number, was: number, 
   // the tower: a row per floor, a line per landing
   const base = Math.floor(Math.max(0, n.n - 1) / NIGHT.morning) * NIGHT.morning, tx = 330, up = Math.min(NIGHT.morning, Math.max(0, Math.min(n.n - base, (t - 20) / 3)));
   fb.rect(tx - 3, 14, 30, 182, 0x171431, 0.8);
-  for (let i = 0; i < NIGHT.morning; i++) { const yy = 188 - i * 6, L = LOOKS[Math.floor((base + i) / STRETCH) % 6]; fb.rect(tx, yy, 24, 5, i < up ? L.lip : mix(L.wall, INK, 0.3)); if (i < up) { fb.rect(tx, yy, 24, 1, L.lipHi); fb.rect(tx + 5 + (i * 7) % 14, yy + 1, 2, 3, 0xffe6a0); } if (i % STRETCH === 0 && i) fb.rect(tx - 3, yy + 5, 30, 1, 0x9a86e0); }
-  if (was > base && was <= base + NIGHT.morning) { const yy = 188 - (was - base) * 6 + 5; fb.rect(tx - 8, yy, 5, 1, GOLD); text(fb, `${was}`, tx - 11 - textW(`${was}`), yy - 2, GOLD); }
+  for (let i = 0; i < NIGHT.morning; i++) { const yy = 188 - i * 7, L = LOOKS[Math.floor((base + i) / STRETCH) % 6]; fb.rect(tx, yy, 24, 6, i < up ? L.lip : mix(L.wall, INK, 0.3)); if (i < up) { fb.rect(tx, yy, 24, 1, L.lipHi); fb.rect(tx + 5 + (i * 7) % 14, yy + 2, 2, 3, 0xffe6a0); } if (i % STRETCH === 0 && i) fb.rect(tx - 3, yy + 6, 30, 1, 0x9a86e0); }
+  if (was > base && was <= base + NIGHT.morning) { const yy = 188 - (was - base) * 7 + 6; fb.rect(tx - 8, yy, 5, 1, GOLD); text(fb, `${was}`, tx - 11 - textW(`${was}`), yy - 2, GOLD); }
   textC(fb, base ? `${base + NIGHT.morning}` : "morning", tx + 12, 6, 0xffb8a0);
 }
