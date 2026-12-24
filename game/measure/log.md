@@ -157,3 +157,5 @@
 | 12-24 04:47 | Break a leg | bubble "why would i break a leg?" is now "break a leg? i'd rather not." | one weak player took it for an instruction | - | kept |
 | 12-24 04:49 | Let go | draft: two buttons in the twin's way, so every [go] turns the wind over: up, down, under a wall, up | 3 to 6 of 10; machine:  79 ,  8  s, waiting 64% , first time 100%  | first draft 66, 54% first time; with a wider button and an amber stop 56, 42%, and half the messed-up starts could not be finished; 64% waiting | reverted, not played |
 | 12-24 04:50 | Let go | the wall is half as high: same lesson, less floating | 79, 8 s, 64% waiting | 81, 6 s, 52% waiting, 100% first time | needs new players |
+| 12-24 04:50 | Right on time | platforms swinging in 3.5 or 3 seconds instead of 4, to wait less | 86, 27 s, 52% waiting | riding across with the room's own script no longer works at either speed | reverted |
+| 12-24 04:51 | After you | button over the whole ledge; then a lift two tiles wide | 68, 63% first time | 69 and 68, 63%: the limit is landing on your head, and the dotted line shows it | reverted, both |
