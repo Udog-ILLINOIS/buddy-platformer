@@ -3,6 +3,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { ROOMS } from "../src/levels.ts";
 import { GO, JUMP, RIGHT, type World } from "../src/sim.ts";
+import { COACH } from "../src/hints.ts";
 import { Player } from "./solver.ts";
 
 const after = (name: string, script: string): World => { const p = new Player(ROOMS.find(r => r.name === name)!); for (const t of script.split(" ")) p.play(t); return p.w; };
@@ -27,4 +28,16 @@ test("Gusts: when they step on the red button, hold right and don't let go", () 
     for (let i = 0; i < 500 && !v.done && v.deaths === falls; i++) v.step(RIGHT);
     assert.ok(v.done, `${late} frames after they stepped on it`);
   }
+});
+
+test("The top shelf: it says now when a jump with right held reaches the shelf", () => {
+  const w = after("The top shelf", "6,12 w J24 t20 w 7,12 w t5 w J12 t30"); w.before = 9999; const v = go(w, 0); let said = 0;
+  for (let i = 0; i < 40; i++) {
+    if (COACH["The top shelf"](v)?.startsWith("now: jump")) {
+      said++; const u = v.clone(); for (let k = 0; k < 160; k++) u.step(RIGHT | (k < 20 ? JUMP : 0));
+      if (said <= 20) assert.ok(u.done || u.man.y < 116, `said now, ${said} frames in`);
+    }
+    v.step(0);
+  }
+  assert.ok(said >= 20, `only for ${said} frames`);
 });

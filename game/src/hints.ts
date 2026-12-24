@@ -44,7 +44,7 @@ export const COACH: Record<string, (w: World) => string | null> = {
     if (called(w) && jumps(w)) return CAME;
     if (w.mode === "watch") return "one high jump: hold [jump]. when you have landed, press [watch].";
     if (!jumps(w)) return w.tape.length ? "they know a walk, not a jump. stand by the wall, press [watch], jump once, press [watch]." : "their head isn't high enough. unless they jump too. show them: stand by the wall and press [watch].";
-    return w.man.on === 1 ? w.mode === "go" ? "now, at the top: jump, and hold right!" : "press [go]: they jump, with you on their head. at the top jump again, and hold right." : "now stand on their head. press [watch] twice if you need them at the wall.";
+    return w.man.on === 1 ? w.man.y < 9.9 * 16 ? "now: jump, and hold right!" : "press [go], and they jump with you on their head. wait until you are up there. then jump, and hold right." : w.mode === "go" ? null : w.bud.x > 6 * 16 && w.bud.y > 180 ? "now stand on their head." : "stand by the wall and press [watch] twice. then jump on their head.";
   },
   "Up and over": w => {
     if (time(w) < 900 || w.mode === "go" || w.on("a") && w.mode !== "watch") return null;
