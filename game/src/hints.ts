@@ -65,17 +65,27 @@ export const COACH: Record<string, (w: World) => string | null> = {
     if (w.mode === "watch") return w.on("a") ? "you are on the button. press [watch] to stop." : "they are watching: go all the way up to the red button.";
     return w.tape.length < 40 ? "calling them is not enough: show them the way. press [watch], go up to the red button, press [watch]." : stuck(w) ? "press [watch] twice where your lesson started, then [go], and wait at the red gate." : null;
   },
-  "Amber": w => (stuck(w) || time(w) > 900) && w.tape.length < 26 && w.mode === "wait" ? w.man.x > 9.5 * 16 ? "they need a longer walk. first go back to the door on the left." : "right here: press [watch], walk right up to the amber, press [watch]." : stuck(w) && w.tape.length > 25 && w.mode === "wait" && w.bud.on !== 0 ? "stand at the edge of the amber and press [watch] twice: they come, and still know the walk. then press [go]." : w.deaths ? "you fall through amber glass, your twin doesn't. show them the same walk where you can walk it." : "only your twin can stand on amber glass. you fall through it.",
+  "Amber": w => {
+    if (!stuck(w) && time(w) < 900) return w.deaths ? "you fall through amber glass, your twin doesn't. show them the same walk where you can walk it." : "only your twin can stand on amber glass. you fall through it.";
+    if (w.mode === "go") return null;
+    if (w.on("a") && w.mode === "wait") return "they are on the button, and the door is open. go left, through it.";
+    if (w.mode === "watch") return called(w) && w.tape.length > 25 ? CAME : w.bud.x > 10.5 * 16 ? "not from here: press [watch], and go back to the door on the left first." : "they are watching: one walk to the right, up to the edge of the amber. then press [watch].";
+    if (w.tape.length < 26) return w.man.x > 9.5 * 16 ? "they need a longer walk. first go back to the door on the left." : "right here: press [watch], walk right up to the amber, press [watch].";
+    const e = endOf(w), edge = (x: number) => x > 12.8 * 16 && x < 14.9 * 16;
+    if (e && w.cell(Math.floor(e.x / 16), Math.floor(e.y / 16)) === "a") return "the dotted line ends on the button. press [go].";
+    if (edge(w.bud.x)) return "the dotted line misses the button. go back to the door on the left, and show them one long walk to the right.";
+    return edge(w.man.x) ? "right here: press [watch] twice. they come, and still know the walk." : "they know the walk. stand at the edge of the amber, and press [watch] twice there.";
+  },
   "Understudy": w => {
     if (w.bud.on === 0) return "you stood in their way. call them again, then step aside before you press [go].";
     if (!stuck(w) || w.mode === "go" || w.on("a")) return null;
-    if (w.mode === "watch") return called(w) && jumps(w) > 1 ? CAME : "they are watching: climb both wooden steps. on top, press [watch].";
+    if (w.mode === "watch") return called(w) && jumps(w) > 1 ? CAME : w.bud.x > 7.6 * 16 || w.bud.y < 180 ? "not from here: press [watch], and go back to the floor left of the wooden steps first." : "they are watching: climb both wooden steps. on top, press [watch].";
     if (jumps(w) > 1 && w.bud.y > 180 && w.bud.x > 9 * 16) {   // called over: what does the dotted line say?
       const e = endOf(w);
       if (e && w.cell(Math.floor(e.x / 16), Math.floor(e.y / 16)) === "a") return Math.abs(w.man.x - w.bud.x) < 14 ? "the dotted line ends on the button. step back to the left, and press [go]." : "the dotted line ends on the button. press [go].";
       if (e) return e.x < 20.5 * 16 && w.bud.x < 15.4 * 16 ? "see the dotted line? it doesn't reach the button. go a little further right, and press [watch] twice there." : "see the dotted line? it misses the button. go a little to the left, and press [watch] twice there.";
     }
-    return jumps(w) < 2 ? "they have to see the climb: press [watch] in front of the wooden steps, then climb both." : "stand on the floor just right of the wooden steps and press [watch] twice: they come, and still know the climb. then step aside and press [go].";
+    return jumps(w) < 2 ? w.man.x > 7.6 * 16 || w.man.y < 180 ? "they have to see a climb. first go back down, to the left of the wooden steps." : "right here: press [watch], climb both wooden steps, press [watch]." : w.man.y > 180 && Math.abs(w.man.x - 15 * 16) < 14 ? "right here: press [watch] twice. they come, and still know the climb." : "they know the climb. stand on the floor just right of the wooden steps, and press [watch] twice there.";
   },
   "Right on time": w => {
     if (!stuck(w) || w.mode !== "wait") return null;
