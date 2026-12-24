@@ -185,7 +185,7 @@ export const COACH: Record<string, (w: World) => string | null> = {
     return w.on("a") && w.man.x < 5.5 * 16 ? "they hold the red door open. go through, and wait at the green one." : w.man.x < 9.5 * 16 ? "press [go], and go through each door as it opens." : null;
   },
   "Break a leg": w => {
-    if ([...w.crumble.values()].some(k => k < 0)) return "the hole closes again after a few seconds. be on the ledge right under it when they walk over.";
+    if ([...w.crumble.values()].some(k => k < 0)) return "the hole is open for a few seconds only. " + (w.man.y < 128 && w.man.x < 7 * 16 ? "quick: go down, and climb onto the ledge under it." : "get onto the ledge right under it, and jump up through it.");
     const under = w.man.y > 128 && w.man.y < 150 && w.man.x > 14 * 16 && w.man.x < 19 * 16;
     if (stuck(w) && w.mode !== "go") {
       if (called(w) && w.tape.length >= 100) return CAME;

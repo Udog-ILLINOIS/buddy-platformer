@@ -23,6 +23,7 @@ export interface Level {
   id: string; name: string; zone: number; map: string[];
   plats?: Plat[]; signs?: Sign[];
   follow?: boolean;   // a walking room: Buddy trails after you, copying a beat late
+  gap?: number;   // frames until broken boards grow back, where the way round is long
   glass?: boolean;    // with follow: at the same moment and turned around, like a reflection
   lead?: string;      // the last zone: Buddy goes first. Moves he makes on his own, e.g. "R40 RJ20 .10"
 }
@@ -437,7 +438,7 @@ export class World {
     // crumbling floors
     for (const [i, t] of this.crumble) {
       if (t > 1) this.crumble.set(i, t - 1);
-      else if (t === 1) { if (this.cell(i % this.cols, Math.floor(i / this.cols)) === "c") this.crumble.set(i, -PH.rotten); else this.crumble.delete(i); this.emit("crumble", (i % this.cols) * T + 8, Math.floor(i / this.cols) * T + 4); }
+      else if (t === 1) { if (this.cell(i % this.cols, Math.floor(i / this.cols)) === "c") this.crumble.set(i, -(this.level.gap ?? PH.rotten)); else this.crumble.delete(i); this.emit("crumble", (i % this.cols) * T + 8, Math.floor(i / this.cols) * T + 4); }
       else if (t < -1) this.crumble.set(i, t + 1);
       else if (![this.man, this.bud].some(b => b.x + b.w > (i % this.cols) * T && b.x < (i % this.cols + 1) * T && b.y + b.h > Math.floor(i / this.cols) * T && b.y < Math.floor(i / this.cols + 1) * T)) this.crumble.delete(i);   // never into somebody
     }

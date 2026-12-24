@@ -269,7 +269,8 @@ export class Scene {
       const e = this.path[n - 1], turned = w.atMirror(w.bud);
       if (Math.hypot(e.x - w.bud.x - 5, e.y - w.bud.y - 7) > 6) {
         const h = hero({ who: 1, move: "stand", step: 0, arm: "none", wig: 0, blink: false, look: 0, breath: 0, glad: false });
-        fb.blit(h.outlined(turned ? 0xd8d0ff : 0xffe0a0), Math.round(e.x) - 5 - HX, Math.round(e.y) - 7 - HY - OY, { a: 0.6 + 0.1 * Math.sin(t / 12), flip: turned });   // their own colours, half there: as one flat colour nobody knew who it was
+        const at = [Math.round(e.x) - 5 - HX, Math.round(e.y) - 7 - HY - OY] as const, edge = turned ? 0xd8d0ff : 0xffe0a0, line = h.outlined(edge); for (let q = 0; q < line.p.length; q++) if (h.p[q] >= 0) line.p[q] = -1;
+        fb.blit(line, ...at, { a: 0.8 + 0.2 * Math.sin(t / 12), flip: turned }); fb.blit(h, ...at, { a: 0.35, flip: turned });   // an outline with their own colours faint inside: one flat colour looked like nobody, a solid one like a third twin
       }
     }
   }

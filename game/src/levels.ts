@@ -208,7 +208,7 @@ const Z2: Room[] = [
       "#..P...B..b.aaa#########",
       "########################",
     ] },
-  { id: "break", name: "Break a leg", zone: 1,
+  { id: "break", name: "Break a leg", zone: 1, gap: 720,
     solution: "2,10 1,8 4,7 w R150 w 1,8 2,12 12,10 16,9 g . x",
     map: [
       "########################",

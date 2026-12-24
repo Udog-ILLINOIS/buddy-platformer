@@ -78,3 +78,11 @@ test("The cookie jar: it says where to stand, whatever way the climb was shown",
     assert.ok(w.on("a"), `${name}: on the button`);
   }
 });
+
+test("Break a leg: whoever presses go up at the glass still has time to walk round", () => {
+  const r = ROOMS.find(r => r.name === "Break a leg")!;
+  for (const wait of [0, 120, 240, 360]) {
+    const p = new Player(r); for (const t of `2,10 1,8 4,7 w R120 w g t${wait} 2,12 12,10 16,9 x`.split(" ")) p.play(t);
+    assert.ok(p.w.done, `waited ${wait} frames upstairs`);
+  }
+});
