@@ -118,7 +118,7 @@ const everHits = (w: World) => {
   return hit;
 };
 /** Onto their head: called twins stand where you stand, so it is a jump straight up. Whoever held right as well fell off the edge behind them. */
-const mount = (w: World, pre: string) => pre + (Math.abs(w.man.x - w.bud.x) < 8 ? "now jump straight up: you land on their head." : "now jump on their head.");
+const mount = (w: World, pre: string) => pre + (Math.abs(w.man.x - w.bud.x) < 8 ? "now jump straight up: you land on their head." : "stand where they stand. then jump straight up, onto their head.");
 const CAME = "they came, and still know it. press [watch] again.";
 const onButton = (w: World, c: string) => w.buttons.some(b => b.c === c && w.bud.x + 10 > b.x * 16 && w.bud.x < b.x * 16 + 16 && Math.abs(w.bud.y + 14 - (b.y + 1) * 16) < 3);
 
@@ -231,7 +231,7 @@ export const COACH: Record<string, (w: World) => string | null> = {
     if (!stuck(w) || w.mode === "go") return null;
     const riding = w.man.on === 1;
     if (w.man.y < 90 && w.man.x > 17.5 * 16) return "right, through the door!";
-    if (riding && w.man.y < 90 && w.man.y > 5 * 16 && w.man.x > 14.5 * 16) return "high enough. jump from their head to the right, to the door.";
+    if (riding && w.man.y < 90 && w.man.y > 5 * 16 && w.man.x > 14.5 * 16) return "high enough. jump, and hold right until you land on the ledge with the door.";
     if (w.man.y < 5 * 16 && w.man.x > 12.5 * 16) return "one step too far: hold [undo] for a moment, and jump off to the right before they turn.";
     const stair = () => w.tape.some(k => k) ? stairAt(w) : null;
     if (w.mode === "watch" && called(w) && stair() !== null) return CAME;
@@ -253,14 +253,15 @@ export const COACH: Record<string, (w: World) => string | null> = {
   "There and back": w => {
     if (!stuck(w) || w.mode === "go") return null;
     const up = w.man.y < 9 * 16, mirror = 9 * 16, here = !up && Math.abs(w.man.x + 5 - mirror - 8) < 9, end = cellAt(w, endOf(w)), teach = (w.tape.some(k => k) ? "what they know is too short, or not only a walk. " : "") + "go to the mirror. there press [watch], walk right up to the block, press [watch].";
-    const knows = () => w.tape.some(k => k) && spot(w, "mirror", every4(mirror - 4, mirror + 12), (v, x) => { v.bud.x = x; v.bud.y = 12 * 16 + 1; v.man.x = 7 * 16; v.man.y = 12 * 16 + 1; }, e => cellAt(w, e) === "a") !== null;
+    const put = (v: World, x: number) => { v.bud.x = x; v.bud.y = 12 * 16 + 1; v.man.x = 7 * 16; v.man.y = 8 * 16 + 1; }, far = w.tape.some(k => k) && spot(w, "second", [64], put, e => cellAt(w, e) === "b") !== null;   // far: long enough for the second button too, from the first
+    const from = far ? spot(w, "mirror", every4(mirror - 4, mirror + 12), put, e => cellAt(w, e) === "a") : null, knows = () => from !== null;
     if (w.mode === "watch") return called(w) && knows() ? CAME : up ? null : Math.abs(w.bud.x + 5 - mirror - 8) > 16 ? "not from here: it has to begin at the mirror. press [watch], and go there." : w.man.x > 17.1 * 16 ? "now press [watch]." : "now walk right, up to the block.";
     if (up && w.on("b")) return "the second door is open. go through!";
-    if (up && w.man.x > 7.5 * 16) return w.on("a") ? end === "b" ? "stay in here, and press [go] again: there is no mirror now, so they walk to the second button." : "their walk is too short for the second button. hold [undo], and show them a longer one." : "nobody is at the buttons now, and you are shut in. hold [undo] to go back.";
+    if (up && w.man.x > 7.5 * 16) return w.on("a") ? end === "b" ? "stay in here, and press [go] again: there is no mirror now, so they walk to the second button." : "their walk is too short for the second button. drop down through the thin floor with [down], and show them the whole way: from the mirror up to the block." : "nobody is at the buttons now, and you are shut in. hold [undo] to go back.";
     if (w.on("a")) return up ? "the first door is open. go in, and stop before the next one." : "they hold the first door. the amber floor won't hold you: from its edge jump onto the wooden step, then up through the thin floor.";
-    if (end === "a") return up ? "press [go]: at the mirror they turn round, and walk to the first button." : "they are at the mirror. now the amber floor won't hold you: from its edge jump onto the wooden step, then up through the thin floor.";
-    const at = w.tape.some(k => k) ? spot(w, "mirror", every4(mirror - 4, mirror + 12), (v, x) => { v.bud.x = x; v.bud.y = 12 * 16 + 1; v.man.x = 7 * 16; v.man.y = 12 * 16 + 1; }, e => cellAt(w, e) === "a") : null;
-    if (at === null) return here ? "right here: press [watch], walk right up to the block, press [watch]." : teach;
+    if (end === "a" && far) return up ? "press [go]: at the mirror they turn round, and walk to the first button." : "they are at the mirror. now the amber floor won't hold you: from its edge jump onto the wooden step, then up through the thin floor.";
+    const at = from;
+    if (at === null) return here ? (w.tape.some(k => k) ? "what they know is too short, or not only a walk. " : "") + "right here: press [watch], walk right up to the block, press [watch]." : teach;
     return Math.abs(w.man.x - at) < 5 && !up ? "right here: press [watch] twice." : here ? "a little closer to the middle of the mirror..." : "they know the walk. go back to the mirror, and press [watch] twice there.";
   },
   "After you": w => {
@@ -269,10 +270,10 @@ export const COACH: Record<string, (w: World) => string | null> = {
     const lift = w.man.x > 13.6 * 16 && w.man.x < 15 * 16 && w.man.y < 11.5 * 16 && w.man.ground, left = w.man.x < 11 * 16, teach = (w.tape.some(k => k) ? "what they know doesn't get them up here. " : "") + "go to the floor on the far left, a step before the block. there press [watch], jump onto the block, then onto the wooden ledge, and press [watch].";
     if (w.mode === "watch" && called(w) && w.tape.some(k => k) && callAt(w) !== null) return CAME;
     if (w.mode === "watch" && (w.bud.x > 4.4 * 16 || w.bud.y < 180)) return "not from here: it has to begin on the floor on the far left. press [watch], and go there.";
-    if (w.mode === "watch") return called(w) ? left && w.man.y > 180 ? "now jump onto the block, and from there onto the wooden ledge." : null : left && w.man.y < 9 * 16 && w.man.ground ? "you are up. press [watch]." : null;
+    if (w.mode === "watch") return called(w) ? left && w.man.y > 180 ? "now jump onto the block, and from there onto the wooden ledge. hold [jump] for a high jump." : null : left && w.man.y < 9 * 16 && w.man.ground ? "you are up. press [watch]." : null;
     if (w.on("a")) return "they are up there already, so the lift is up too. press [watch] twice to call them down.";
     const at = w.tape.some(k => k) ? callAt(w) : null;
-    if (at === null) return left && w.man.x < 4.4 * 16 && w.man.y > 180 ? "right here: press [watch], jump onto the block, then onto the wooden ledge, and press [watch]." : teach;
+    if (at === null) return left && w.man.x < 26 && w.man.y > 180 ? "a little to the right..." : left && w.man.x < 4.4 * 16 && w.man.y > 180 ? "right here: press [watch], jump onto the block, then onto the wooden ledge, and press [watch]." : teach;
     if (w.bud.x > 11 * 16 && w.bud.x < 13.6 * 16 && w.bud.y > 180 && (lift ? onLedge(endOf(w)) : Math.abs(w.bud.x - at) < 5)) return lift ? "stand still and press [go]: they climb over your head, up to the button." : "they are in the right place. now hop onto the little lift, and stand still.";
     const d = at - w.man.x;
     return w.man.y > 180 && Math.abs(d) < 5 ? "right here: press [watch] twice. from here your head on the lift is as far as the block was." : w.man.y > 180 && Math.abs(d) < 40 ? `a little to the ${d < 0 ? "left" : "right"}...` : "they know the climb. now go right, and stand between the wall and the little lift.";
@@ -282,7 +283,7 @@ export const COACH: Record<string, (w: World) => string | null> = {
     if (called(w) && jumps(w) > 1) return CAME;
     if (w.mode === "watch") return w.bud.x < 8 * 16 ? w.bud.y < 180 ? "not from up here: press [watch], and go down to the floor first." : "climb both wooden steps: right, then left. then press [watch]." : null;
     if (jumps(w) < 2) return w.man.x < 6 * 16 && w.man.y > 180 ? "right here: press [watch], climb the wooden steps right, then left, press [watch]." : "they have to see a climb. first go to the wooden steps on the left.";
-    if (w.man.on === 1) return w.bud.y < 90 ? "high enough: jump off to the right, to the door." : w.bud.y < 150 ? "again: press [go]." : "press [go], and stay on their head.";
+    if (w.man.on === 1) return w.bud.y < 90 ? "high enough. jump, and hold right until you land on the ledge with the door." : w.bud.y < 150 ? "again: press [go]." : "press [go], and stay on their head.";
     return w.bud.y > 180 && w.bud.x > 13.9 * 16 && !climbs(w) ? "the dotted line doesn't go up the amber steps. show them a new climb, on the wooden steps on the left: right, then left." : w.bud.y > 180 && w.bud.x > 13.9 * 16 ? mount(w, "") : w.bud.y > 180 ? w.man.x > 14.2 * 16 && w.man.x < 17 * 16 && w.man.y > 180 ? "right here: press [watch] twice." : "they know the climb. go right, until you are under the lowest amber step, and press [watch] twice there." : null;
   },
   "Kite": w => {
