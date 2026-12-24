@@ -92,3 +92,7 @@
 | 12-24 03:16 | rooms | "Headwind" rebuilt (6, then 4): on to rise, off to pass, on for the door, with one short walk used three times | machine first draft 46% first time | 83% with a wider second button; see round 11 | kept for now |
 | 12-24 03:16 | rooms | "Out of step": a wider button, it opened with 2 px to spare | clarity 7 | see round 11 | kept for now |
 | 12-24 03:16 | test | the "left behind" check no longer counts glass rooms, where a wall keeps you apart on purpose | - | - | kept |
+| 12-24 03:21 | rooms | round 11, floors 4 and 5 (1 new player, agent): all 9 cleared, no hints, every first plan worked | "Headwind" 4; "Out of step" clarity 7 | 7; clarity 9, 7 of 10; "too flat, nothing made me reconsider" | kept |
+| 12-24 03:21 | rooms | new "Kite": they fly past three walls and you work their wind, live | - | machine 82, 88% first time; see round 12 | kept for now |
+| 12-24 03:21 | pictures | spikes were red and dashed, like a red bridge that is off: now pale steel | named by 2 players | see round 12 | kept for now |
+| 12-24 03:21 | words | "slow down." in "Out of step" read as a hint about timing: now "why did you stop?" "there's a wall here." | named by 1 player | - | kept |

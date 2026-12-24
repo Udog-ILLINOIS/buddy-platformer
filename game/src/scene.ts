@@ -211,7 +211,7 @@ export class Scene {
       } else if (ch === "S") {
         fb.rect(x + 2, y + 13, 12, 3, mix(L.wood, INK, 0.5)); for (let q = 0; q < 3; q++) fb.rect(x + 4, y + 10 + q, 8, 1, q % 2 ? 0x807890 : 0xd0c8e0); fb.rect(x + 2, y + 8, 12, 2, 0xf07068);
       } else if (ch === "^") {
-        for (let q = 0; q < 4; q++) for (let h = 0; h < 8; h++) { const ww = Math.ceil(h / 4) ; fb.rect(x + q * 4 + 2 - ww, y + 8 + h, ww * 2, 1, h < 2 ? 0xfff0f0 : mix(0xd86070, INK, h / 14)); }
+        for (let q = 0; q < 4; q++) for (let h = 0; h < 8; h++) { const ww = Math.ceil(h / 4) ; fb.rect(x + q * 4 + 2 - ww, y + 8 + h, ww * 2, 1, h < 3 ? 0xffffff : mix(0xc8c4d8, INK, h / 14)); }
       } else if (ch === "i") {
         if (w.seen.has(i)) { for (let q = 0; q < 10; q++) fb.rect(x, y + 2 + q, T, 1, 0xfff0d0, 0.3 * (1 - q / 10)); fb.rect(x, y, T, 2, 0xfff0d0, 0.9); }
       } else if (ch === "m") {
