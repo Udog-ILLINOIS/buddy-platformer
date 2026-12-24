@@ -241,7 +241,7 @@ export const COACH: Record<string, (w: World) => string | null> = {
   "The other way round": () => "a twin who starts at a lit mirror does your moves the other way round. stand in front of it to call them there.",
 };
 
-// "Go down" is no help to somebody who doesn't know that you can drop through a thin floor: nothing in the game said so, and one player walked up and down on it for ten calls.
+// "Go down" is no help to somebody who doesn't know that you can drop through a thin floor: nothing in the game said so, and one player walked up and down on it until out of calls.
 const thin = (w: World) => w.man.ground && w.man.on < 0 && w.mode !== "go" && w.standsOnThin(w.man);
 for (const [name, line] of Object.entries(COACH)) COACH[name] = w => { const s = line(w); return s && /go (back )?down|not from (up )?here/.test(s) && thin(w) ? "this floor is thin: press [down], and you drop through it." : s ?? (name === "Stage door" && thin(w) && w.man.y < 160 && !w.on("a") ? "a thin floor: press [down] to drop through it." : null); };
 
