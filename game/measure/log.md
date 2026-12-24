@@ -45,3 +45,5 @@
 | 24 Dec 05:34 | films | eleventh viewing, side by side, two judges, opposite orders | 5.5, 5 | 6, 6: better in both orders | kept |
 | 24 Dec 05:34 | films | orange's finger goes from themself to blue, they look at the picture, then shake their head at blue; the lamp dies down as the sun comes; both watch the kite until it is gone; the family steps clear of the door and waves; the pole and a nearer house came back (missed by the judges); no white sliver at the edge of a face | 9 named problems | 9 changed, 0 faults | see next viewing |
 | 24 Dec 05:34 | measure | new: pixels that flash on and off again within three pictures, per shot | - | under 100 on average everywhere but in the rain (487) | nothing to fix |
+| 24 Dec 06:33 | films | a new viewer retells the story: memory loss | "think so", could be grief or guilt | "nearly sure"; the pointing read as "that's me? that's you?", second most moving moment | kept |
+| 24 Dec 06:33 | films | the two shots called dull made shorter (backs under the lamp 5.0 s, kite gone 4.6 s); the family stands clear of orange's arm in the last picture | 5.0, 4.6 s | 4.1, 3.8 s, 0 faults | kept |
