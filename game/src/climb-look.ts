@@ -1,74 +1,96 @@
 // Draws the endless climb. Reads it, never changes it.
 import { Fb, mix, bayer, hash, text, textC, textW } from "./gfx.ts";
 import { hero, HX, HY } from "./hero.ts";
-import { LOOKS, AMBER, BLUE, paintBack, rich, richW, VW, VH, type HudKeys } from "./scene.ts";
-import { C, CLIMB_TALK, STEP, span, wrapX, type Climb, type Ledge } from "./climb.ts";
+import { LOOKS, AMBER, BLUE, paintBack, pips, rich, richW, wrap, VW, VH, type HudKeys } from "./scene.ts";
+import { C, CLIMB_TALK, TELL, type Climb } from "./climb.ts";
+import { T, type Body } from "./sim.ts";
+import { SIG } from "./scene.ts";
 
 const INK = 0x1a1220, PAPER = 0xfff0d8, TALL = VH + 70;
-interface Bit { x: number; h: number; vx: number; vy: number; life: number; max: number; c: number; big: boolean }
+interface Bit { x: number; y: number; vx: number; vy: number; life: number; max: number; c: number; big: boolean }
 
 export class ClimbLook {
-  fb = new Fb(VW, VH, 0); private backs = new Map<number, Fb>(); private zone = 0; private old = 0; private turn = 99;
-  private bits: Bit[] = []; private squash = [0, 0]; private twinWas = 0; private said = { n: 0, t: 0 }; private best = false; private t = 0; private pop = 0; private no = 0;
-  private back(z: number) { let b = this.backs.get(z); if (!b) { b = new Fb(VW, TALL, 0); paintBack(b, z, LOOKS[z], 11 + z); this.backs.set(z, b); } return b; }
-  private spray(x: number, h: number, n: number, c: number, v = 1, big = false) { for (let i = 0; i < n; i++) { const a = Math.random() * 6.283, s = v * (0.3 + Math.random() * 0.7), l = 16 + Math.random() * 16; this.bits.push({ x, h, vx: Math.cos(a) * s, vy: Math.sin(a) * s, life: l, max: l, c, big }); } }
+  fb = new Fb(VW, VH, 0); private backs = new Map<number, Fb>(); private zone = 0; private old = 0; private turn = 99; cam = 0;
+  private bits: Bit[] = []; private squash = [0, 0]; private walk = [0, 0]; private was = [0, 0]; private said = { n: 0, t: 0 }; private best = false; private t = 0; private pop = 0; private no = 0; private hurt = 0; private shake = 0; private tell = { s: "", t: 0 }; private told = new Set<string>(); private gate: Record<string, number> = { a: 0, b: 0, d: 0 };
+  private back(z: number) { let b = this.backs.get(z); if (!b) { b = new Fb(VW, TALL, 0); paintBack(b, z, LOOKS[z], 11 + z); if (LOOKS[z].dark > 0.1) for (let i = 0; i < b.p.length; i++) b.p[i] = mix(b.p[i], 0x000000, 0.16); this.backs.set(z, b); } return b; }
+  private spray(x: number, y: number, n: number, c: number, v = 1, big = false) { for (let i = 0; i < n; i++) { const a = Math.random() * 6.283, s = v * (0.3 + Math.random() * 0.7), l = 16 + Math.random() * 16; this.bits.push({ x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, life: l, max: l, c, big }); } }
 
-  /** One frame of what moves by itself. `best`: your highest before this climb, in steps. */
-  tick(c: Climb, best: number) {
-    this.t++; const L = LOOKS[this.zone]; if (this.turn < 99) this.turn++; if (this.pop) this.pop--; if (this.no) this.no--;
-    for (const e of c.ev) {
-      if (e.t === "hop" || e.t === "crumble") { this.squash[0] = -0.3; this.spray(e.x, e.h, 4, mix(L.lipHi, 0xffffff, 0.3), 0.8); }
-      if (e.t === "crumble") this.spray(e.x, e.h - 3, 8, L.wood, 1.2, true);
-      if (e.t === "spring") { this.squash[0] = 0.35; this.spray(e.x, e.h, 10, 0xffffff, 1.6); }
-      if (e.t === "throw" || e.t === "caught") { this.squash[0] = 0.4; this.spray(e.x, e.h, 20, AMBER, 2.2, true); }
-      if (e.t === "fly") { this.spray(e.x, e.h, 8, 0xfff0a0, 1.1); this.pop = 12; } if (e.t === "ready") this.pop = 40; if (e.t === "dark") this.no = 30;
+  /** One frame of what moves by itself. `best`: your highest before this climb, in steps. `hinted`: which parts were explained before. */
+  tick(c: Climb, best: number, hinted: string[] = []) {
+    this.t++; const L = LOOKS[this.zone]; if (this.turn < 99) this.turn++; for (const k of ["pop", "no", "hurt", "shake"] as const) if (this[k]) this[k]--;
+    if (c.shifted) { this.cam += c.shifted; for (const b of this.bits) b.y += c.shifted; c.shifted = 0; }
+    if (this.t === 1) this.cam = c.man.y - 150; const want = c.man.y - (c.man.vy < 0 ? 128 : 118); this.cam += (want - this.cam) * (want < this.cam ? 0.09 : 0.06); this.cam = Math.min(this.cam, c.mist + 26 - VH, c.rows * T - VH + 6);
+    for (const e of c.ev) { const w = e.who ?? 0;
+      if (e.t === "jump") { this.squash[w] = 0.24; this.spray(e.x, e.y, 3, L.lipHi, 0.7); } if (e.t === "land") { this.squash[w] = e.s === "hard" ? -0.36 : -0.2; this.spray(e.x, e.y, 4, mix(L.lipHi, 0xffffff, 0.3), 0.8); }
+      if (e.t === "spring") { this.squash[w] = 0.4; this.spray(e.x, e.y, 10, 0xffffff, 1.6); } if (e.t === "crumble") this.spray(e.x, e.y, 5, L.wood, 1.1, true);
+      if (e.t === "here" || e.t === "caught") this.spray(e.x, e.y + 6, 14, AMBER, 1.6, true); if (e.t === "back") this.spray(e.x, e.y, 12, BLUE, 1.4, true); if (e.t === "mirror") this.spray(e.x, e.y, 16, 0xe8e0ff, 1.8);
+      if (e.t === "fly") { this.spray(e.x, e.y, 8, 0xfff0a0, 1.1); this.pop = 12; } if (e.t === "ready") this.pop = 40; if (e.t === "no") this.no = 60; if (e.t === "caught") this.hurt = 30; if (e.t === "press") this.shake = 3;
     }
-    const tw = c.twin; if (this.twinWas < 0 && tw.vy > 0) this.squash[1] = -0.3; this.twinWas = tw.vy;
-    this.squash = this.squash.map(q => Math.abs(q) < 0.02 ? 0 : q * 0.84);
-    if (c.thrown && this.t % 2 === 0) this.bits.push({ x: c.x, h: c.h + 4, vx: 0, vy: -0.4, life: 18, max: 18, c: AMBER, big: true });
-    this.bits = this.bits.filter(b => { b.x += b.vx; b.h += b.vy; b.vy -= 0.04; return --b.life > 0; });
-    if (c.zone !== this.zone) { this.old = this.zone; this.zone = c.zone; this.turn = 0; this.said = { n: Math.floor(c.steps / C.zone), t: 200 }; } else if (this.t === 30) this.said = { n: 0, t: 170 };
-    if (this.said.t) this.said.t--;
-    this.best = best > 0 && c.steps >= best;
+    [c.man, c.bud].forEach((b, i) => { if (b.ground) this.walk[i] += Math.min(4, Math.abs(b.x - this.was[i])); this.was[i] = b.x; }); this.squash = this.squash.map(q => Math.abs(q) < 0.02 ? 0 : q * 0.82);
+    for (const s of ["a", "b", "d"]) this.gate[s] += ((c.on(s) ? 1 : 0) - this.gate[s]) * 0.25;
+    if (c.state === "coming") this.bits.push({ x: c.bud.x + 5, y: c.bud.y + 8, vx: 0, vy: 0.1, life: 18, max: 18, c: AMBER, big: true });
+    this.bits = this.bits.filter(b => { b.x += b.vx; b.y += b.vy; b.vy += 0.04; return --b.life > 0; });
+    if (c.zone !== this.zone) { this.old = this.zone; this.zone = c.zone; this.turn = 0; this.said = { n: Math.floor(c.steps / C.zone), t: 200 }; }
+    if (this.said.t) this.said.t--; if (this.tell.t) this.tell.t--; else { const top = Math.floor(this.cam / T), n = c.nextPart(top + 1, Math.floor((c.man.y + 14) / T)); if (n && !this.told.has(n) && !hinted.includes(n)) { this.told.add(n); this.tell = { s: TELL[n], t: 420 }; hinted.push(n); } }
+    this.best = best > 0 && c.steps > best;
   }
-  private ledge(l: Ledge, y: number) {
-    const fb = this.fb, L = LOOKS[this.zone], x = Math.round(l.x - l.w / 2), dip = l.hit ? Math.round(Math.sin(l.hit / 10 * 3.14) * 3) : 0; y += dip;
-    if (l.gone >= 30) { if (l.gone > C.back - 40) for (let q = 0; q < l.w; q += 6) fb.rect(x + q, y, 3, 1, L.wood, (l.gone - C.back + 40) / 40); return; }
-    if (l.gone) { for (let q = 0; q < l.w; q += 9) { const f = l.gone * l.gone * 0.09 * (0.7 + hash(q, l.h | 0) * 0.6); fb.rect(x + q, y + f, 7, 5, INK, 1 - l.gone / 30); fb.rect(x + q + 1, y + f, 5, 3, L.wood, 1 - l.gone / 30); } return; }
-    fb.rect(x + 4, y + 9, l.w, 5, INK, 0.18);
-    if (l.kind === "move") { fb.rect(Math.round(l.at - l.swing - l.w / 2), y - dip + 3, l.w + l.swing * 2, 1, 0xffffff, 0.22); }
-    const body = l.kind === "crumb" ? mix(L.wood, INK, 0.3) : l.w > 300 ? L.wall : L.wood, top = l.kind === "crumb" ? mix(L.wood, 0xffffff, 0.15) : l.kind === "move" ? 0xbfe4ff : L.lipHi;
-    fb.rect(x, y, l.w, l.w > 300 ? 60 : 8, INK); fb.rect(x + 1, y + 1, l.w - 2, l.w > 300 ? 59 : 5, body); fb.rect(x + 1, y, l.w - 2, 2, top); if (l.w < 300) fb.rect(x + 1, y + 5, l.w - 2, 1, mix(body, INK, 0.4));
-    if (l.kind === "crumb") for (let q = 7; q < l.w - 4; q += 9) { fb.rect(x + q, y, 1, 3, INK); fb.rect(x + q + 1, y + 3, 1, 4, INK); }
-    else if (l.w < 300) for (const q of [3, l.w - 5]) fb.rect(x + q, y + 3, 2, 1, INK);
-    if (l.kind === "spring") { const sx = Math.round(l.x); fb.rect(sx - 5, y - 3, 10, 3, 0x9088a8); fb.rect(sx - 7, y - 6 + dip, 14, 3, INK); fb.rect(sx - 6, y - 6 + dip, 12, 2, 0xf07068); }
+  private tiles(c: Climb, cam: number) {
+    const fb = this.fb, L = LOOKS[this.zone], t = this.t, r0 = Math.max(0, Math.floor(cam / T)), r1 = Math.min(c.rows - 1, Math.floor((cam + VH) / T));
+    for (let r = r0; r <= r1; r++) for (let q = 0; q < c.cols; q++) {
+      const ch = c.cell(q, r), x = q * T, y = r * T - cam, same = (d: number) => c.cell(q + d, r) === ch; if (ch === ".") continue;
+      if (ch === "#") {
+        const id = c.height(r * T), h = hash(q, id, 5); fb.rect(x, y, T, T, L.wall); for (let j = 0; j < 2; j++) { fb.rect(x, y + j * 8 + 7, T, 1, L.wallSh); fb.rect(x + ((id * 2 + j) & 1 ? 8 : 0), y + j * 8, 1, 7, L.wallSh); } if (h < 0.2) fb.rect(x + 1, y, 7, 7, L.wallHi);
+        if (c.cell(q, r - 1) !== "#") { fb.rect(x, y, T, 3, L.lip); fb.rect(x, y, T, 1, L.lipHi); fb.rect(x, y + 3, T, 1, INK); } if (c.cell(q, r + 1) !== "#") fb.rect(x, y + 15, T, 1, INK); if (q < 23 && c.cell(q + 1, r) !== "#") fb.rect(x + 15, y, 1, T, INK); if (q && c.cell(q - 1, r) !== "#") fb.rect(x, y, 1, T, INK);
+      } else if (ch === "-" || ch === "k") {
+        const k = ch === "k" ? c.crumble.get(r * c.cols + q) ?? 0 : 0, rot = ch === "k", w = rot ? mix(L.wood, INK, 0.35) : L.wood;
+        if (k < 0) { if (k > -40 && t % 6 < 3 || k < -(C.back - 200)) for (let z = 1; z < T; z += 5) fb.rect(x + z, y, 2, 1, w, 0.6); continue; }
+        const j = k > 0 ? Math.round(Math.sin(t * 1.7 + q)) + 1 : 0; fb.rect(x + 3, y + 8, T, 4, INK, 0.16); fb.rect(x, y + j, T, 7, INK); fb.rect(x, y + j, T, 5, w); fb.rect(x, y + j, T, 1, mix(w, 0xffffff, rot ? 0.2 : 0.45)); fb.rect(x, y + j + 4, T, 1, mix(w, INK, 0.4));
+        if (rot) for (const [a, b] of [[3, 0], [4, 1], [4, 2], [5, 3], [11, 0], [10, 1], [11, 2], [11, 3], [12, 4]]) { fb.rect(x + a, y + b + j, 1, 1, INK); fb.rect(x + 7, y + j + 5, 3, 2, INK); } else fb.rect(x + 7, y + 1, 1, 3, mix(w, INK, 0.45));
+        if (!same(-1)) fb.rect(x, y + j, 1, 7, INK); if (!same(1)) fb.rect(x + 15, y + j, 1, 7, INK);
+      } else if ("abd".includes(ch)) {
+        if (same(-1)) continue; let n = 0, dn = false; for (; c.cell(q + n, r) === ch; n++) if (c.pressed({ x: q + n, y: r })) dn = true;
+        const w = n * T - 6, h = dn ? 2 : 5, col = SIG[ch], on = c.on(ch); fb.rect(x + 1, y + 14, w + 4, 2, INK); fb.rect(x + 3, y + T - h, w, h - 1, on ? mix(col, 0xffffff, 0.35) : col); fb.rect(x + 3, y + T - h, w, 1, mix(col, 0xffffff, 0.5)); if (!dn) pips(fb, x + 3 + w / 2, y + 12, ch);
+        if (on) fb.rect(x + 3, y + 8, Math.round(w * c.sig[ch] / C.linger), 2, mix(col, 0xffffff, 0.4));   // how long it goes on
+      } else if ("ABD".includes(ch)) {
+        if (same(-1)) continue; let n = 1; while (c.cell(q + n, r) === ch) n++; const s = ch.toLowerCase(), col = SIG[s], W = n * T, leaf = Math.round(W / 2 * (1 - this.gate[s]));
+        for (const z of [x, x + W - leaf]) if (leaf > 1) { fb.rect(z, y, leaf, 9, INK); fb.rect(z, y, leaf, 7, mix(col, INK, 0.12)); fb.rect(z, y, leaf, 2, mix(col, 0xffffff, 0.35)); } for (let z = 1; z < W; z += 6) fb.rect(x + z, y, 3, 1, col, 0.8); if (leaf > W / 4) pips(fb, x + W / 2, y + 11, s);
+      } else if (ch === "x" || ch === "y") {
+        const s = ch === "x" ? "a" : "b", on = c.blows(ch), col = mix(SIG[s], 0xffffff, 0.45); fb.rect(x, y, T, T, col, on ? 0.2 : 0.08); if (!same(-1)) fb.rect(x, y, 1, T, col, 0.5); if (!same(1)) fb.rect(x + 15, y, 1, T, col, 0.5);
+        if (on) for (let z = 0; z < 4; z++) { const v = 1.4 + ((q * 7 + z * 5) % 4) * 0.4; for (let py = 0; py < T; py++) { const k = ((r * T + py + t * v + hash(q, z) * 48) % 48 + 48) % 48; if (k < 14) fb.blend(x + 2 + z * 4, Math.round(y + py), 0xffffff, 0.95 - k * 0.06); } }
+      } else if (ch === "S") { fb.rect(x + 2, y + 13, 12, 3, mix(L.wood, INK, 0.5)); for (let z = 0; z < 3; z++) fb.rect(x + 4, y + 10 + z, 8, 1, z % 2 ? 0x807890 : 0xd0c8e0); fb.rect(x + 2, y + 8, 12, 2, 0xf07068);
+      } else if (ch === "f") { const fy = y + 7 + Math.round(Math.sin(t / 16 + q) * 2); fb.disc(x + 8, fy, 7, 0xfff0a0, 0.14); fb.disc(x + 8, fy, 4, 0xfff0a0, 0.25); fb.rect(x + 7, fy - 1, 3, 3, 0xfffbe0);
+      } else if (ch === "m") { fb.rect(x - 16, y + 14, 48, 2, 0xc8c0ff, 0.6); for (let z = -20; z < 15; z++) { const hw = Math.round(8 * Math.sqrt(Math.max(0, 1 - ((z + 2) / 18) ** 2))); if (hw < 1) continue; fb.rect(x + 8 - hw, y + z, hw * 2, 1, 0xd8b860); if (hw > 2) fb.rect(x + 10 - hw, y + z, hw * 2 - 4, 1, mix(0x8f9ee0, 0xd8e4ff, Math.max(0, Math.sin((z + t / 6) / 5)))); } }
+    }
   }
-  private body(who: 0 | 1, x: number, y: number, face: number, vy: number, glad: boolean) {
-    const s = hero({ who, move: vy > 0.4 ? "up" : "down", step: 0, arm: "none", wig: Math.floor(this.t / 7) % 2, blink: (this.t + who * 70) % 190 < 6, look: 0, breath: 0, glad, mem: who ? this.zone / 5 : 0 }), k = this.squash[who];
-    for (const q of x < 20 ? [0, VW] : x > VW - 20 ? [0, -VW] : [0]) this.fb.blit(s, Math.round(x + q) - 5 - HX, Math.round(y) - 14 - HY, { flip: face < 0, sx: 1 - k * 0.7, sy: 1 + k });
+  private body(c: Climb, b: Body, i: 0 | 1, cam: number) {
+    const sit = i === 1 && c.state === "lost" && b.ground, s = hero({ who: i, move: sit ? "sit" : !b.ground ? (b.vy < 0 ? "up" : "down") : Math.abs(b.vx) > 0.2 ? "walk" : "stand", step: Math.floor(this.walk[i] / 5) % 6, arm: i && c.state === "lost" && this.t % 80 < 40 ? "wave" : "none", wig: Math.floor(this.t / 7) % 2, blink: (this.t + i * 70) % 190 < 6, look: 0, breath: Math.floor((this.t + i * 20) / 34) % 2, glad: c.state === "coming" && i === 1, mem: i ? this.zone / 5 : 0 }), k = this.squash[i];
+    const lean = i && b.ground && c.state === "with" && Math.abs(b.y - c.man.y) < 8 ? Math.max(0, 1 - Math.abs(b.x - c.man.x) / 9) * 7 * c.man.face : 0;   // standing exactly behind you: lean out
+    this.fb.blit(s, Math.round(b.x - lean) - HX, Math.round(b.y - cam) - HY, { flip: b.face < 0, sx: 1 - k * 0.7, sy: 1 + k });
   }
   draw(c: Climb, best: number, keys: HudKeys): Fb {
-    const fb = this.fb, L = LOOKS[this.zone], Y = (h: number) => Math.round(VH - (h - c.cam)), off = (z: number) => z === this.zone ? Math.round((TALL - VH) * (1 - (c.top / STEP % C.zone) / C.zone)) : 0;
-    const a = this.back(this.zone), ao = off(this.zone); fb.p.set(a.p.subarray(ao * VW, (ao + VH) * VW));
-    if (this.turn < 50) { const b = this.back(this.old), k = this.turn / 50; for (let y = 0; y < VH; y++) for (let x = 0; x < VW; x++) if (bayer(x, y) + (y / VH) * 0.6 > k * 1.6) fb.p[y * VW + x] = b.p[y * VW + x]; }   // the next part comes in from above
-    if (L.dark > 0.1) for (let i = 0; i < fb.p.length; i++) fb.p[i] = mix(fb.p[i], 0x000000, 0.12);   // a calm back, so ledges stand out
-    for (let i = 0; i < 18; i++) { const sp = 0.4 + hash(i, 3) * 0.5, y = ((hash(i, 1) * VH + c.cam * sp + this.t * 0.1) % VH + VH) % VH; fb.blend(Math.floor(hash(i, 2) * VW + Math.sin(this.t / 50 + i) * 6), Math.floor(y), L.mote, 0.45); }
-    if (best > 0) { const y = Y(best * STEP); if (y > 14 && y < VH) { for (let x = 0; x < VW; x += 8) fb.rect(x, y, 4, 1, 0xffd860, 0.7); text(fb, "your best", 6, y - 8, 0xffd860, 1, INK); } }
-    for (const l of c.ledges) { const y = Y(l.h); if (y > -10 && y < VH + 10) this.ledge(l, y); }
-    for (const f of c.bugs) { const y = Y(f.h) + Math.round(Math.sin(this.t / 16 + f.x) * 2), x = Math.round(f.x); fb.disc(x, y, 7, 0xfff0a0, 0.14); fb.disc(x, y, 4, 0xfff0a0, 0.25); fb.rect(x - 1, y - 1, 3, 3, 0xfffbe0); }
-    const tw = c.twin, k = c.thrown / 24, e = k * k * (3 - 2 * k), tx = wrapX(tw.x + span(tw.x, c.x) * e), th = tw.h + (c.h - 16 - tw.h) * e, lit = c.light > 0;   // after a throw they come from under your feet
-    if (lit && !c.over) { fb.disc(Math.round(tx), Y(th) - 7, 13 + Math.sin(this.t / 10), AMBER, 0.16); fb.disc(Math.round(tx), Y(th) - 7, 10, AMBER, 0.14); }
-    if (!c.over) { this.body(1, tx, Y(th), tw.face, tw.vy, c.thrown > 0); this.body(0, c.x, Y(c.h), c.face, c.vy, c.thrown > 0); }
-    for (const b of this.bits) fb.rect(Math.round(b.x), Y(b.h), b.big && b.life > b.max * 0.4 ? 2 : 1, b.big && b.life > b.max * 0.4 ? 2 : 1, b.c, Math.min(1, b.life / b.max * 2));
-    if (c.cam > 1300) { const m = Math.min(1, (c.cam - 1300) / 900); for (let y = 0; y < 26; y++) for (let x = 0; x < VW; x++) { const w = 13 + Math.sin(x / 19 + this.t / 40) * 4 + Math.sin(x / 7 - this.t / 31) * 2; if (y > 26 - w) fb.blend(x, VH - 26 + y, mix(L.sky[1], 0xffffff, 0.35), m * (y - 26 + w) / w * 0.85); } }
+    const fb = this.fb, L = LOOKS[this.zone], cam = Math.round(this.cam), up = c.base * T - cam, b = c.bud, m = c.man, ao = Math.round((TALL - VH) * (1 - (c.steps % C.zone) / C.zone));
+    fb.p.set(this.back(this.zone).p.subarray(ao * VW, (ao + VH) * VW));
+    if (this.turn < 50) { const o = this.back(this.old), k = this.turn / 50; for (let y = 0; y < VH; y++) for (let x = 0; x < VW; x++) if (bayer(x, y) + (y / VH) * 0.6 > k * 1.6) fb.p[y * VW + x] = o.p[y * VW + x]; }   // the next part comes in from above
+    for (let i = 0; i < 18; i++) { const sp = 0.4 + hash(i, 3) * 0.5, y = ((hash(i, 1) * VH + up * sp + this.t * 0.1) % VH + VH) % VH; fb.blend(Math.floor(hash(i, 2) * VW + Math.sin(this.t / 50 + i) * 6), Math.floor(y), L.mote, 0.45); }
+    this.tiles(c, cam);
+    if (best > 0) { const y = (c.ground0 + c.base - best) * T - cam; if (y > 14 && y < VH) { for (let x = 18; x < VW - 16; x += 8) fb.rect(x, y, 4, 1, 0xffd860, 0.7); text(fb, "your best", 20, y - 8, 0xffd860, 1, INK); } }
+    const bx = Math.round(b.x) + 5, by = Math.round(b.y - cam) + 7;
+    if (!c.over) {
+      if (c.state !== "with") { fb.disc(bx, by, 13 + Math.sin(this.t / 10), AMBER, 0.18); if (c.state === "lost" || c.state === "stay") { const n = c.near, mx = m.x + 5, my = m.y + 7 - cam; for (let i = 1; i < 12; i++) if ((i + Math.floor(this.t / 6)) % 3) fb.rect(Math.round(bx + (mx - bx) * i / 12), Math.round(by + (my - by) * i / 12 - Math.sin(i / 12 * 3.14) * 10), 2, 2, n ? AMBER : 0xc8b8c8, n ? 0.7 : 0.35); } }
+      this.body(c, b, 1, cam); if (c.carried) fb.disc(Math.round(m.x) + 5, Math.round(m.y - cam) + 7, 14, AMBER, 0.25); this.body(c, m, 0, cam);
+      if (c.state === "lost" || c.state === "stay") { const cost = !c.near, y = Math.max(28, Math.min(VH - 14, by - 26)), s = c.state === "stay" && !cost ? "[watch]" : cost ? "[watch] 1 light" : "[watch] call", w = richW(s, keys), x = Math.max(18, Math.min(VW - 18 - w, bx - (w >> 1))); fb.rect(x - 3, y - 4, w + 6, 14, INK, 0.75); rich(fb, s, x, y, keys, cost ? 0xffb0a0 : PAPER); if (by > VH) { fb.rect(bx - 2, VH - 6, 5, 2, AMBER); fb.rect(bx - 1, VH - 4, 3, 2, AMBER); } }
+    }
+    for (const p of this.bits) fb.rect(Math.round(p.x), Math.round(p.y - cam), p.big && p.life > p.max * 0.4 ? 2 : 1, p.big && p.life > p.max * 0.4 ? 2 : 1, p.c, Math.min(1, p.life / p.max * 2));
+    const my = c.mist - cam; if (my < VH + 14) for (let x = 0; x < VW; x++) { const e = my + Math.sin(x / 19 + this.t / 40) * 4 + Math.sin(x / 7 - this.t / 31) * 2; for (let y = Math.max(0, Math.floor(e)); y < VH; y++) fb.blend(x, y, mix(L.sky[1], 0xffffff, 0.35), Math.min(0.9, 0.35 + (y - e) / 26)); }
+    if (this.hurt) fb.rect(0, 0, VW, VH, AMBER, this.hurt / 160);
     if (c.over) return fb;
-    // how high, and how much light your twin has
     fb.rect(0, 0, VW, 13, INK, 0.8); const s = `${c.steps}`; text(fb, s, 6, 4, this.best ? 0xffd860 : PAPER); text(fb, this.best ? "steps, a new best" : best ? `steps    best ${best}` : "steps", 10 + textW(s), 4, 0x9a8898);
+    if (c.steps < 200) { const h = c.state === "with" ? "[go] stay there   [watch] come" : "[watch] come"; rich(fb, h, Math.round(VW / 2 - richW(h, keys) / 2) + 10, 4, keys, 0xb8a8b0); }
     for (let i = 0; i < C.full; i++) { const x = VW - 12 - (C.full - 1 - i) * 13, on = i < c.light, big = on && this.pop > 12 ? 1 : 0; fb.disc(x, 6, 4 + big, on ? AMBER : 0x4a3a48); if (on) fb.disc(x, 6, 2, 0xfff0c0); }
     if (c.light < C.full) for (let i = 0; i < C.need; i++) fb.rect(VW - 78 + i * 6, 5, 4, 3, i < c.spark ? 0xfff0a0 : 0x4a3a48);
-    const say = (l: string, y: number, col = PAPER) => { const w = richW(l, keys) + 12, x = Math.round((VW - w) / 2); fb.rect(x, y, w, 15, INK, 0.85); rich(fb, l, x + 6, y + 4, keys, col); };
-    if (this.no) say("no light left. five fireflies make a throw", 18); else if (this.said.t) { const [who, l] = CLIMB_TALK[this.said.n % CLIMB_TALK.length]; const w = textW(l) + 24, x = Math.round((VW - w) / 2); fb.rect(x, 18, w, 13, INK, 0.85); fb.disc(x + 8, 24, 3, who ? AMBER : BLUE); text(fb, l, x + 16, 22, who ? 0xffe2bc : 0xd8ecff); }
-    else if (c.t < 620 && best < 60) say(c.t < 400 ? "[move] steer. you jump by yourself. out on one side is in on the other" : "[jump] your twin throws you up. it costs one light", 18);
+    const say = (l: string, col = PAPER) => { wrap(l, 300, keys).forEach((q, i, all) => { const w = Math.max(...all.map(z => richW(z, keys))) + 12, x = Math.round((VW - w) / 2); if (!i) fb.rect(x, 17, w, all.length * 12 + 3, INK, 0.85); rich(fb, q, x + 6, 21 + i * 12, keys, col); }); };
+    if (this.no) say("too far, and no light left. go down to them, or find fireflies"); else if (this.tell.t) say(this.tell.s);
+    else if (this.said.t) { const [who, l] = CLIMB_TALK[this.said.n % CLIMB_TALK.length], w = textW(l) + 24, x = Math.round((VW - w) / 2); fb.rect(x, 18, w, 13, INK, 0.85); fb.disc(x + 8, 24, 3, who ? AMBER : BLUE); text(fb, l, x + 16, 22, who ? 0xffe2bc : 0xd8ecff); }
     return fb;
   }
   drawOver(c: Climb, best: number, t: number, items: { label: string }[], sel: number, keys: HudKeys): Fb {
@@ -76,7 +98,7 @@ export class ClimbLook {
     const y0 = 66 + Math.round(Math.sin(t / 26) * 2); fb.disc(VW / 2, y0 - 6, 24, AMBER, 0.12); fb.disc(VW / 2, y0 - 6, 17, AMBER, 0.12);   // nobody falls alone: they float down together
     for (const w of [0, 1] as const) fb.blit(hero({ who: w, move: "down", step: 0, arm: "none", wig: Math.floor(t / 9) % 2, blink: false, look: 0, breath: 0, glad: true }), VW / 2 - 14 + w * 16 - HX, y0 - 14 - HY, { flip: w === 1 });
     textC(fb, `${c.steps} steps`, VW / 2, 92, PAPER, 3, INK); const now = c.steps > best;
-    textC(fb, now ? best ? `your highest yet. it was ${best}` : "your first climb" : `your best is ${best}`, VW / 2, 116, now ? 0xffd860 : 0xb8a8b0); textC(fb, `${c.flies} ${c.flies === 1 ? "firefly" : "fireflies"}`, VW / 2, 128, 0xb8a8b0);
+    textC(fb, now ? best ? `your highest yet. it was ${best}` : "your first climb" : `your best is ${best}`, VW / 2, 116, now ? 0xffd860 : 0xb8a8b0); textC(fb, c.why, VW / 2, 129, 0xb8a8b0);
     items.forEach((m, i) => textC(fb, i === sel ? `> ${m.label} <` : m.label, VW / 2, 152 + i * 13, i === sel ? 0xffffff : 0x9a8898));
     return fb;
   }

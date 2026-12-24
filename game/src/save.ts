@@ -2,13 +2,13 @@ import { ROOMS } from "./levels.ts";
 export interface Settings { music: number; effects: number; shake: boolean; prompts: boolean; speed: number; timer: boolean; knowsUndo?: boolean; binds: Record<string, string[]> }
 /** What happened in a room, over all visits. Stays on this computer; "copy play notes" puts it on the clipboard. */
 export interface Note { t: number; falls: number; hints: number; resets: number; undos: number; skips: number; lessons: number }
-export interface Save { notes: Record<string, Note>; few: Record<string, number>; pats: number; rooms: number; at: string; cleared: Record<string, number>; memories: string[]; finished: boolean; best: number; high: number; tonight: { date: string; best: number }; tales: number; solved: string[]; deaths: number; time: number; settings: Settings }
+export interface Save { notes: Record<string, Note>; few: Record<string, number>; pats: number; rooms: number; at: string; cleared: Record<string, number>; memories: string[]; finished: boolean; best: number; high: number; told: string[]; tonight: { date: string; best: number }; tales: number; solved: string[]; deaths: number; time: number; settings: Settings }
 export const BINDS: Record<string, string[]> = {
   left: ["KeyA", "ArrowLeft"], right: ["KeyD", "ArrowRight"], down: ["KeyS", "ArrowDown"], jump: ["Space", "KeyW", "ArrowUp", "KeyZ"],
   watch: ["KeyJ", "KeyX"], go: ["KeyK", "KeyC"], use: ["KeyL", "KeyV"], restart: ["KeyR"], hint: ["KeyH"], undo: ["KeyU", "Backspace"], pause: ["Escape", "KeyP"],
 };
 const ROOMSET = 3;   // goes up when rooms are replaced
-export const fresh = (): Save => ({ notes: {}, few: {}, pats: 0, rooms: ROOMSET, at: "1-1", cleared: {}, memories: [], finished: false, best: 0, high: 0, tonight: { date: "", best: 0 }, tales: 0, solved: [], deaths: 0, time: 0, settings: { music: 0.6, effects: 0.8, shake: true, prompts: true, speed: 1, timer: false, binds: structuredClone(BINDS) } });
+export const fresh = (): Save => ({ notes: {}, few: {}, pats: 0, rooms: ROOMSET, at: "1-1", cleared: {}, memories: [], finished: false, best: 0, high: 0, told: [], tonight: { date: "", best: 0 }, tales: 0, solved: [], deaths: 0, time: 0, settings: { music: 0.6, effects: 0.8, shake: true, prompts: true, speed: 1, timer: false, binds: structuredClone(BINDS) } });
 /** Anything missing or broken in a stored save falls back to the default. */
 export function read(text: string | null): Save {
   const d = fresh();
@@ -22,6 +22,6 @@ export function read(text: string | null): Save {
       if (ids.length) for (const r of ROOMS) if (r.zone < top - 1 || r.id === "1-1" || (r.id === "3-1" && top > 2 && ids.some(id => id >= "3"))) cleared[r.id] ??= 0;   // 3-1: the night climb was open already
       s.at = `${num(s.at)}-1`; s.few = {}; s.memories = (Array.isArray(s.memories) ? s.memories : []).filter(id => ROOMS.some(r => r.id === id && r.map.some(m => m.includes("*")))); s.rooms = ROOMSET;   // one-lesson stars were won in other rooms
     }
-    return { ...d, ...s, cleared, notes: { ...s.notes }, few: { ...s.few }, tonight: typeof s.tonight?.date === "string" && s.tonight.best >= 0 ? s.tonight : d.tonight, tales: Number.isInteger(s.tales) && s.tales! >= 0 ? s.tales! : 0, high: Number.isFinite(s.high) && s.high! >= 0 ? s.high! : 0, memories: Array.isArray(s.memories) ? s.memories : [], solved: Array.isArray(s.solved) ? s.solved.filter(x => typeof x === "string") : [], settings: { ...d.settings, ...s.settings, binds: { ...d.settings.binds, ...s.settings?.binds } } };
+    return { ...d, ...s, cleared, notes: { ...s.notes }, few: { ...s.few }, tonight: typeof s.tonight?.date === "string" && s.tonight.best >= 0 ? s.tonight : d.tonight, tales: Number.isInteger(s.tales) && s.tales! >= 0 ? s.tales! : 0, told: Array.isArray(s.told) ? s.told.filter(x => typeof x === "string") : [], high: Number.isFinite(s.high) && s.high! >= 0 ? s.high! : 0, memories: Array.isArray(s.memories) ? s.memories : [], solved: Array.isArray(s.solved) ? s.solved.filter(x => typeof x === "string") : [], settings: { ...d.settings, ...s.settings, binds: { ...d.settings.binds, ...s.settings?.binds } } };
   } catch { return d; }
 }

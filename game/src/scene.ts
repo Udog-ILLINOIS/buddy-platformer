@@ -357,7 +357,7 @@ export function wrap(s: string, width: number, keys: HudKeys): string[] {
 }
 
 /** One, two or three dots, so buttons and gates pair up without relying on colour. */
-function pips(fb: Fb, cx: number, y: number, s: string) { const n = s === "a" ? 1 : s === "b" ? 2 : 3; for (let i = 0; i < n; i++) fb.rect(cx - n * 1.5 + i * 3 + 0.5, y, 2, 2, INK); }
+export function pips(fb: Fb, cx: number, y: number, s: string) { const n = s === "a" ? 1 : s === "b" ? 2 : 3; for (let i = 0; i < n; i++) fb.rect(cx - n * 1.5 + i * 3 + 0.5, y, 2, 2, INK); }
 
 function drawExit(fb: Fb, x: number, y: number, t: number, L: Look) {
   // a lit doorway with steps going up

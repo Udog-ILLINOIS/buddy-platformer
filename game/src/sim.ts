@@ -109,7 +109,7 @@ export class World {
     if (level.follow) this.mode = "follow";
   }
 
-  private place(b: Body, c: number, r: number) { b.x = c * T + 3; b.y = r * T + T - b.h; b.safeX = b.x; b.safeY = b.y; }
+  protected place(b: Body, c: number, r: number) { b.x = c * T + 3; b.y = r * T + T - b.h; b.safeX = b.x; b.safeY = b.y; }
 
   /** Written out field by field: ten times faster than Object.assign, and the tests clone millions. */
   clone(): World {
@@ -128,7 +128,7 @@ export class World {
   }
 
   on(c: string) { return this.sig[c] > 0; }
-  private emit(t: string, x: number, y: number, who?: number, s?: string) { this.ev.push({ t, x, y, who, s }); }
+  protected emit(t: string, x: number, y: number, who?: number, s?: string) { this.ev.push({ t, x, y, who, s }); }
 
   // ---------------------------------------------------------------- what is solid
   cell(c: number, r: number): string {
@@ -162,7 +162,7 @@ export class World {
     for (let r = r0; r <= r1; r++) for (let c = c0; c <= c1; c++) if (this.solidTile(c, r, who)) return true;
     return false;
   }
-  private other(b: Body): Body | null {
+  other(b: Body): Body | null {
     const o = b.id === 0 ? this.bud : this.man;
     return o.ghost || b.ghost || this.mode === "follow" || this.budDead > 0 || this.dead > 0 ? null : o;
   }
@@ -219,7 +219,7 @@ export class World {
     return best;
   }
 
-  private control(b: Body, inp: number) {
+  protected control(b: Body, inp: number) {
     const press = inp & ~b.prev;
     const dir = (inp & RIGHT ? 1 : 0) - (inp & LEFT ? 1 : 0);
     if (dir) {
@@ -269,7 +269,7 @@ export class World {
     return thin;
   }
 
-  private physics(b: Body) {
+  protected physics(b: Body) {
     this.moveX(b, b.vx);
     const was = b.ground, vy0 = b.vy;
     if (b.vy < 0) { this.moveUp(b, b.vy); b.ground = false; b.on = -2; }
@@ -485,7 +485,7 @@ export class World {
     }
     return false;
   }
-  private onSpikes(b: Body): boolean {
+  protected onSpikes(b: Body): boolean {
     const r = Math.floor((b.y + b.h - 1) / T);
     for (let c = Math.floor((b.x + 2) / T); c <= Math.floor((b.x + b.w - 3) / T); c++)
       if (this.cell(c, r) === "^" && b.y + b.h > r * T + 7) return true;

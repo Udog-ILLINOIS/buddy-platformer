@@ -129,13 +129,14 @@ export class Game {
   begin = 0;
   // ---------------------------------------------------------------- the endless climb
   climb: Climb | null = null; private look = new ClimbLook(); private high = 0;   // high: your best before this climb
-  startClimb(seed = Math.floor(Math.random() * 1e9)) { this.night = null; this.climb = new Climb(seed); this.climb.prev = 127; this.look = new ClimbLook(); this.high = this.save.high; this.screen = "climb"; this.zone = 0; this.syncKeys(); }
+startClimb(seed = Math.floor(Math.random() * 1e9)) { this.night = null; this.climb = new Climb(seed); this.climb.press = this.climb.man.prev = 127; this.look = new ClimbLook(); this.high = this.save.high; this.screen = "climb"; this.zone = 0; this.syncKeys(); }
   private climbTick(keys: number, press: number) {
     const c = this.climb!; if (press & PAUSE) { this.screen = "pause"; this.sel = 0; this.host.sfx("menu"); return; }
     if (press & RESTART) { this.save.high = Math.max(this.save.high, c.steps); this.startClimb(); return; }
-    c.step(keys & 127); this.look.tick(c, this.high); this.zone = c.zone; this.save.time++;
-    const SOUND: Record<string, string> = { hop: "jump", crumble: "crack", spring: "spring", throw: "spring", caught: "caught", fly: "reveal", ready: "star", dark: "no", over: "lampout" };
-    for (const e of c.ev) this.host.sfx(SOUND[e.t], 0, (e.x / VW) * 1.2 - 0.6);
+    c.step(keys & 127); this.look.tick(c, this.high, this.save.told); this.zone = c.zone; this.save.time++;
+    const SOUND: Record<string, string> = { fly: "reveal", ready: "star", over: "lampout" };
+    for (const e of c.ev) this.host.sfx(SOUND[e.t] ?? e.t, e.who, (e.x / VW) * 1.2 - 0.6);
+    if (c.man.ground && Math.abs(c.man.vx) > 1 && c.frame % 14 === 0) this.host.sfx("step");
     if (this.high && c.steps > this.high && this.save.high === this.high) this.host.sfx("memory");
     this.save.high = Math.max(this.save.high, c.steps);
     if (c.over) { this.screen = "climbover"; this.sel = 0; this.overT = 0; this.host.save(this.save); }
