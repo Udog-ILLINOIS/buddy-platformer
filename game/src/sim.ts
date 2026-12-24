@@ -415,7 +415,7 @@ export class World {
     // Buddy
     if (this.mode === "watch") {
       if (man.ground) this.firm = this.rec.length;
-      if (this.rec.length < PH.tapeMax) this.rec.push(moves); else this.endWatch();
+      if (!moves && !this.rec.length) { /* standing before the first move is cut off anyway: waiting for a platform must not use up the lesson */ } else if (this.rec.length < PH.tapeMax) this.rec.push(moves); else this.endWatch();
       if (bud.on >= 100 || !bud.ground) { bud.vy = Math.min(PH.maxFall, bud.vy + PH.down); this.physics(bud); }
     } else if (this.mode === "follow" && !this.budDead) {
       // your twin can't always keep up by copying; if they are left somewhere else, they are carried to you

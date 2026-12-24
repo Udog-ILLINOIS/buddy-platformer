@@ -204,3 +204,23 @@ test("Kite: the words stay the same while you hop about on the planks", () => {
 test("Stage door: a long lesson that doesn't end on their button is not called good", () => {
   for (const [lesson, good] of [["w R170 w", true], ["w 1,8 R120 w", false], ["w L60 R40 L60 w", false]] as [string, boolean][]) { const w = after("Stage door", `2,12 ${lesson}`); w.slow = true; w.step(0); assert.equal(/hold right for three seconds/.test(COACH["Stage door"](w) ?? "") || /thin/.test(COACH["Stage door"](w) ?? "") && !good, !good, `${lesson}: ${COACH["Stage door"](w)}`); }
 });
+
+test("Right on time: doing what the help says, the lesson begins on firm ground and reaches the button", () => {
+  for (const slow of [0, 15]) for (const from of ["t5", "4,12 v0 R30 t60"]) { const l: string[] = [], w = after("Right on time", from); w.slow = true; let taught = false, wait = 0, plan: number[] = [];
+    for (let i = 0; i < 7000 && !w.done && !w.on("a"); i++) { const s = COACH["Right on time"](w) ?? ""; note(l, s, w);
+      if (!plan.length && wait-- <= 0) { const near = Math.abs((w.plats[0]?.px ?? 0) - 96) < 6;
+        plan = /^right here: press .watch., and wait/.test(s) ? [WATCH, 0] : /wait until the platform is right beside you, and walk/.test(s) ? near ? hold(RIGHT, 22) : [0] : /stand still while/.test(s) ? [(w.plats[0]?.px ?? 0) > 154 ? RIGHT : 0] : /walk up to the red gate/.test(s) ? w.man.x > 290 ? [WATCH, 0] : [RIGHT] : /ride back there|go right, to the edge/.test(s) ? w.man.x > 96 ? [w.man.x < 120 && near ? LEFT : 0] : [RIGHT] : [0]; if (plan.length > 1) wait = slow; }
+      if (w.tape.length > 100) taught = true; if (taught) break; w.step(plan.shift() ?? 0); }
+    assert.ok(taught, `${slow} ${from}\n${seen(l)}`); }
+});
+
+test("waiting as long as you like before the first move doesn't use up the lesson", () => {
+  const w = after("Right on time", "4,12"); w.step(WATCH); for (let i = 0; i < 2000; i++) w.step(0); assert.equal(w.mode, "watch"); for (let i = 0; i < 20; i++) w.step(LEFT); w.step(0); w.step(WATCH); assert.equal(w.tape.length, 20);
+});
+
+test("Break a leg: up through the hole the way the help says, from anywhere under it", () => {
+  const w = after("Break a leg", "2,10 1,8 4,7 w R150 w 1,8 2,12 12,10 16,9 g ."); w.slow = true;
+  for (let x = 224; x < 300; x += 3) for (const jump of [14, 22, 45]) { const v = w.clone(); v.slow = true; v.man.x = x; v.man.y = 145; v.man.vx = v.man.vy = 0; for (let i = 0; i < 5; i++) v.step(0);
+    for (let i = 0; i < 60; i++) { const s = COACH["Break a leg"](v) ?? ""; if (/step to the left/.test(s)) v.step(LEFT); else if (/step to the right/.test(s)) v.step(RIGHT); else break; } for (let i = 0; i < 25; i++) v.step(0);
+    assert.match(COACH["Break a leg"](v) ?? "", /hold .jump. and right together: up/, `${x}`); for (let i = 0; i < 60; i++) v.step(RIGHT | (i < jump ? JUMP : 0)); assert.ok(v.man.y < 116, `from ${x}, jump held ${jump}`); }
+});
