@@ -64,7 +64,7 @@ function pieces(r: Room): Set<string> {
   if (r.needsBuddy !== false) {
     const goes = (sol.match(/(^| )g/g) ?? []).length, t = sol.split(" ");
     if (/w t\d+ w/.test(sol)) s.add("call"); if (goes) s.add("copy"); if (goes > 1) s.add("copy again");
-    if (/J\d+ t30 g|ride/.test(sol)) s.add("ride"); if (/ w x$/.test(sol)) s.add("called, not copied"); if (/w J\d+ t\d+ w/.test(sol)) s.add("jump under"); if (/w R(9|1)\d+ /.test(sol)) s.add("push on nothing");
+    if (/J\d+ t30 g|ride/.test(sol)) s.add("ride"); if (/ w x$/.test(sol)) s.add("called, not copied"); if (/w J\d+ t\d+ w/.test(sol)) s.add("jump under"); if (/w R(9|1)\d+ /.test(sol)) s.add("push on nothing"); if (/w [^w]*t\d\d+ \d+,[^w]* w/.test(sol)) s.add("a pause in the lesson");
     const last = t.lastIndexOf("w"); if (goes && t.slice(last).some(x => /,/.test(x))) s.add("you work too");
   }
   return s;
