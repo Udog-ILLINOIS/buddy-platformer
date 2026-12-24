@@ -24,7 +24,7 @@ const stuck = (w: World) => time(w) > 1500 || w.loops > 2 || w.deaths > 2 || tim
 const called = (w: World) => w.mode === "watch" && !w.rec.some(k => k);
 /** Where the dotted line ends, worked out only when something moved. */
 let endKey = "", endAt: { x: number; y: number } | undefined;
-const endOf = (w: World) => { const k = `${w.level.id} ${Math.round(w.bud.x)} ${Math.round(w.bud.y)} ${w.tape.length}`; if (k !== endKey) { endKey = k; endAt = w.preview().at(-1); } return endAt; };
+const endOf = (w: World) => { const k = `${w.level.id} ${Math.round(w.bud.x)} ${Math.round(w.bud.y)} ${Math.round(w.man.x)} ${Math.round(w.man.y)} ${w.tape.length}`; if (k !== endKey) { endKey = k; endAt = w.preview().at(-1); } return endAt; };
 const CAME = "they came, and still know it. press [watch] again.";
 const onButton = (w: World, c: string) => w.buttons.some(b => b.c === c && w.bud.x + 10 > b.x * 16 && w.bud.x < b.x * 16 + 16 && Math.abs(w.bud.y + 14 - (b.y + 1) * 16) < 3);
 
@@ -82,8 +82,10 @@ export const COACH: Record<string, (w: World) => string | null> = {
     if (called(w) && jumps(w) > 1) return CAME;
     if (w.mode === "watch") return w.bud.x < 5 * 16 ? "hold right and jump: onto the block, then onto the wooden ledge. then press [watch]." : null;
     if (jumps(w) < 2) return w.man.x < 5 * 16 && w.man.y > 180 ? "right here: press [watch]. hold right and jump: onto the block, then onto the wooden ledge. press [watch]." : "they have to see a climb. first jump back over the low block on the left, to the wall.";
-    if (w.bud.x < 9.5 * 16 || w.bud.x > 13 * 16 || w.bud.y < 180) return "they know the climb. go a little way right of the wooden ledge, and press [watch] twice there.";
-    return "there is no block here. so you are the block: stand where the dotted line jumps, and press [go].";
+    if (w.bud.y > 180 && w.bud.x > 12.5 * 16) return w.man.x < 12 * 16 && w.man.x > 10 * 16 ? "right here: press [watch] twice." : "they are too far right. go back towards the wooden ledge: just right of it, press [watch] twice.";
+    if (w.bud.x < 9.7 * 16 || w.bud.y < 180) return w.man.x < 12 * 16 && w.man.x > 10 * 16 && w.man.y > 180 ? "right here: press [watch] twice." : "they know the climb. go just right of the wooden ledge, and press [watch] twice there.";
+    if ((endOf(w)?.y ?? 999) < 160) return "the dotted line ends up on the amber ledge. stay there, and press [go].";
+    return w.man.x < w.bud.x + 40 ? "you are the block they need. go two steps to their right: the dotted line has to end up on the amber ledge." : "a little closer to them: the dotted line has to end up on the amber ledge.";
   },
   "Up the clock": w => {
     if (!stuck(w) || w.mode === "go") return null;
@@ -91,7 +93,7 @@ export const COACH: Record<string, (w: World) => string | null> = {
     if (w.mode === "watch") return w.bud.x < 8 * 16 ? w.bud.y < 180 ? "not from up here: press [watch], and go down to the floor first." : "climb both wooden steps: right, then left. then press [watch]." : null;
     if (jumps(w) < 2) return w.man.x < 6 * 16 && w.man.y > 180 ? "right here: press [watch], climb the wooden steps right, then left, press [watch]." : "they have to see a climb. first go to the wooden steps on the left.";
     if (w.man.on === 1) return w.bud.y < 90 ? "high enough: jump off to the right, to the door." : w.bud.y < 150 ? "again: press [go]." : "press [go], and stay on their head.";
-    return w.bud.y > 180 && w.bud.x > 12 * 16 ? "now jump on their head." : w.bud.y > 180 ? "they know the climb. go under the left end of the amber steps, and press [watch] twice there." : null;
+    return w.bud.y > 180 && w.bud.x > 13.9 * 16 ? "now jump on their head." : w.bud.y > 180 ? w.man.x > 14.2 * 16 && w.man.x < 17 * 16 && w.man.y > 180 ? "right here: press [watch] twice." : "they know the climb. go right, until you are under the lowest amber step, and press [watch] twice there." : null;
   },
   "Kite": w => {
     if (!stuck(w) || w.on("a")) return null;
