@@ -140,13 +140,12 @@ export class World {
       case "1": case "2": case "3": return this.on(CH[ch]);
       case "o": return who === 1;     // amber glass: only Buddy can touch it
       case "u": return who === 0;     // blue glass: only you can
-      case "i": return true;          // a floor you can't see until someone has stood on it
       default: return false;
     }
   }
   thinTile(c: number, r: number, who: number): boolean {
     const ch = this.cell(c, r);
-    if (ch === "-") return true;
+    if (ch === "-" || ch === "i") return true;   // i: you can't see it until someone has stood on it
     if (ch === "=") return who === 1;   // thin amber
     if (ch === "c" || ch === "j") return (this.crumble.get(r * this.cols + c) ?? 0) >= 0;
     return false;
@@ -451,7 +450,7 @@ export class World {
       const c0 = Math.floor(b.x / T), c1 = Math.floor((b.x + b.w - 1) / T), r0 = Math.floor(b.y / T), r1 = Math.floor((b.y + b.h - 1) / T);
       for (let r = r0; r <= r1; r++) for (let c = c0; c <= c1; c++) {
         const ch = this.cell(c, r);
-        if (ch === "*" && !this.got) { this.got = true; this.emit("memory", c * T + 8, r * T + 8, b.id); }
+        if (ch === "*" && !this.got && (b.id === 0 || !this.level.lead)) { this.got = true; this.emit("memory", c * T + 8, r * T + 8, b.id); }
         if (ch === "E" && b.id === 0 && b.ground) { this.done = true; this.emit("exit", c * T + 8, r * T + 8); }
       }
     }

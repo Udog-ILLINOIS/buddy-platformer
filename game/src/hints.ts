@@ -34,14 +34,14 @@ export const COACH: Record<string, (w: World) => string | null> = {
   "Lift off": () => "step into the wind. it lifts you and holds you. press [jump] to leap off.",
   "Hold the wind": () => "this wind blows only while someone stands on the button with the same dots.",
   "It used to be here": () => "they know the way, but the tower has changed. help them through.",
-  "Keep up": w => w.loops ? null : "the floor is hidden, and it breaks after a moment. press [go] and stay close behind them!",
+  "Keep up": w => w.loops ? null : "hidden floor that breaks after a moment. press [go]. watch first, or stay close behind them!",
   "The copying game": () => "in this glass your twin does what you do at the same moment, the other way round.",
   "The other way round": () => "a twin who starts in front of a mirror does your moves the other way round. call them to the mirror, then press [go].",
-  "They go first": w => w.mode === "go" ? "watch where they walk." : "this time they know the way. press [go]",
+  "Do as they do": w => w.mode === "go" ? "watch where they step." : w.loops ? "now you. the steps they touched stay. [go] shows it again." : "this time they know the way. press [go]",
 };
 
 /** Rooms whose line follows what you do. The others are gone after a few seconds. */
-export const STAY = new Set(["Thin ice", "Watch me", "Leg up", "They go first", "Keep up"]);
+export const STAY = new Set(["Thin ice", "Watch me", "Leg up", "Do as they do", "Keep up"]);
 
 export const HINTS: Record<string, string[]> = {
   "Come in": ["jump up the platforms: right first, then back left to the doorway."],
@@ -73,7 +73,6 @@ export const HINTS: Record<string, string[]> = {
   "The copying game": ["two walls apart, you move as one: when you go left, they go right.", "each button opens a door for the other. walls stop one of you while the other walks on.", "hold right until they are up on the wind. then hold left until your door opens."],
   "Backwards ferry": ["ride them to the left. the block on the right has the shape of the amber one.", "press [watch] just right of the mirror, walk right and climb the block, press [watch].", "at the mirror press [watch] twice, stand on their head, press [go]. jump to the ledge from the top."],
   "There and back": ["one lesson, two ways: first turned around by the mirror, then straight.", "press [watch] at the mirror, walk right up to the block, press [watch]. back at the mirror press [watch] twice.", "climb up on the left and press [go]: they open the first door. go in and press [go] again: they walk to the second button."],
-  "They go first": ["there is a floor you can't see. your twin knows it.", "press [go] and follow where they walked."],
   "Do as they do": ["the steps are hidden. press [go] and watch where they land.", "do the same jumps they did. steps they touched stay visible."],
   "It used to be here": ["they walk the way they remember, but the floor is gone and there is a gate. you can hold both from up here.", "stand on the first button and press [go]. when they are over the gap, run to the second button.", "once the gate has let them through, run back to the first button: there is one more gap."],
   "One more thing": ["everything at once: a climb, a mirror and a ride. and only they can reach the last button.", "show them the hop onto the wooden step. call them with [watch] twice just before the first amber step.", "stand on their head and press [go] each time they stop. they turn at the mirror. at the top they hold the door for you."],

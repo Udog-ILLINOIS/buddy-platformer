@@ -203,7 +203,7 @@ export class Scene {
       } else if (ch === "^") {
         for (let q = 0; q < 4; q++) for (let h = 0; h < 8; h++) { const ww = Math.ceil(h / 4) ; fb.rect(x + q * 4 + 2 - ww, y + 8 + h, ww * 2, 1, h < 2 ? 0xfff0f0 : mix(0xd86070, INK, h / 14)); }
       } else if (ch === "i") {
-        if (w.seen.has(i)) { fb.rect(x, y, T, T, 0xfff0d0, 0.18); fb.rect(x, y, T, 2, 0xfff0d0, 0.9); }
+        if (w.seen.has(i)) { for (let q = 0; q < 10; q++) fb.rect(x, y + 2 + q, T, 1, 0xfff0d0, 0.3 * (1 - q / 10)); fb.rect(x, y, T, 2, 0xfff0d0, 0.9); }
       } else if (ch === "m") {
         const cx = x + 7.5;
         for (let q = -20; q < 16; q++) { const hw = Math.round(8 * Math.sqrt(Math.max(0, 1 - ((q + 2) / 18) ** 2))); if (hw < 1) continue; fb.rect(Math.round(cx - hw), y + q, hw * 2, 1, 0xd8b860); if (hw > 2) fb.rect(Math.round(cx - hw + 2), y + q, hw * 2 - 4, 1, mix(0x8f9ee0, 0xd8e4ff, Math.max(0, Math.sin((q + t / 6) / 7)) * 0.6)); }
