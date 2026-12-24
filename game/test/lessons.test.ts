@@ -6,6 +6,7 @@ import { LESSONS, Stage, CW, CH } from "../src/lessons.ts";
 import { fresh, read } from "../src/save.ts";
 import { RIGHT, WATCH, JUMP } from "../src/sim.ts";
 import { wrap } from "../src/scene.ts";
+import { textW } from "../src/gfx.ts";
 import { Player } from "./solver.ts";
 
 const host: Host = { save() {}, sfx() {}, volumes() {}, keyName: a => ({ left: "A", right: "D", jump: "SPACE" })[a] ?? a[0], rebind() {}, fullscreen() {}, copy: async () => true };
@@ -16,6 +17,7 @@ test("every lesson shows what it says, and can be shown again and again", () => 
   for (const l of LESSONS) {
     assert.ok(l.room === "" || ROOMS.some(r => r.name === l.room), l.room); assert.equal(l.map.length, CH); for (const m of l.map) assert.equal(m.length, CW, `${l.id} ${m}`);
     for (const [s] of l.steps) { assert.ok(wrap(s, CW * 16 - 4, keys).length <= 3, s); for (const m of s.matchAll(/\[(\w+)\]/g)) assert.ok(m[1] in keys, s); }
+    assert.ok(textW(l.title, 2) + 58 <= CW * 16 + 14, `${l.title}: too wide for the board`);
     const s = new Stage(l, 0); for (let round = 0; round < 2; round++) { let n = 0; while (!s.over) { s.tick(); assert.ok(++n < 1500, l.id); } assert.ok(l.good(s.w), `${l.id}, round ${round + 1}`); while (s.over) s.tick(); }
   }
 });
