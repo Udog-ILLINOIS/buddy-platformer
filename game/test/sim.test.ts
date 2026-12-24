@@ -61,3 +61,10 @@ test("calling him over keeps the moves he knows", () => {
   p.play("20,9 w t10 w");
   assert.equal(p.w.tape.length, n); assert.ok(Math.abs(p.w.bud.x - p.w.man.x) < 1);
 });
+
+test("a copy of the world has everything the world has", () => {
+  const w = new World(flat()); w.step(WATCH); for (let i = 0; i < 30; i++) w.step(RIGHT);
+  const c = w.clone(); assert.deepEqual(Object.keys(c).sort(), Object.keys(w).sort());
+  for (let i = 0; i < 90; i++) { const k = i % 40 < 20 ? RIGHT | JUMP : LEFT; w.step(k); c.step(k); }
+  w.ev = c.ev = []; assert.deepEqual(c, w);
+});
