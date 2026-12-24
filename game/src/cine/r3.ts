@@ -152,12 +152,12 @@ export class R3 {
       else {
         const d = nx * key[0] + ny * key[1] + nz * key[2]; let lit = 0;
         if (d > 0) { const qx = px + nx * 0.02 - lo[0], qy = py + ny * 0.02 - lo[1], qz = pz + nz * 0.02 - lo[2], sx = Math.floor(SM / 2 + (qx * dx[0] + qy * dx[1] + qz * dx[2]) * ls), sy = Math.floor(SM / 2 + (qx * dy[0] + qy * dy[1] + qz * dy[2]) * ls); if (sx < 0 || sy < 0 || sx >= SM || sy >= SM || sm[sy * SM + sx] >= qx * dz[0] + qy * dz[1] + qz * dz[2] - 0.03) lit = d * K.keyK; }
-        let I = K.amb + lit, warm = 0, wc = 0xffffff;
-        for (const l of lights) { const lx = l.p[0] - px, ly = l.p[1] - py, lz = l.p[2] - pz, q2 = lx * lx + ly * ly + lz * lz; if (q2 > l.r * l.r) continue; const q = Math.sqrt(q2), g = l.k * Math.pow(1 - q / l.r, 1.2) * Math.max(0, (nx * lx + ny * ly + nz * lz) / q * 0.75 + 0.25); I += g; if (g > warm) { warm = g; wc = l.c; } }
+        let I = K.amb + lit, w1 = lit, c1 = K.keyC, w2 = 0, c2 = K.keyC;   // the two strongest lights colour a surface; where they are equal they meet dot by dot
+        for (const l of lights) { const lx = l.p[0] - px, ly = l.p[1] - py, lz = l.p[2] - pz, q2 = lx * lx + ly * ly + lz * lz; if (q2 > l.r * l.r) continue; const q = Math.sqrt(q2), g = l.k * Math.pow(1 - q / l.r, 1.2) * Math.max(0, (nx * lx + ny * ly + nz * lz) / q * 0.75 + 0.25); I += g; if (g > w1) { w2 = w1; c2 = c1; w1 = g; c1 = l.c; } else if (g > w2) { w2 = g; c2 = l.c; } }
         if (m.dither) I += (bayer(x, y) - 0.5) * m.dither;
         const sh = m.sh ?? mix(base, K.shade, 0.55);
         out = I < 0.3 ? mix(sh, K.shade, 0.35) : I < 0.52 ? sh : I < 0.72 ? mix(sh, base, 0.55) : I < 1.12 ? base : m.hi ?? mix(base, 0xffffff, 0.22);
-        if (I >= 0.52) { const w = tint(out, warm > lit ? wc : K.keyC); out = m.group < 10 ? mix(out, w, 0.4) : w; }   // the twins keep their colours in any light
+        if (I >= 0.52) { const w = tint(out, m.group < 10 || bayer(x, y) < 0.5 + (w1 - w2) / (w1 + w2 + 1e-6) / 0.7 ? c1 : c2); out = m.group < 10 ? mix(out, w, 0.4) : w; }   // the twins keep their colours in any light
       }
       if (fog) { const f = Math.max(0, Math.min(1, (z - fog.from) / (fog.to - fog.from))); if (f > 0) out = mix(out, fog.c, Math.floor(f * 6 + bayer(x, y) * 0.9) / 6); }
       p[k] = out;

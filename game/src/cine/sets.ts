@@ -11,7 +11,7 @@ export const INN = { door: -2.35, win: 0 };          // where the door and the w
 export const SEAT: V = [1.15, 0, -1.2], WICK: V = [1.85, 0.86, -1.05];
 export const innLight = (door = 0, dim = 1): Look3 => ({ key: [0.55, 0.75, 0.8], keyC: 0xffe0b8, keyK: 0.36 * dim, amb: 0.30, shade: 0x1c1430, lights: [{ p: [3.0, 0.7, 0.2], r: 7, k: 1.05, c: 0xffb870 }, { p: [1.85, 1.35, -0.6], r: 3.0, k: 0.55, c: 0xffd890 }, { p: [-2.35, 1.2, -1.9], r: 3.4, k: 0.6 * door, c: 0xa8c0ff }] });
 export function inn(r: R3, o: { stool?: boolean } = {}) {
-  const wall: Mat = flat(0x6a4046, 91, { line: false, dither: 0.14, tex: p => p[1] < 1.02 ? (p[1] > 0.96 ? 0x9a6a50 : seam(p[0] / 0.62, 0.03) ? 0x3f2630 : 0x5a3a3c) : ((p[0] % 0.46) + 0.46) % 0.46 < 0.2 ? 0x74484a : 0x643c42 });
+  const wall: Mat = flat(0x6a4046, 91, { line: false, dither: 0.3, tex: p => p[1] < 1.02 ? (p[1] > 0.96 ? 0x9a6a50 : seam(p[0] / 0.62, 0.03) ? 0x3f2630 : 0x5a3a3c) : ((p[0] % 0.46) + 0.46) % 0.46 < 0.2 ? 0x74484a : 0x643c42 });
   const wood = flat(0x9a6844, 92), dark = flat(0x5a3830, 93), H = 3.3, Z = -2.4, D = INN.door, Wn = INN.win;
   r.quad([-6, 0, 4], [6, 0, 4], [6, 0, Z], [-6, 0, Z], planks(0x86583c, "x"));
   const side = (x0: number, x1: number, y0: number, y1: number, m = wall) => r.quad([x0, y0, Z], [x1, y0, Z], [x1, y1, Z], [x0, y1, Z], m);
@@ -34,7 +34,7 @@ export function inn(r: R3, o: { stool?: boolean } = {}) {
 /** The door leaf, open from 0 (shut) to 1. */
 export function innDoor(r: R3, open: number) {
   const D = INN.door, Z = -2.4;
-  const hinge = mul(move([D - 0.55, 0, Z + 0.02]), turn(-open * 1.75)); r.box(mul(hinge, move([0.55, 1.02, 0])), [0.54, 1.0, 0.035], flat(0x7a4a38, 95, { tex: (p) => seam(p[1] / 0.5, 0.03) ? 0x54302a : 0x7a4a38 })); r.ball(mul(hinge, move([0.98, 1.0, 0.07])), [0.045, 0.045, 0.045], flat(0xe0b060, 95), 8);
+  const hinge = mul(move([D - 0.55, 0, Z + 0.02]), turn(-open * 1.75)); r.box(mul(hinge, move([0.55, 1.02, 0])), [0.54, 1.0, 0.035], flat(0x7a4a38, 95, { dither: 0.2, tex: (p) => seam(p[1] / 0.5, 0.03) ? 0x54302a : 0x7a4a38 })); r.ball(mul(hinge, move([0.98, 1.0, 0.07])), [0.045, 0.045, 0.045], flat(0xe0b060, 95), 8);
 }
 export function stool(r: R3, p: V) { const w = flat(0x94603e, 99); r.lathe(move([p[0], p[1] + 0.42, p[2]]), [[0.01, 0.0], [0.24, 0.0], [0.25, 0.05], [0.01, 0.06]], w, 14); for (const a of [0.8, 2.4, 3.9, 5.5]) r.limb([p[0] + Math.cos(a) * 0.13, p[1] + 0.42, p[2] + Math.sin(a) * 0.13], [p[0] + Math.cos(a) * 0.2, p[1] + 0.03, p[2] + Math.sin(a) * 0.2], 0.035, 0.03, w, 6); }
 export function table(r: R3, p: V) { const w = flat(0xa06a44, 100); r.lathe(move([p[0], 0.8, p[2]]), [[0.01, 0], [0.5, 0], [0.52, 0.03], [0.5, 0.06], [0.01, 0.06]], w, 18); r.limb([p[0], 0.8, p[2]], [p[0], 0.08, p[2]], 0.07, 0.06, w, 8); r.lathe(move([p[0], 0, p[2]]), [[0.26, 0], [0.24, 0.05], [0.06, 0.12]], w, 12); }

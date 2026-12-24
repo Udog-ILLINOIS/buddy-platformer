@@ -19,7 +19,7 @@ function makeBack(): Fb {
   const f = new Fb(PW, PH, 0xead9b8); for (let y = 0; y < PH; y++) for (let x = 0; x < PW; x++) if (hash(x >> 1, y >> 1, 4) > 0.93) f.set(x, y, 0xdcc8a4); for (const [x, y] of [[0, 0], [1, 0], [0, 1], [1, 1]]) for (let q = 0; q < 12; q++) f.rect(x ? PW - 12 + q : 0, y ? PH - 1 - (q) : q, 12 - q, 1, 0xd0b88e);
   const ink = 0x7a3c20; hand(f, "if we", 20, 14, ink); hand(f, "get lost,", 34, 31, ink); hand(f, "meet me at", 20, 50, ink); hand(f, "the top", 50, 67, ink); return f;
 }
-const ANSWER = "found you", AX = 38, AY = 90;
+const ANSWER = "i'm here", AX = 50, AY = 90;
 /** When each letter of the answer is written, from the first touch of the pencil. */
 export const WRITE = [...ANSWER].map((c, i) => c === " " ? -1 : i * 0.3).filter(q => q >= 0);
 export const photoFront = () => (front ??= makeFront()), photoBack = () => (back ??= makeBack());

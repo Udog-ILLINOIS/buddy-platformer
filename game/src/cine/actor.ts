@@ -40,7 +40,7 @@ export class Actor {
     const o = { ...p }; for (const [c, f, z, r] of [["twist", 4.5, 0.7, -0.3], ["lean", 4.5, 0.7, -0.2], ["roll", 4, 0.65, -0.2], ["hy", 3.8, 0.7, -0.35], ["hp", 3.8, 0.62, -0.35], ["hr", 3.4, 0.6, -0.3]] as const) o[c] = one(c, p[c], f, z, r);
     for (const c of ["L", "R"] as const) o[c] = [0, 1, 2].map(i => one(c + i, p[c][i], c === "L" ? 3.5 : 3.3, 0.6, -0.5)) as unknown as V;
     // the body answers its arms: it leans away from a raised one
-    const lift = Math.max(0, o.L[1] + 0.05) - Math.max(0, o.R[1] + 0.05); o.roll = o.roll - lift * 0.22; o.hr = o.hr + lift * 0.16; return o;
+    const lift = Math.max(0, o.L[1] + 0.05) - Math.max(0, o.R[1] + 0.05); const reach = (h: V) => Math.max(0, h[1] + 0.05) * (h[0] - 0.2), sw = reach(o.L) - reach(o.R); o.roll = o.roll - lift * 0.22 + sw * 0.7; o.hr = o.hr + lift * 0.16 - sw * 0.6; o.twist = o.twist + sw * 0.5; return o;   // and rocks with a waving one
   }
   /** Work out where everything is; `dt` 0 = arrive here without any swing. */
   set(p: Pose3, dt: number) {
@@ -86,7 +86,7 @@ export class Actor {
     [1, -1].forEach((sd, i) => {
       const sh = at(C, [0.155 * sd, 0.30 * stretch, 0]), hand = this.hands[i], e = bend(sh, hand, al, al, dir(C, [0.55 * sd, -0.55, -0.75]));
       r.limb(sh, e, 0.075, 0.068, s.sleeve, 8); r.limb(e, v.lerp(e, hand, 0.82), 0.068, 0.074, s.sleeve, 8); const u = v.norm(v.sub(hand, e)), side = v.norm(v.cross(u, dir(C, [0, 0, 1]))), h = i ? p.R : p.L;
-      if (h[1] < 0.06 || p.grip > 0.5) r.ball({ ...C, o: hand }, [0.064, 0.064, 0.064], s.skin, 9);
+      if (h[1] < -0.1 || p.grip > 0.5) r.ball({ ...C, o: hand }, [0.064, 0.064, 0.064], s.skin, 9);
       else { r.ball({ ...C, o: hand }, [0.062, 0.062, 0.05], s.skin, 9); for (const [a, l] of [[-0.55, 0.085], [0, 0.105], [0.55, 0.085], [1.5 * sd, 0.09]]) r.limb(hand, v.add(hand, v.add(v.mul(u, Math.cos(a) * l), v.mul(side, Math.sin(a) * l))), 0.03, 0.026, s.skin, 6); }
     });
     // scarf
@@ -122,7 +122,7 @@ export class Actor {
       else if (p.mouth === "grin") { const h = Math.max(1, Math.round(0.05 * scale)); for (let j = 0; j < h; j++) fb.rect(x + Math.floor(j * j / (h * 0.9)), y + j, Math.max(1, w - 2 * Math.floor(j * j / (h * 0.9))), 1, j === 0 && big ? 0xfff4e8 : C); }
       else for (let i = 0; i < w; i++) { const c = Math.abs(i - (w - 1) / 2) / ((w - 1) / 2 || 1), d = Math.round(c * c * Math.max(1, 0.03 * scale)); fb.set(x + i, y + (p.mouth === "smile" ? -d : d) + (p.mouth === "smile" ? 1 : 0), INK); }
     }
-    if (scale > 30) { if (!this.who && !this.up) { const c = spot(0.142, -0.07); if (c && c.k > 0.45) { const w = Math.max(2, Math.round(0.06 * scale * c.k)), h = Math.max(1, Math.round(0.03 * scale)); fb.rect(Math.round(c.x - w / 2), Math.round(c.y - h / 2), w, h, 0xe7b98e); if (w > 4) { fb.rect(Math.round(c.x) - 1, Math.round(c.y - h / 2), 2, h, 0xf6dcb8); } } } }
+    if (scale > 30) { if (!this.who && !this.up) { const c = spot(0.135, -0.108); if (c && c.k > 0.45) { const w = Math.max(2, Math.round(0.06 * scale * c.k)), h = Math.max(1, Math.round(0.03 * scale)); fb.rect(Math.round(c.x - w / 2), Math.round(c.y - h / 2), w, h, 0xe7b98e); if (w > 4) { fb.rect(Math.round(c.x) - 1, Math.round(c.y - h / 2), 2, h, 0xf6dcb8); } } } }
   }
 }
 /** Where the joint goes between a and b for two bones, leaning towards `hint`. */

@@ -18,3 +18,9 @@
 | 24 Dec 03:05 | films | springs on hands, head and chest instead of hand-tuned poses; open hands; bodies lean into gestures | motion 4.8 | (blind A/B next) | kept so far |
 | 24 Dec 03:05 | films | cut the second sad close-up: it said the same as the first | 12 shots | 11 | yes |
 | 24 Dec 03:05 | films | the memory gets its own place, size and speed (small, on a hill, running) | "reads as a repeat" | (third viewing) | kept so far |
+| 24 Dec 03:20 | films | springs instead of hand-tuned poses, blind A/B of 8 actions | 4.5 of 10 | 5.9 of 10; new preferred in 5 of 6 with a verdict | yes |
+| 24 Dec 02:17 | films | third blind viewing | craft 5.9 | craft 5.9: motion better, but the turning point, the reunion and the kite's place between shots didn't read | - |
+| 24 Dec 02:17 | films | orange takes blue's hand instead of both spreading their arms | "a shrug or a failed hug" | (fourth viewing) | kept so far |
+| 24 Dec 02:17 | films | the house below is the real house; both parents walk out of its door | parents 20 px tall | about 70 px | kept so far |
+| 24 Dec 02:17 | films | lights meet dot by dot instead of at a hard edge | "read as stains" | (fourth viewing) | kept so far |
+| 24 Dec 02:17 | films | "found you" -> "i'm here", the answer to "meet me at the top" | 2 of 4 viewers confused | (fourth viewing) | kept so far |

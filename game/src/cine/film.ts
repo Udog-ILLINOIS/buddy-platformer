@@ -28,14 +28,14 @@ const LEAD: Partial<Record<keyof Pose3, number>> = { lx: 0.13, ly: 0.13, brow: 0
 /** From one place to another round the shoulder: hands move in arcs, not along a ruler. */
 const arc = (a: V, b: V, e: number): V => { const q = v.lerp(a, b, e), l = v.len(q), L = v.len(a) + (v.len(b) - v.len(a)) * e; return l < 0.05 ? q : v.mul(q, 1 + (L / l - 1) * 0.8); };
 export function poseAt(p: Part, t: number): Pose3 {
-  const first = p.walks?.[0], fd = first && v.sub(first.to, first.from), yaw0 = fd ? Math.atan2(fd[0], fd[2]) : p.yaw;   // whoever walks already faces the way they go
+  const first = p.walks?.[0], fd = first && v.sub(first.to, first.from), yaw0 = fd && first.t0 < 1.5 ? Math.atan2(fd[0], fd[2]) : p.yaw;   // whoever is about to walk already faces the way they go; later walks need a turn first
   const o: Pose3 = { ...REST, p: p.at, yaw: yaw0 }, num = o as unknown as Record<string, unknown>;
   for (const c of Object.keys(REST) as (keyof Pose3)[]) {
     const tt = t + (LEAD[c] ?? 0); let cur: unknown = num[c];
     for (const k of p.keys) { const to = k[c]; if (to === undefined) continue; const d = k.d ?? 0.35; if (tt >= k.t) cur = to; else if (tt > k.t - d) { const e = ease((tt - k.t + d) / d, k.e); cur = c === "mouth" ? (e > 0.5 ? to : cur) : Array.isArray(to) ? arc(cur as V, to as V, e) : (cur as number) + ((to as number) - (cur as number)) * e; } }
     num[c] = cur;
   }
-  if (!p.still) { const b = Math.sin((t * 0.3 + p.who * 0.37) * 6.283); o.sq += b * 0.022 * (p.breath ?? 1); o.hp += b * 0.012; const w = Math.sin(t * 1.15 + p.who * 2.4), u = Math.sin(t * 0.83 + 1 + p.who * 1.7); o.roll += 0.022 * w; o.twist += 0.03 * u; o.hy += 0.03 * Math.sin(t * 0.7 + p.who * 3); o.hr += 0.02 * u; o.L = v.add(o.L, [0.008 * b, 0.012 * b, 0]); o.R = v.add(o.R, [0.008 * b, 0.012 * b, 0]); }   // nobody ever stands quite still
+  if (!p.still) { const b = Math.sin((t * 0.3 + p.who * 0.37) * 6.283); o.sq += b * 0.03 * (p.breath ?? 1); o.hp += b * 0.012; const w = Math.sin(t * 1.15 + p.who * 2.4), u = Math.sin(t * 0.83 + 1 + p.who * 1.7); o.roll += 0.022 * w; o.twist += 0.03 * u; o.hy += 0.03 * Math.sin(t * 0.7 + p.who * 3); o.hr += 0.02 * u; o.L = v.add(o.L, [0.012 * b, 0.02 * b, 0.008 * u]); o.R = v.add(o.R, [0.012 * b, 0.02 * b, 0.008 * u]); }   // nobody ever stands quite still
   // turning on the spot takes two small steps: left foot, then right
   { let y0 = yaw0; for (const k of p.keys) { if (k.yaw === undefined) continue; const d = k.d ?? 0.35, q = (t - k.t + d) / d, dy = k.yaw - y0; if (q > 0 && q < 1 && Math.abs(dy) > 0.12) for (const [c, a] of [["fL", q * 2], ["fR", q * 2 - 1]] as const) { const e = ease(a), s = c === "fL" ? 1 : -1, r = y0 + dy * e - o.yaw, f = o[c], x = f[0] * s, z = f[2]; o[c] = [(x * Math.cos(r) + z * Math.sin(r)) * s, f[1] + (a > 0 && a < 1 ? Math.sin(a * Math.PI) * 0.05 : 0), z * Math.cos(r) - x * Math.sin(r)]; } y0 = k.yaw; } }
   for (const w of p.walks ?? []) {
