@@ -3,7 +3,7 @@
 import { Fb, mix, bayer, hash, text, textC, textW } from "./gfx.ts";
 import { hero, HX, HY, type Pose } from "./hero.ts";
 import { ROOMS, ZONES, type Room } from "./levels.ts";
-import { floor, STRETCH, type Floor } from "./endless.ts";
+import { floor, MEMORY, STRETCH, type Floor } from "./endless.ts";
 import { NIGHT, LANDING, TALES, MORNING, newNight, burn, firefly, glow, up as climb, choose, speed, starts, today, seedOf, type Night } from "./night.ts";
 import { amberEdges, moonlight, drawFirefly, drawHud, drawLanding, drawOver } from "./night-look.ts";
 import { TALK, ROOF, type Line } from "./story.ts";
@@ -74,11 +74,11 @@ export class Game {
   private leave() {
     if (this.night) {
       const n = this.night, s = this.save;
-      if (n.offer) { choose(n, this.w.man.x > VW / 2 ? 1 : 0); this.host.sfx("star"); this.enter(floor(n.seed, n.n), true); return; }
-      const landing = climb(n, this.room as Floor, this.roomTime);
+      if (n.offer) { choose(n, this.w.man.x > VW / 2 ? 1 : 0); this.host.sfx("star"); this.enter(floor(n.seed, n.n, n.known), true); return; }
+      this.save.solved = [...this.save.solved, (this.room as Floor).kind].slice(-MEMORY); const landing = climb(n, this.room as Floor, this.roomTime);
       if (n.n === s.best + 1 && s.best === this.best && this.best) this.toast = { t: 170, s: "higher than ever before", star: true };
       s.best = Math.max(s.best, n.n); if (n.date) s.tonight = { date: n.date, best: s.tonight.date === n.date ? Math.max(s.tonight.best, n.n) : n.n };
-      if (landing) this.landing(n, true); else this.enter(floor(n.seed, n.n), true);
+      if (landing) this.landing(n, true); else this.enter(floor(n.seed, n.n, n.known), true);
       this.host.save(s); return;
     }
     const s = this.save, id = this.room.id;
@@ -103,8 +103,8 @@ export class Game {
     this.play("ending", () => { this.screen = "end"; this.endT = 0; this.zone = 5; });
   }
   /** With a date: the same tower for everybody. With a seed: that tower. With neither: one nobody has seen. */
-  startNight(date = "", seed = date ? seedOf(date) : Math.floor(Math.random() * 1e9), from = this.begin) {
-    this.best = this.save.best; this.toast.t = 0; const n = this.night = newNight(seed, date, from); if (from) this.landing(n); else this.enter(floor(seed, 0));
+  startNight(date = "", seed = date ? seedOf(date) : Math.floor(Math.random() * 1e9), from = this.begin, known = date ? [] : [...this.save.solved]) {
+    this.best = this.save.best; this.toast.t = 0; const n = this.night = newNight(seed, date, from, known); if (from) this.landing(n); else this.enter(floor(seed, 0, known));
   }
   private landing(n: Night, slide = false) { this.enter(LANDING(n.n, n.seed), slide); this.lines = n.n % NIGHT.morning ? TALES[this.save.tales++ % TALES.length] : MORNING; this.talk = { n: 0, t: -50 }; }
   begin = 0;
@@ -145,7 +145,7 @@ export class Game {
         { label: "tonight", value: () => b ? `best ${b}` : "", act: () => this.startNight(d) }, { label: "any night", value: () => s.best ? `best ${s.best}` : "", act: () => this.startNight() },
         ...(starts(s.best).length > 1 ? [{ label: "begin on floor", value: () => `< ${this.begin + 1} >`, side: (q: number) => { const l = starts(s.best); this.begin = l[Math.max(0, Math.min(l.length - 1, l.indexOf(this.begin) + q))] ?? 0; } }] : []), { label: "back", act: () => this.back() }]; }
       case "nightover": { const n = this.night!; return [
-        { label: "the same tower again", act: () => this.startNight(n.date, n.seed, n.from) }, { label: "another tower", act: () => this.startNight() },
+        { label: "the same tower again", act: () => this.startNight(n.date, n.seed, n.from, n.known) }, { label: "another tower", act: () => this.startNight() },
         { label: "copy the result", value: () => this.copied > 0 ? "copied" : this.copied < 0 ? "not allowed" : "", act: () => { void this.host.copy(`twins, ${n.date ? `the night of ${n.date}` : "a night climb"}: ${n.n} floors${n.from ? ` from floor ${n.from + 1}` : ""}, ${n.flies} fireflies`).then(ok => { this.copied = ok ? 150 : -150; }); } },
         { label: "leave", act: () => this.toTitle() }]; }
       default: return [];

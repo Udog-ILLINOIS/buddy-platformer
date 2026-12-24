@@ -28,8 +28,8 @@ export const KEEPSAKES = {
 } as const;
 export type Keep = keyof typeof KEEPSAKES;
 
-export interface Night { seed: number; n: number; light: number; flies: number; kept: Keep[]; offer: [Keep, Keep] | null; time: number; date: string; moved: boolean; hinted: boolean; lit: boolean; windy: number; from: number }   // from: the landing this climb began on; windy: how many floors of windy stairs are left; -1: at their top
-export const newNight = (seed: number, date = "", from = 0): Night => { const t: Night = ({ from, seed, n: from, light: NIGHT.full, flies: 0, kept: [], offer: null, time: 0, date, moved: false, hinted: false, lit: false, windy: 0 }); if (from) t.offer = offer(t); return t; };
+export interface Night { seed: number; n: number; light: number; flies: number; kept: Keep[]; offer: [Keep, Keep] | null; time: number; date: string; moved: boolean; hinted: boolean; lit: boolean; windy: number; from: number; known: string[] }   // known: kinds of floor solved before this climb, which this tower keeps away from; from: the landing this climb began on; windy: how many floors of windy stairs are left; -1: at their top
+export const newNight = (seed: number, date = "", from = 0, known: string[] = []): Night => { const t: Night = ({ from, known, seed, n: from, light: NIGHT.full, flies: 0, kept: [], offer: null, time: 0, date, moved: false, hinted: false, lit: false, windy: 0 }); if (from) t.offer = offer(t); return t; };
 /** Landings you may begin on: you have been a whole stretch higher. You save the easy floors, and miss what lay on the way. */
 export const starts = (best: number) => Array.from({ length: Math.max(1, Math.min(4, Math.floor(best / STRETCH))) }, (_, i) => i * STRETCH);
 export const cap = (t: Night) => t.kept.includes("lamp") ? NIGHT.full * 1.3 : NIGHT.full;

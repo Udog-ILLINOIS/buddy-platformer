@@ -88,6 +88,9 @@ else {
   // another climb should be another climb: how often is a floor the same kind as that floor in another tower, and what share of kinds do two climbs of 15 floors have in common?
   let same = 0, pairs = 0, common = 0, duos = 0; looks.forEach((A, i) => looks.slice(0, i).forEach(B => { duos++; const a = new Set(A.slice(0, 15).map(f => f.name)), b = new Set(B.slice(0, 15).map(f => f.name)); common += [...a].filter(x => b.has(x)).length / a.size; for (let n = 0; n < 15; n++) { pairs++; same += A[n].name === B[n].name ? 1 : 0; } }));
   console.log(`two towers, floors 1 to 15: the same kind on the same floor ${p1(same / pairs)}, kinds in common ${p1(common / duos)}`);
+  // and climbs one after the other, ten floors each, the tower knowing what was solved: floors of a kind solved before, and floors made only of ideas met before
+  const kind = [0, 0, 0, 0], met = [0, 0, 0, 0]; for (let i = 0; i < 60; i++) { const K: string[] = [], I = new Set<string>(); for (let c = 0; c < 4; c++) { const known = [...K]; for (let n = 0; n < 10; n++) { const f = floor(i * 4 + c + 1, n, known); if (K.some(k => k === f.kind)) kind[c]++; if (f.ideas.every(x => I.has(x))) met[c]++; K.push(f.kind); f.ideas.forEach(x => I.add(x)); } } }
+  console.log(`climb 1, 2, 3, 4 of ten floors: a kind solved before ${kind.map(x => p1(x / 600)).join(" ")}, only ideas met before ${met.map(x => p1(x / 600)).join(" ")}`);
   const R = all.map(range), sd = (k: "climb" | "built" | "kinds" | "secs") => { const v = R.map(x => x[k]), m = v.reduce((a, b) => a + b) / v.length; return `${k} ${m.toFixed(2)} ±${Math.sqrt(v.reduce((a, b) => a + (b - m) ** 2, 0) / v.length).toFixed(2)}`; };
   const bins = new Set(R.map(x => [Math.floor(x.climb * 6), Math.floor(x.built * 8), Math.min(4, x.kinds), Math.min(5, Math.floor(x.secs / 3))].join()));
   console.log(`expressive range: ${(["climb", "built", "kinds", "secs"] as const).map(sd).join("  ")}  boxes filled ${bins.size}`);

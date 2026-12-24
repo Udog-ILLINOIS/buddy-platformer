@@ -41,3 +41,7 @@
 | 12-24 03:44 | night | Looking glass, the hand-made one | fails 1 firefly route in 14 under the new physics | cut: Turned around does the same with a new picture every time, 60 of 60; Again rebuilt the same way (was 3 of 14 failing) | cut |
 | 12-24 03:46 | night | a firefly gives a fifth of the MISSING light instead of 5 s, the lamp shows how much | never / when it pays: good 17.0 / 17.9 | 17.8 / 21.6, master 25.3 / 33.2; "ignorable, then a death sentence" gets a way back | kept |
 | 12-24 03:49 | night | new measure: is another tower another climb? same kind on the same floor | 16.6% (original), 26.9% (mine, before) | 14.1% | kept |
+| 12-24 03:57 | night | new test: two climbs in a row, wish to go again after each (3 new blind agents) | original 7 then 3 | mine 7 then 4, and 6 then 4: the rooms got better, a second climb did NOT get worth more | the next thing to fix |
+| 12-24 03:58 | night | doors touching a wall (their frame looks cut off) | 378 of 900 floors | 181 of 900, the rest have no room to move | kept |
+| 12-24 04:01 | night | the tower remembers the last 48 solved floors, keeps away from them and brings the bigger ideas down; tonight's tower doesn't | climb 2 of ten floors: 28% solved before, 64% only known ideas (original 81%, 81%) | 0%, 17%; 600 of 600 remembered floors solve; 7.2 s a floor becomes 8.3 | kept, blind test follows |
+| 12-24 04:02 | night | the same idea in ten floors costs more each time | commonest idea 2.4 times | 1.5 times | kept |

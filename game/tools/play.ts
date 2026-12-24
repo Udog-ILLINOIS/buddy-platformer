@@ -1,5 +1,5 @@
 // Play from the picture alone, one move at a time: how a blind playtester (a person or an agent) is measured.
-//   node tools/play.ts <session.json> new <room id | night:<seed>[:<seconds>[:<landing to begin on: 5, 10 or 15>]] | title>
+//   node tools/play.ts <session.json> new <room id | night:<seed>[:<seconds>[:<landing to begin on: 0, 5, 10 or 15>[:<session.json of the climb before this one>]]] | title>
 //   (seconds: lamplight each command costs at night, standing in for the time a person thinks)
 //   node tools/play.ts <session.json> "R40 RJ12 .10 W G"
 // Hold keys for frames (60 = 1 second): L R J D, "." = nothing, together: RJ20.
@@ -15,7 +15,7 @@ import { NIGHT, speed } from "../src/night.ts";
 import { png } from "./png.ts";
 
 const [file, ...rest] = process.argv.slice(2), arg = rest.join(" ");
-interface Session { start: string; log: [number, number][]; calls: number; since: number; cleared: string[] }
+interface Session { start: string; log: [number, number][]; calls: number; since: number; cleared: string[]; solved?: string[]; before?: string[] }   // solved: kinds of night floors solved so far; before: those of earlier climbs
 const KEYS: Record<string, string> = { left: "A", right: "D", down: "S", jump: "space", watch: "J", go: "K", use: "L", restart: "R", hint: "H", undo: "U", pause: "esc" };
 const host: Host = { save() {}, sfx() {}, volumes() {}, keyName: a => KEYS[a] ?? "?", rebind() {}, fullscreen() {}, copy: async () => false, cutscene: (_n, done) => done() };
 const HOLD: Record<string, number> = { L: LEFT, R: RIGHT, J: JUMP, D: DOWN, ".": 0, U: UNDO, Y: UP };
@@ -27,17 +27,17 @@ function parse(s: string): [number, number][] {
     return [[[...m[1]].reduce((a, c) => a | HOLD[c], 0), Math.min(900, +m[2])]];
   });
 }
-function start(s: string): Game {
-  const save = fresh(), g = new Game(save, host);
+function start(s: string, before: string[] = []): Game {
+  const save = { ...fresh(), solved: before }, g = new Game(save, host);
   if (s.startsWith("night:")) { const [, seed, , from] = s.split(":"); g.startNight("", +seed, +(from ?? 0)); }
   else if (s !== "title") { const r = ROOMS.find(r => r.id === s); if (!r) throw new Error(`no room ${s}`); for (const q of ROOMS) { if (q === r) break; save.cleared[q.id] = 1; } g.enter(r); }
   return g;
 }
 let s: Session;
-if (rest[0] === "new") s = { start: rest[1], log: [], calls: 0, since: 0, cleared: [] };
+if (rest[0] === "new") s = { start: rest[1], log: [], calls: 0, since: 0, cleared: [], before: rest[1].split(":")[4] ? (JSON.parse(readFileSync(rest[1].split(":")[4], "utf8")) as Session).solved : [] };
 else { if (!existsSync(file)) throw new Error("start with: new <room>"); s = JSON.parse(readFileSync(file, "utf8")) as Session; s.log.push([-1, 0], ...parse(arg)); s.calls++; }
 
-const g = start(s.start), total = s.log.reduce((a, [, n]) => a + n, 0), from = rest[0] === "new" ? 0 : s.since, strip: Fb[] = [];
+const g = start(s.start, s.before), total = s.log.reduce((a, [, n]) => a + n, 0), from = rest[0] === "new" ? 0 : s.since, strip: Fb[] = [];
 if (s.start !== "title") for (let i = 0; i < 330; i++) g.tick(0);   // past the name card
 const at = new Set([0, 1, 2, 3, 4, 5].map(i => from + Math.max(1, Math.round((total - from) * (i + 1) / 6)))), done: string[] = [];
 let t = 0, was = g.room.id;
@@ -49,6 +49,6 @@ for (const [k, n] of s.log) if (k < 0) { const q = g.night; if (q && think && !q
 const big = g.draw(), out = new Fb(768, 432 + 146, 0x101010);
 for (let y = 0; y < 432; y++) for (let x = 0; x < 768; x++) out.set(x, y, big.get(x >> 1, y >> 1));
 strip.slice(-6).forEach((f, q) => { for (let y = 0; y < 72; y++) for (let x = 0; x < 254; x++) out.set((q % 3) * 257 + x, 434 + Math.floor(q / 3) * 73 + y, f.get(Math.floor(x * 384 / 254), Math.floor(y * 3))); });
-s.since = total; s.cleared = done; writeFileSync(file, JSON.stringify(s)); png(out, file.replace(/\.json$/, ".png"), 1);
+s.since = total; s.solved = g.save.solved; s.cleared = done; writeFileSync(file, JSON.stringify(s)); png(out, file.replace(/\.json$/, ".png"), 1);
 const n = Object.values(g.save.notes).reduce((a, b) => ({ falls: a.falls + b.falls, lessons: a.lessons + b.lessons, hints: a.hints + b.hints, resets: a.resets + b.resets, undos: a.undos + b.undos }), { falls: 0, lessons: 0, hints: 0, resets: 0, undos: 0 });
 console.log(JSON.stringify({ screen: g.screen, showing: g.screen === "play" ? g.room.name : "", played: `${(total / 60).toFixed(0)}s`, moves: s.calls, cleared: done, ...n, picture: file.replace(/\.json$/, ".png") }));

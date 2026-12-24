@@ -3,8 +3,8 @@
 import type { Room } from "./levels.ts";
 
 /** A floor: also what it is made of, how long the shortest way takes (seconds), a hint, and the way that fetches the firefly. */
-export interface Floor extends Room { ideas: string[]; par: number; hint: string; bright?: string; swarm?: boolean }
-type Bare = Omit<Floor, "id" | "zone">;
+export interface Floor extends Room { kind: string; ideas: string[]; par: number; hint: string; bright?: string; swarm?: boolean }
+type Bare = Omit<Floor, "id" | "zone" | "kind">;
 type Rand = (a: number, b: number) => number;
 
 export function rng(seed: number) { let s = seed >>> 0 || 1; return () => { s = (s + 0x6d2b79f5) | 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
@@ -171,17 +171,29 @@ const LAST = KINDS.map(k => k.includes("relay") || k[0] === "again" || BIG.has(k
 /** Every fifth floor there is a landing. How many ideas each floor of a stretch has: up, a breath, up, the big one last. */
 export const STRETCH = 5;
 const PLAN = [[1, 2, 1, 2, 2], [2, 1, 3, 2, 3], [2, 3, 1, 3, 3], [3, 2, 3, 3, 3]];
+/** What a player would call the idea of a floor: where the button is, or the trick itself. Not the leg up, that has its own price. */
+const IDEA = KINDS.map(k => new Set(k.filter(x => x !== "/" && x !== "step" && x !== "tall").map(x => x.split("-")[0]))), AGAIN = 4;
 const ideasOf = (q: number) => KINDS[q].filter(x => x !== "/").join();
-const plans = new Map<number, number[]>();
+const plans = new Map<string, number[]>();
+/** A floor's kind, as it is written into the save. */
+export const kindOf = (q: number) => KINDS[q].join("+");
+/** How many solved floors a tower keeps in mind: about four climbs, then the first ones may come again. */
+export const MEMORY = 48;
+/** What a climber knows, floor by floor: a kind solved lately costs most, one with only known ideas less; and knowing the plain ideas brings the bigger ones down the tower. */
+function memory(known: string[]) {
+  const age = new Map<string, number>(), ideas = new Map<string, number>(), met = new Set<string>();
+  known.slice(-MEMORY).forEach((key, i, all) => { const fresh = 1 - (all.length - 1 - i) / MEMORY, k = key.split("+"), id = k.filter(x => x !== "/").join(); age.set(key, fresh); ideas.set(id, fresh); k.forEach(x => { if (x !== "/") met.add(x); }); });
+  return { lift: Math.min(8, Math.floor(met.size / 2)), cost: (q: number) => { const k = KINDS[q].filter(x => x !== "/"); return 30 * (age.get(kindOf(q)) ?? 0) + 14 * (ideas.get(k.join()) ?? 0) + (k.every(x => met.has(x)) ? 6 : 0); } };
+}
 /** Which kind each floor of this climb is: whatever has been used least, and has least in common with the last three. */
-function kinds(seed: number, n: number): number[] {
+function kinds(seed: number, n: number, known: string[] = []): number[] {
   if (plans.size > 200) plans.clear();
-  const list = plans.get(seed) ?? plans.set(seed, []).get(seed)!, r = rng(seed * 31 + 17); for (let i = 0; i < list.length; i++) r();
+  const key = `${seed}:${known.join()}`, know = memory(known), list = plans.get(key) ?? plans.set(key, []).get(key)!, r = rng(seed * 31 + 17); for (let i = 0; i < list.length; i++) r();
   for (let i = list.length; i <= n; i++) {
-    const want = PLAN[Math.min(PLAN.length - 1, Math.floor(i / STRETCH))][i % STRETCH], c = rng(Math.floor(r() * 1e9)); let best = 0, low = Infinity;
+    const want = PLAN[Math.min(PLAN.length - 1, Math.floor((i + know.lift) / STRETCH))][i % STRETCH], c = rng(Math.floor(r() * 1e9)); let best = 0, low = Infinity;
     KINDS.forEach((k, q) => {
-      const last = i % STRETCH === STRETCH - 1; if (FROM[q] > i || (last ? !LAST[q] || (i >= STRETCH && size(k) < 2) : size(k) !== want)) return;
-      let cost = c() * 14 + (i >= STRETCH && WHOLE[k[0]] ? -5 : 0) + (parts(q).has("boost") ? 5 : 0) + (k.includes("/") ? 3 : 0) + (parts(q).has("dance") ? 5 : 0) + (!last && LAST[q] ? 6 : 0); list.forEach((o, j) => { if (o === q) cost += DANCE.has(k[0]) && k[0] !== "lift" ? 14 : 20; if (o !== q && ideasOf(o) === ideasOf(q)) cost += 10; if (i - j <= 3) for (const x of parts(q)) if (x !== "/" && x !== "gate" && parts(o).has(x)) cost += 4 - (i - j); });
+      const last = i % STRETCH === STRETCH - 1; if (FROM[q] > i + know.lift || (last ? !LAST[q] || (i >= STRETCH && size(k) < 2) : size(k) !== want)) return;
+      let cost = c() * 14 + know.cost(q) + (i >= STRETCH && WHOLE[k[0]] ? -5 : 0) + (parts(q).has("boost") ? 5 : 0) + (k.includes("/") ? 3 : 0) + (parts(q).has("dance") ? 5 : 0) + (!last && LAST[q] ? 6 : 0); list.forEach((o, j) => { if (o === q) cost += DANCE.has(k[0]) && k[0] !== "lift" ? 14 : 20; if (o !== q && ideasOf(o) === ideasOf(q)) cost += 10; if (i - j < 10) for (const x of IDEA[q]) if (IDEA[o].has(x)) cost += AGAIN; if (i - j <= 3) for (const x of parts(q)) if (x !== "/" && x !== "gate" && parts(o).has(x)) cost += 4 - (i - j); });
       if (cost < low) { low = cost; best = q; }
     });
     list.push(best);
@@ -192,8 +204,8 @@ function kinds(seed: number, n: number): number[] {
 /** Which part of the building a stretch goes through. Every tower begins somewhere else. */
 export const zoneAt = (seed: number, n: number) => (Math.floor(n / STRETCH) + seed) % 6;
 /** The nth floor of a climb: always the same for the same seed. */
-export function floor(seed: number, n: number): Floor {
-  const f = make(kinds(seed, n)[n], (seed * 7919 + n * 104729) >>> 0, n);
+export function floor(seed: number, n: number, known: string[] = []): Floor {
+  const q = kinds(seed, n, known)[n], f = make(q, (seed * 7919 + n * 104729) >>> 0, Math.max(n, FROM[q]));   // brought down early, a kind is still built as large as where it belongs
   return { ...f, id: `n-${n}`, zone: zoneAt(seed, n) };
 }
 
@@ -215,12 +227,20 @@ function firefly(f: Bare, n: Rand, high: boolean): Bare {
   return { ...f, map, swarm: high, bright: `${c},${r} w ${high ? `J30 t20 w ${c},${r} J12 t30 g t14` : "t5 w"} * ${f.solution}` };
 }
 
+/** The door's frame is wider than its tile: against a wall it looks cut off, so it stands one step out where the floor allows it. */
+function doorOut(f: Bare): Bare {
+  const r = f.map.findIndex(m => m.includes("E")), m = f.map[r], c = m.indexOf("E"), d = m[c - 1] === "#" ? 1 : m[c + 1] === "#" ? -1 : 0;
+  if (!d || m[c + d] !== "." || m[c + 2 * d] !== "." || f.map[r + 1][c + d] !== "#" || f.map[r - 1][c + d] !== ".") return f;
+  const q = [...m]; q[c] = "."; q[c + d] = "E"; return { ...f, solution: f.solution.split(" ").map(x => x === `${c},${r}` ? `${c + d},${r}` : x).join(" "), map: f.map.map((x, i) => i === r ? q.join("") : x) };
+}
+
 export function make(kind: number, seed: number, n0 = 40): Floor {
   const n = between(rng(seed)), k = KINDS[kind], w = WHOLE[k[0]]; let f: Bare | null = null;
   if (w) { const m = w.make(n); f = { name: w.name, ideas: [w.name], map: m.b.g.map(q => q.join("")), solution: m.solution, par: 0, hint: w.hint }; }
   for (let i = 0; !f && i < 80; i++) try { f = build(k, n, n0); } catch { /* it came out too wide: measure again */ }
   if (!f) throw new Error(`can't build ${k.join(" ")}`);
   if (n(0, 1)) f = flip(f);
+  f = doorOut(f);
   if (n0 > 0 && n(0, 9) < 6) f = firefly(f, n, n0 >= STRETCH && n(0, 1) === 1);
-  return { id: `k${kind}`, zone: 0, ...f, par: parOf(k) };
+  return { id: `k${kind}`, kind: kindOf(kind), zone: 0, ...f, par: parOf(k) };
 }
