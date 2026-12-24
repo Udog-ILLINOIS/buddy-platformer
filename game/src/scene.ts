@@ -94,8 +94,11 @@ export class Scene {
     this.ghosts = this.ghosts.filter(g => --g.t > 0);
     // the path he would take now, worked out again only when something could have changed it
     if (w.mode === "wait" && !w.budDead && w.bud.ground) { if (this.pathT-- <= 0) { this.path = w.preview(); this.pathT = w.plats.length ? 6 : 12;
-      const e = this.path[this.path.length - 1], c = e && w.cell(Math.floor(e.x / T), Math.floor(e.y / T));   // where platforms swing, they can tell when a go would end on a button
-      if (c && "abd".includes(c) && w.plats.some(p => !p.sig) && !w.on(c)) this.bubble = { t: 14, s: "now!" }; } }
+      if (w.plats.some(p => !p.sig)) {   // where platforms swing, they can tell when a go would end on a button. it has to hold a moment longer than they say it: nobody presses at once
+        const hits = (v: World, path: { x: number; y: number }[]) => { const e = path[path.length - 1], c = e && v.cell(Math.floor(e.x / T), Math.floor(e.y / T)); return !!c && "abd".includes(c) && !v.on(c); };
+        const later = w.clone(); if (hits(w, this.path)) for (let i = 0; i < 16; i++) later.step(0);
+        if (hits(w, this.path) && hits(later, later.preview())) this.bubble = { t: 8, s: "now!" }; else if (this.bubble.s === "now!") this.bubble.t = 0;
+      } } }
     else { this.path = []; this.pathT = 4; }
     // motes in the air
     if (this.t % 9 === 0) {

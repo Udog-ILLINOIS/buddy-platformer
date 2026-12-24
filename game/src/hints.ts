@@ -68,14 +68,7 @@ export const COACH: Record<string, (w: World) => string | null> = {
     if (w.on("a")) return w.man.y < 150 ? "the red gate is open. go down to the bottom left." : w.man.x < 7 * 16 ? "the red gate is open. wait until the platform is right beside you, and just walk onto it." : null;
     if (w.man.y < 110 && w.man.x > 12 * 16 && w.man.x < 15 * 16) return "the blue glass stops only you. show them this ride: from the top left, press [watch], ride again, and keep holding right against the glass.";
     if (w.tape.length < 60) return "show them a ride: press [watch] beside a platform, walk onto it when it is close, ride, walk off, press [watch].";
-    return w.bud.y > 110 || w.bud.x > 5 * 16 ? "they know the ride. first go up to the top left, then press [watch] twice there." : "watch the upper platform. press [go] when it is as close as yours was when you walked on.";
-  },
-  "Same steps": w => {
-    if (!stuck(w) || w.mode === "go" || w.on("b")) return null;
-    if (w.mode === "watch") return w.bud.y > 128 ? "not from down here. press [watch], and go back up to the start first." : "they are watching. go right, let yourself fall, and walk on to the green door. then press [watch].";
-    if (w.bud.y > 128) return w.man.y > 128 ? "you are both down here. go back up: on the planks, then jump up through the amber." : "right here: press [watch] twice. they come up to you.";
-    if (w.tape.length < 90) return w.man.y > 128 ? "they can stay up there. go back up yourself: on the planks, then jump through the amber. show them the whole way from the start." : "right here: press [watch], go right, let yourself fall, walk on to the green door, press [watch].";
-    return "press [go]: the same steps, but they don't fall.";
+    return w.bud.y > 110 || w.bud.x > 5 * 16 ? "they know the ride. first go up to the top left, then press [watch] twice there." : "wait until they say 'now!', then press [go]. the platform has to be as close as yours was at your first step.";
   },
   "The cookie jar": w => {
     if (!stuck(w) || w.mode === "go" || w.on("a")) return null;
@@ -179,7 +172,7 @@ export const COACH: Record<string, (w: World) => string | null> = {
 };
 
 /** Rooms whose line follows what you do. The others are gone after a few seconds. */
-export const STAY = new Set(["Up and over", "The top shelf", "Stage door", "Dress rehearsal", "Ferry", "Break a leg", "Understudy", "Amber", "The other way round", "Watch me", "Leg up", "Keep up", "Wait for me", "Right on time", "The cookie jar", "Same steps", "Kite", "Gusts", "Up the clock", "Headwind"]);
+export const STAY = new Set(["Up and over", "The top shelf", "Stage door", "Dress rehearsal", "Ferry", "Break a leg", "Understudy", "Amber", "The other way round", "Watch me", "Leg up", "Keep up", "Wait for me", "Right on time", "The cookie jar", "Kite", "Gusts", "Up the clock", "Headwind"]);
 
 /** Rooms where calling them over is enough: no lesson needed. */
 export const CALLS = new Set(["Leg up", "Come up here"]);
@@ -198,8 +191,7 @@ export const HINTS: Record<string, string[]> = {
   "Break a leg": ["the way up is boarded shut, and the boards are rotten. they give way under anyone who walks on them.", "you can't get past the blue wall, but your twin can. show them a long walk to the right up there.", "go down again, climb to the ledge under the boards and press [go]. when they have walked over them, jump up through the hole."],
   "Dress rehearsal": ["the moves that take you over the block on the left take them up onto the amber one.", "far left: press [watch], jump over the block, walk to the edge of the amber, press [watch].", "press [watch] twice there, stand on their head, press [go]. when they are up on the amber block, jump for the ledge."],
   "Wait for me": ["the doors open in this order: red, green, yellow. once you are past the red door you can only press [go] once.", "a lesson is everything between your first move and your last, also standing still.", "start the lesson on the red button. walk to the green one, stand there for two seconds, then walk back to the yellow one. climb up, go through red, wait at green and press [go]."],
-  "Right on time": ["they remember the moves, not where the platform was.", "ride the lower platform across while they watch, and walk on until the red gate. then call them on the top left.", "look where the upper platform is. press [go] when it is as close as yours was when you began to show."],
-  "Same steps": ["same steps, but they won't fall where you fall.", "down there you can't show them anything useful: they would come down to you. where do they have to start?", "at the very start, on the left: press [watch], hold right, fall through the amber, walk on to the green door, press [watch]. then press [go]."],
+  "Right on time": ["they remember the moves, not where the platform was.", "ride the lower platform across while they watch, and walk on until the red gate. a lesson starts with your first step: waiting before it doesn't count. then call them on the top left.", "look where your platform was when you took your first step. press [go] when the upper one is just as close to them. they say 'now!' when it fits."],
   "The cookie jar": ["they need a step to get up there, and there is none. what about you?", "on the left, show them the whole climb: [watch], onto the block, onto the ledge, [watch].", "call them on the right, as far from the amber as you started from the wooden ledge. then stand where the block would be and press [go]."],
   "Up the clock": ["the amber steps zigzag like the wooden ones. ride them up.", "press [watch] before the wooden steps, climb right and then left, press [watch].", "call them with [watch] twice before the amber steps. stand on their head and press [go], twice."],
   "Let go": ["with the wind blowing you can't get down to the door. without it you can't get over the wall.", "let them hold the wind until you are over the wall.", "then make them leave the button: press [go] again, or call them. you will fall to the door."],
