@@ -79,7 +79,7 @@ export class Film {
   get shot() { return this.shots[this.i]; }
   go(i: number) {
     this.i = i; this.t = 0; const s = this.shot;
-    this.cues = [...(s.snd ?? []).map(([a, k, q]): [number, string, number] => [a, k, q ?? 1]), ...(s.cast ?? []).flatMap(c => falls(c, s.dur).map((f): [number, string, number] => [f.t, f.foot === 2 ? "land" : "step", c.who ? 0.7 : 1])), ...notesFor(this.name, s.name).map((n): [number, string, number] => [n.t, `@${n.voice} ${n.m}`, n.vol])]; this.actors = (s.cast ?? []).map(c => new Actor(c.who, c.mem ?? 0, c.grown ? GROWN[c.who] : undefined)); (s.cast ?? []).forEach((c, i) => { if (c.small) { this.actors[i].tk = 0.84; this.actors[i].lk = 0.86; } }); this.pose(0, 0);
+    this.cues = [...(s.snd ?? []).map(([a, k, q]): [number, string, number] => [a, k, q ?? 1]), ...(s.cast ?? []).flatMap(c => falls(c, s.dur).map((f): [number, string, number] => [f.t, f.foot === 2 ? "land" : "step", c.who ? 0.7 : 1])), ...notesFor(this.name, s.name).map((n): [number, string, number] => [n.t, `@${n.voice} ${n.m}`, n.vol])]; this.actors = (s.cast ?? []).map(c => new Actor(c.who, c.mem ?? 0, c.grown ? GROWN[c.who] : undefined)); (s.cast ?? []).forEach((c, i) => { if (c.small) { this.actors[i].tk = 0.72; this.actors[i].lk = 0.74; } }); this.pose(0, 0);
     this.locked = typeof s.cam !== "function"; this.drawn = -1; if (this.locked) this.ground(0);
   }
   private wind(c: Part, t: number): V { return !c.wind ? [0, 0, 0] : typeof c.wind === "function" ? c.wind(t) : c.wind; }
