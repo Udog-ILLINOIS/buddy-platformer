@@ -9,7 +9,7 @@ import { amberEdges, moonlight, drawFirefly, drawHud, drawLanding, drawOver, str
 import { TALK, ROOF, type Line } from "./story.ts";
 import { HINTS, HOW, COACH, STAY, cue } from "./hints.ts";
 import { Scene, VW, VH, LOOKS, paintBack, rich, richW, wrap } from "./scene.ts";
-import { T, World, LEFT, RIGHT, JUMP, DOWN, USE } from "./sim.ts";
+import { World, LEFT, RIGHT, JUMP, DOWN, USE } from "./sim.ts";
 import { fresh, type Save, type Note } from "./save.ts";
 import { PHOTOS, photo, print, PW, PH } from "./photos.ts";
 
@@ -229,7 +229,7 @@ export class Game {
     if (w.man.ground && Math.abs(w.man.vx) > 1 && this.roomTime % 14 === 0) this.host.sfx("step");
     if (this.night && !this.night.offer) {
       const n = this.night, was = n.kept.length; if (w.ev.some(e => e.t === "shrug")) this.toast = { t: 150, s: "you have not shown them anything on this floor yet", star: false };
-      const at = (b: { x: number; y: number }) => w.level.map[Math.floor((b.y + 7) / T)]?.[Math.floor((b.x + 5) / T)];
+      const at = (b: { x: number; y: number }) => w.level.map[(b.y + 7) >> 4]?.[(b.x + 5) >> 4];
       if (w.mode === "wait" && !this.toast.t && w.bud.ground && at(w.bud) === "E" && at(w.man) !== "E") this.toast = { t: 150, s: "they wait at the door. it opens when you get there", star: false };
       for (const e of w.ev) if (e.t === "light" && !n.lit) { n.lit = true; firefly(n, (this.room as Floor).swarm); const more = NIGHT.three - n.caught; if (n.caught - ((this.room as Floor).swarm ? 3 : 1) < NIGHT.three) this.toast = { t: 150, s: more <= 0 ? "three fireflies: more gifts at the next landing" : `a firefly. ${more === 1 ? "one" : "two"} more, and there are more gifts at the next landing`, star: true }; this.host.sfx("star"); s.burst(e.x, e.y, 14, 0xffe08a, 1.4, -0.01, 34); }
       if (!w.done && !this.slide) {
