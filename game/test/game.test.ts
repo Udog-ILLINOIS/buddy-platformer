@@ -12,30 +12,32 @@ import { Player } from "./solver.ts";
 
 const cuts: string[] = [];
 let stored: Save | null = null;
-const host: Host = { save: s => { stored = structuredClone(s); }, sfx() {}, volumes() {}, keyName: a => a[0], rebind(_a, d) { d(); }, fullscreen() {}, copy: async () => true, cutscene(n, d) { cuts.push(n); d(); } };
+const host: Host = { save: s => { stored = structuredClone(s); }, sfx() {}, volumes() {}, keyName: a => a[0], rebind(_a, d) { d(); }, fullscreen() {}, copy: async () => true };
 const tap = (g: Game, k: number) => { g.tick(k); g.tick(0); };
+/** If a film is running: note which, see that a tap does not end it, and hold a key to skip it. */
+const skipFilm = (g: Game) => { if (!g.film) return; cuts.push(g.film.name); for (let i = 0; i < 5; i++) tap(g, OK); assert.ok(g.film, "a tap must not skip"); g.draw(); for (let i = 0; i < 60 && g.film; i++) g.tick(OK); assert.equal(g.film, null, "holding skips"); g.tick(0); };
 
 test("start to ending, through the real menus", () => {
   const g = new Game(fresh(), host); g.draw();
-  tap(g, OK);
+  tap(g, OK); skipFilm(g);
   assert.equal(g.screen, "play"); assert.deepEqual(cuts, ["intro"]);
   for (const r of ROOMS.slice(0, -1)) {
     assert.equal(g.room.id, r.id);
     const log = new Player(r).play(r.solution).log;
-    for (let guard = 0; g.room === r && guard < log.length + 160; guard++) g.tick(log[g.w.frame] ?? 0);
-    assert.notEqual(g.room.id, r.id, `stuck in ${r.id}`); g.draw();
+    for (let guard = 0; g.room === r && guard < log.length + 160 && !g.film; guard++) g.tick(log[g.w.frame] ?? 0);
+    skipFilm(g); assert.notEqual(g.room.id, r.id, `stuck in ${r.id}`); g.draw();
   }
   assert.ok(g.room.roof);
   for (let i = 0; i < 320; i++) g.tick(0);
   g.draw(); tap(g, USE);
-  for (let i = 0; i < 640; i++) { g.tick(0); if (i % 60 === 0) g.draw(); }
+  for (let i = 0; i < 640; i++) { if (g.film) skipFilm(g); g.tick(0); if (i % 60 === 0) g.draw(); }
   assert.equal(g.screen, "end"); assert.ok(stored!.finished); assert.deepEqual(cuts, ["intro", "halfway", "ending"]);
   assert.equal(Object.keys(stored!.cleared).length, ROOMS.length);
   tap(g, OK); assert.equal(g.screen, "title");
 });
 
 test("pause, skip a room, settings and back", () => {
-  const g = new Game(fresh(), host); tap(g, OK); for (let i = 0; i < 60; i++) g.tick(0);
+  const g = new Game(fresh(), host); tap(g, OK); skipFilm(g); for (let i = 0; i < 60; i++) g.tick(0);
   tap(g, PAUSE); assert.equal(g.screen, "pause"); g.draw();
   tap(g, DOWN); tap(g, DOWN); tap(g, OK); assert.equal(g.room.id, "1-2"); assert.equal(stored!.cleared["1-1"], undefined);
   for (let i = 0; i < 60; i++) g.tick(0);
@@ -45,7 +47,7 @@ test("pause, skip a room, settings and back", () => {
 });
 
 test("holding a key through a change of screen does nothing twice", () => {
-  const g = new Game(fresh(), host); tap(g, OK); for (let i = 0; i < 60; i++) g.tick(0);
+  const g = new Game(fresh(), host); tap(g, OK); skipFilm(g); for (let i = 0; i < 60; i++) g.tick(0);
   for (let i = 0; i < 5; i++) g.tick(g.screen === "play" ? PAUSE : BACK);   // the same Esc key, held
   assert.equal(g.screen, "pause"); g.tick(0); tap(g, BACK); assert.equal(g.screen, "play");
 });

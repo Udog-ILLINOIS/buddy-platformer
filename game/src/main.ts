@@ -3,7 +3,6 @@ import { Game, UP, OK, BACK, RESTART, PAUSE, HINT, UNDO, type Host } from "./gam
 import { VW, VH } from "./scene.ts";
 import { Sound } from "./audio.ts";
 import { read } from "./save.ts";
-import { CUTSCENES } from "./cutscenes.ts";
 import { LEFT, RIGHT, JUMP, DOWN, USE, WATCH, GO } from "./sim.ts";
 
 const KEY = "buddy-save-1";
@@ -13,7 +12,7 @@ const canvas = document.getElementById("game") as HTMLCanvasElement, cx = canvas
 const img = cx.createImageData(VW, VH), out = new Uint32Array(img.data.buffer);
 
 const down = new Set<string>(), tapped = new Set<string>();   // tapped: pressed and let go between two frames still counts
-let rebinding: { action: string; done: () => void } | null = null, pad = false, video: HTMLVideoElement | null = null;
+let rebinding: { action: string; done: () => void } | null = null, pad = false;
 const NAMES: Record<string, string> = { Space: "space", ArrowLeft: "left", ArrowRight: "right", ArrowUp: "up", ArrowDown: "down", Escape: "esc", ShiftLeft: "shift", ShiftRight: "shift", Enter: "enter", Comma: ",", Period: ".", Slash: "/", Semicolon: "semi", Quote: "'" };
 const nice = (code: string) => NAMES[code] ?? code.replace(/^Key|^Digit/, "");
 const PADNAMES: Record<string, string> = { left: "<", right: ">", down: "down", jump: "A", watch: "X", go: "B", use: "Y", restart: "back", hint: "LB", undo: "LT", pause: "start" };
@@ -29,20 +28,13 @@ const host: Host = {
     try { await navigator.clipboard.writeText(s); return true; } catch { /* a page opened from disk may not be allowed to: the old way */ }
     const a = document.createElement("textarea"); a.value = s; document.body.append(a); a.select(); let ok = false; try { ok = document.execCommand("copy"); } catch { /* no */ } a.remove(); canvas.focus(); return ok;
   },
-  cutscene: (name, done) => {
-    const src = CUTSCENES[name];
-    if (!src) { done(); return; }
-    const v = video = document.createElement("video"); v.src = src; v.autoplay = true; v.playsInline = true;
-    const end = () => { if (video !== v) return; video = null; v.remove(); down.clear(); done(); };
-    v.onended = end; v.onerror = end; v.onclick = end; document.body.append(v); void v.play().catch(end);
-  },
+  film: (k, vol) => sound.film(k, vol),
 };
 sound.setVolumes(save.settings.music, save.settings.effects);
 const game = new Game(save, host);
 
 addEventListener("keydown", e => {
   sound.start();
-  if (video) { if (!e.repeat) video.onended?.(new Event("ended")); e.preventDefault(); return; }
   if (rebinding) {
     e.preventDefault();
     if (e.code !== "Escape") {
@@ -89,7 +81,7 @@ if (matchMedia("(pointer: coarse)").matches) {
   const box = document.getElementById("touch")!; box.style.display = "block";
   for (const [label, code, css] of [["\u25c0", "ArrowLeft", "left:14px;bottom:20px"], ["\u25b6", "ArrowRight", "left:88px;bottom:20px"], ["\u25bc", "ArrowDown", "left:51px;bottom:92px"], ["jump", "Space", "right:14px;bottom:20px"], ["watch", "KeyX", "right:88px;bottom:20px"], ["go", "KeyC", "right:14px;bottom:92px"], ["wave", "KeyV", "right:88px;bottom:92px"], ["hint", "KeyH", "right:88px;top:12px"], ["undo", "KeyU", "right:164px;top:12px"], ["II", "Escape", "right:14px;top:12px"]]) {
     const el = document.createElement("button"); el.textContent = label; el.style.cssText = css;
-    const on = (e: Event) => { e.preventDefault(); sound.start(); if (video) { video.onended?.(new Event("ended")); return; } down.add(code); tapped.add(code); }, off = () => down.delete(code);
+    const on = (e: Event) => { e.preventDefault(); sound.start(); down.add(code); tapped.add(code); }, off = () => down.delete(code);
     el.addEventListener("pointerdown", on); el.addEventListener("pointerup", off); el.addEventListener("pointercancel", off); el.addEventListener("pointerleave", off); box.append(el);
   }
 }
@@ -106,7 +98,7 @@ function loop(now: number) {
   requestAnimationFrame(loop);
   acc += Math.min(100, now - last) * save.settings.speed; last = now;
   if (acc < 1000 / 60 - 0.5) return;
-  while (acc >= 1000 / 60 - 0.5) { game.tick(video ? 0 : held()); acc -= 1000 / 60; }
+  while (acc >= 1000 / 60 - 0.5) { game.tick(held()); acc -= 1000 / 60; }
   acc = Math.max(0, acc);
   sound.tick(game.zone, game.screen === "play" && game.w.mode === "go");
   const p = game.draw().p;

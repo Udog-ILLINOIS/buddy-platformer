@@ -48,11 +48,21 @@ export const SFX: Record<string, () => Float32Array> = {
   pat: () => notes([[0, 784], [0.06, 988], [0.14, 1175]], sine, 9, 0.5),
   rewind: () => { let l = 0; return render(0.07, t => { l += (noise() - l) * 0.3; return (l * 0.6 + sine(t * (900 - t * 6000)) * 0.4) * Math.exp(-t * 40); }); },
   star: () => notes([[0, 1047], [0.07, 1319], [0.14, 1568]], tri, 8, 0.7),
-  wave: () => notes([[0, 880], [0.12, 880]], sine, 16, 0.3),
+  wave: () => notes([[0, 1047], [0.12, 880], [0.24, 1047], [0.36, 880]], sine, 13, 0.7),   // the family's four notes (see cine/score.ts)
+  paper: () => { let l = 0; return render(0.4, t => { l += (noise() - l) * 0.55; return l * 0.8 * Math.sin(Math.min(1, t / 0.4) * 3.14) * (0.6 + 0.4 * Math.sin(t * 90)); }); },
+  door: () => { let l = 0, p = 0; return render(0.8, t => { p += (130 + 60 * Math.sin(t * 9) + 40 * t) / SR; l += (noise() - l) * 0.06; return (tri(p) * 0.16 * Math.min(1, t * 6) * Math.exp(-t * 3)) + l * 1.6 * Math.exp(-t * 14); }); },
+  flap: () => { let l = 0; return render(0.35, t => { l += (noise() - l) * 0.22; return l * 1.4 * Math.exp(-((t * 9) % 1) * 5) * Math.exp(-t * 4); }); },
+  pencil: () => { let l = 0; return render(0.2, t => { const n = noise(); l += (n - l) * 0.7; return (n - l) * 0.9 * Math.min(1, t * 40) * Math.exp(-t * 12) * (0.6 + 0.4 * Math.sin(t * 160)); }); },
+  laugh: () => { let p = 0; return render(0.75, t => { const k = (t * 6.5) % 1; p += (620 - 170 * k - 90 * t) / SR; return (sine(p) + 0.35 * sine(p * 2)) * Math.exp(-k * 4) * Math.min(1, k * 14) * Math.exp(-t * 2.2) * 0.8; }); },
+  laugh2: () => { let p = 0; return render(0.75, t => { const k = (t * 6) % 1; p += (500 - 140 * k - 70 * t) / SR; return (tri(p) * 0.8 + 0.25 * sine(p * 2)) * Math.exp(-k * 4) * Math.min(1, k * 14) * Math.exp(-t * 2.2) * 0.8; }); },
+  rain: () => { let l = 0, h = 0; return render(5, () => { const n = noise(); l += (n - l) * 0.35; h += (l - h) * 0.03; return (l - h) * 0.55 + (Math.random() < 0.0012 ? noise() * 0.5 : 0); }); },
+  gust: () => { let l = 0, m = 0; return render(6, t => { const c = 0.02 + 0.025 * (1 + Math.sin(t * 6.2832 / 3)) + 0.012 * Math.sin(t * 6.2832 / 1.2); l += (noise() - l) * c; m += (l - m) * 0.5; return m * 3.2 * (0.55 + 0.45 * Math.sin(t * 6.2832 / 3)); }); },
+  breeze: () => { let l = 0; return render(6, t => { l += (noise() - l) * 0.02; return l * 2.6 * (0.6 + 0.4 * Math.sin(t * 6.2832 / 6)); }); },
   menu: () => notes([[0, 660]], tri, 30, 0.1), pick: () => notes([[0, 660], [0.06, 990]], tri, 18, 0.2),
   reveal: () => notes([[0, 1175]], sine, 16, 0.2), no: () => notes([[0, 247]], tri, 14, 0.2),
 };
-const GAIN: Record<string, number> = { step: 0.12, land: 0.35, jump: 0.2, jump1: 0.16, wind: 0.9, press: 0.42, release: 0.45, die: 0.4, memory: 0.24, menu: 0.2, rewind: 0.16, star: 0.22 };
+const GAIN: Record<string, number> = { step: 0.12, land: 0.35, jump: 0.2, jump1: 0.16, wind: 0.9, press: 0.42, release: 0.45, die: 0.4, memory: 0.24, menu: 0.2, rewind: 0.16, star: 0.22, paper: 0.35, door: 0.5, flap: 0.4, pencil: 0.35, laugh: 0.2, laugh2: 0.2 };
+const AIR: Record<string, number> = { rain: 0.16, gust: 0.3, breeze: 0.22 };   // these go on until the next one
 
 // per zone: beat length, key, chords (scale steps from the key) and the phrase he plays: [beat, step]
 interface Song { bpm: number; key: number; scale: number[]; chords: number[]; phrases: [number, number][][]; tick: number }
@@ -93,6 +103,18 @@ export class Sound {
     if (who === 1 && k === "jump") k = "jump1";
     const vary = k === "jump" || k === "jump1" || k === "land" || k === "step" ? 0.94 + Math.random() * 0.12 : 1;
     this.play(k, this.ctx.currentTime, vary, (GAIN[k] ?? 0.32) * (who === 1 ? 0.75 : 1), this.fx, pan);
+  }
+  private airs = new Map<string, GainNode>();
+  /** One sound, note or weather of a film. "" ends them all. */
+  film(k: string, vol: number) {
+    const c = this.ctx; if (!c) return;
+    const hush = (but: string) => { for (const [n, g] of this.airs) if (n !== but) g.gain.setTargetAtTime(0, c.currentTime, 0.25); };
+    if (k === "") { hush(""); return; }
+    if (k[0] === "@") { const [voice, m] = k.slice(1).split(" "); this.play(voice, c.currentTime, 2 ** ((+m - 60) / 12), vol, voice === "bud" ? this.mus : this.mus, voice === "bud" ? 0.3 : voice === "you" ? -0.3 : 0); if (voice !== "bass") this.play(voice, c.currentTime, 2 ** ((+m - 60) / 12), vol * 0.35, this.echo, 0); return; }
+    if (AIR[k] === undefined) { this.play(k, c.currentTime, k === "step" ? 0.9 + Math.random() * 0.2 : 1, (GAIN[k] ?? 0.32) * vol, this.fx); return; }
+    hush(k); let g = this.airs.get(k);
+    if (!g) { g = c.createGain(); g.gain.value = 0; g.connect(this.fx); const s = c.createBufferSource(); s.buffer = this.buf.get(k)!; s.loop = true; s.loopStart = 0.01; s.loopEnd = s.buffer.duration - 0.012; s.connect(g); s.start(); this.airs.set(k, g); }
+    g.gain.setTargetAtTime(AIR[k] * vol, c.currentTime, 0.2);
   }
   /** Keep the music a little ahead. Call every frame. */
   tick(zone: number, performing: boolean) {

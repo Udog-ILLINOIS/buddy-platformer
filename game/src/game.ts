@@ -9,12 +9,14 @@ import { HINTS, HOW, COACH, STAY, cue } from "./hints.ts";
 import { Scene, VW, VH, LOOKS, paintBack, rich, richW, wrap } from "./scene.ts";
 import { World, LEFT, RIGHT, JUMP, DOWN, USE } from "./sim.ts";
 import { fresh, type Save, type Note } from "./save.ts";
+import { Film } from "./cine/film.ts";
+import { FILMS } from "./cine/films.ts";
 import { PHOTOS, photo, print, PW, PH } from "./photos.ts";
 
 export interface Host {
   save(s: Save): void; sfx(k: string, who?: number, pan?: number): void; volumes(m: number, e: number): void;
   keyName(action: string): string; rebind(action: string, done: () => void): void; fullscreen(): void; copy(s: string): Promise<boolean>;
-  cutscene(name: "intro" | "halfway" | "ending", done: () => void): void;
+  film?(k: string, vol: number): void;   // a sound or note of a film; "" = the film is over
 }
 interface Item { label: string; value?: () => string; act?: () => void; side?: (d: number) => void; off?: boolean }
 export const UP = 1 << 10, OK = 1 << 11, BACK = 1 << 12, RESTART = 1 << 13, PAUSE = 1 << 14, HINT = 1 << 15, UNDO = 1 << 16;   // menu keys, beside the world's own
@@ -91,7 +93,13 @@ export class Game {
     if (next.zone === 3 && this.room.zone === 2) { this.play("halfway", () => this.enter(next)); return; }
     this.enter(next, true);
   }
-  private play(name: "intro" | "halfway" | "ending", then: () => void) { this.screen = "cut"; this.zone = -1; this.host.cutscene(name, then); }
+  film: Film | null = null; private then: () => void = () => {}; skip = 0;
+  /** Show a film, then go on. Holding any key for most of a second skips it; a tap never does. */
+  play(name: keyof typeof FILMS, then: () => void) { this.screen = "cut"; this.zone = -1; this.skip = 0; this.then = then; this.film = new Film(FILMS[name], name); this.film.onSound = (k, vol = 1) => this.host.film?.(k, vol); }
+  private filmTick(keys: number) {
+    const f = this.film!; f.tick(); this.skip = keys ? this.skip + 1 : Math.max(0, this.skip - 3);
+    if (f.done || this.skip > 50) { this.film = null; this.host.film?.("", 0); this.then(); }
+  }
   private finish() {
     this.save.finished = true; this.save.at = "1-1"; this.host.save(this.save);
     this.play("ending", () => { this.screen = "end"; this.endT = 0; this.zone = 5; });
@@ -169,7 +177,9 @@ export class Game {
     const press = keys & ~this.prev, was = this.screen; this.prev = keys;
     if (this.screen === "play") this.playTick(keys, press);
     else if (this.screen === "end") { this.endT++; if (this.endT > 200 && press & (OK | BACK | JUMP)) this.toTitle(); }
-    else if (this.screen !== "cut") this.menu(press);
+    else if (this.screen === "cut") { if (this.film) this.filmTick(this.filmFresh ? keys : 0); if (!keys) this.filmFresh = true; }
+    else this.menu(press);
+    if (this.screen !== was) { this.filmFresh = !keys; }
     if (this.screen !== was) this.prev = ~0;   // a key still held from the last screen means nothing on this one
   }
   private playTick(keys: number, press: number) {
@@ -210,6 +220,7 @@ export class Game {
     if (w.done) { if (this.night) this.leave(); else {   // nobody goes through alone: your twin comes to you first, from wherever they are
       this.outLen = this.out = this.room.follow || Math.hypot(w.man.x - w.bud.x, w.man.y - w.bud.y) < 28 ? 44 : 72; this.toast.t = 0; this.talk = null; if (this.out > 44) this.host.sfx("here"); } }
   }
+  private filmFresh = false;   // the key that started the film must be let go before it can skip it
   slip = 0; talk: { n: number; t: number } | null = null;
   /** Held: time runs backwards at double speed, for both of you, lesson and all. */
   private rewind(keys: number, press: number) {
@@ -234,7 +245,7 @@ export class Game {
     const fb = this.fb;
     switch (this.screen) {
       case "play": case "pause": case "nightover": this.drawPlay(); break;
-      case "cut": fb.rect(0, 0, VW, VH, 0x0a0810); break;
+      case "cut": if (this.film) { fb.copy(this.film.draw()); if (this.skip > 6) { const s = "hold to skip", x = VW - 14 - textW(s); text(fb, s, x, VH - 12, PAPER); fb.rect(x, VH - 5, Math.round(textW(s) * Math.min(1, this.skip / 50)), 1, 0xffc070); } } else fb.rect(0, 0, VW, VH, 0x0a0810); break;
       case "end": this.drawEnd(); break;
       case "rooms": this.drawRooms(); break;
       case "photos": this.drawPhotos(); break;

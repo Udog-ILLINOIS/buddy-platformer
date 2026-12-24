@@ -16,7 +16,7 @@ import { png } from "./png.ts";
 const [file, ...rest] = process.argv.slice(2), arg = rest.join(" ");
 interface Session { start: string; log: [number, number][]; calls: number; since: number; cleared: string[] }
 const KEYS: Record<string, string> = { left: "A", right: "D", down: "S", jump: "space", watch: "J", go: "K", use: "L", restart: "R", hint: "H", undo: "U", pause: "esc" };
-const host: Host = { save() {}, sfx() {}, volumes() {}, keyName: a => KEYS[a] ?? "?", rebind() {}, fullscreen() {}, copy: async () => false, cutscene: (_n, done) => done() };
+const host: Host = { save() {}, sfx() {}, volumes() {}, keyName: a => KEYS[a] ?? "?", rebind() {}, fullscreen() {}, copy: async () => false };
 const HOLD: Record<string, number> = { L: LEFT, R: RIGHT, J: JUMP, D: DOWN, ".": 0, U: UNDO, Y: UP };
 const TAP: Record<string, number> = { W: WATCH, G: GO, H: HINT, X: RESTART, V: USE, O: OK, E: PAUSE };
 function parse(s: string): [number, number][] {
@@ -41,7 +41,7 @@ if (s.start !== "title") for (let i = 0; i < 330; i++) g.tick(0);   // past the 
 const at = new Set([0, 1, 2, 3, 4, 5].map(i => from + Math.max(1, Math.round((total - from) * (i + 1) / 6)))), done: string[] = [];
 let t = 0, was = g.room.id;
 for (const [k, n] of s.log) for (let i = 0; i < n; i++) {
-  g.tick(k); t++; if (g.room.id !== was) { done.push(`${was} at ${(t / 60).toFixed(0)}s`); was = g.room.id; }
+  g.tick(k); t++; if (g.film) g.film.done = true; if (g.room.id !== was) { done.push(`${was} at ${(t / 60).toFixed(0)}s`); was = g.room.id; }
   if (at.has(t)) { const f = new Fb(384, 216, 0); f.copy(g.draw()); strip.push(f); }
 }
 const big = g.draw(), out = new Fb(768, 432 + 146, 0x101010);
