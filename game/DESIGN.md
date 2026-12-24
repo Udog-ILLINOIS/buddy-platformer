@@ -46,6 +46,8 @@ a gap meant to stop you is at least 6 tiles, a wall at least 3 (6 with a jump fr
 - *Advice has to work.* The help said "jump, and hold right" in Ferry for hours, and that jump never once arrived. Whatever a room tells you to do
   is now tried out by a test, from many places and with slow hands (`test/advice.test.ts`).
 - *Help says where first, then what,* looks whether the lesson can work before it promises anything, and only speaks to somebody who is stuck.
+  Once it has begun it goes on until the door: falling silent halfway through its own instructions cost a player the room.
+- *Where they will end up is the main tool,* so the line and the figure at its end are drawn over the dark, and the figure looks like the twin.
 - *What counts has to be visible.* Waiting is part of a lesson, so the strip of moves draws it.
 - *No corner you can't get out of.* `tools/measure/rooms-deadends.ts` looks for them.
 - *One room, one use of the rule.* What each asks, in a few words: stay there for me (Watch me), be my step (Leg up), do the whole trip (Up and over),
