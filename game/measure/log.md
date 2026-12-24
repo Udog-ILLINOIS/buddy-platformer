@@ -469,3 +469,5 @@ Floors 5 and 6 were not played by weak players in the last rounds. Strong player
 | 24 Dec 09:42 | Mirror stair | the fourth [go] was never needed: the door ledge is in reach from the third step | "four times" | three; hint, help and solution changed | tested |
 | 24 Dec 09:42 | There and back | first button one tile closer, so the walk back always reaches the second | 87 | 89, no dead ends (12 of 12) | kept |
 | 24 Dec 09:42 | One more thing | a climb with short jumps carries you over but is then 2 px too low from your head | found out only at the very end | the help tries it out first and asks for longer jumps | tested |
+| 24 Dec 09:46 | rooms | weak player H: Gusts in 13 commands, 1-2, 1-5, 2-1 cleared, After you not; interest 7 | | | |
+| 24 Dec 09:46 | hint key | H pressed it again and general hints 2 and 3 lay over the right live help for 13 of 23 seconds | hint 1, live, 2, 3 | hint 1, live, 2, live, 3, live: every second press is help for your spot. An open hint still never closes on somebody who only reads | tested; After you again with a new player |

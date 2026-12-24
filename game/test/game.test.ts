@@ -104,7 +104,7 @@ test("every room but the roof has hints, all of them fit and use real keys", () 
   for (const r of ROOMS) {
     if (r.roof) continue;
     const n = HINTS[r.name]?.length; assert.ok(n, r.name);
-    g.enter(r); for (let i = 1; i <= n; i++) { tap(g, HINT); if (i === 2 && !g.hint) { g.draw(); tap(g, HINT); } assert.equal(g.hint, i); g.draw(); }
+    g.enter(r); for (let i = 1; i <= n; i++) { tap(g, HINT); if (!g.hint) { g.draw(); tap(g, HINT); } assert.equal(g.hint, i); g.draw(); }
     tap(g, HINT); assert.equal(g.hint, 0);
   }
 });
@@ -146,7 +146,7 @@ test("a save from before rooms were replaced goes on at the same floor", () => {
 test("an open hint makes room for the help that knows where you are, and comes back when asked", () => {
   const g = new Game(fresh(), host), r = ROOMS.find(q => q.name === "Headwind")!; g.enter(r); for (let i = 0; i < 400; i++) g.tick(0);
   tap(g, HINT); assert.equal(g.hint, 1); tap(g, HINT); assert.equal(g.hint, 0, "help for this very spot"); assert.ok(COACH.Headwind(g.w)); tap(g, HINT); assert.equal(g.hint, 2); for (let i = 0; i < 2000; i++) g.tick(0); assert.equal(g.hint, 2, "reading takes as long as it takes");
-  for (let i = 0; i < 1000 && g.hint; i++) g.tick(i % 60 < 30 ? 1 : 2); assert.equal(g.hint, 0); g.draw(); tap(g, HINT); assert.equal(g.hint, 2); tap(g, HINT); assert.equal(g.hint, 3); tap(g, HINT); assert.equal(g.hint, 0); tap(g, HINT); assert.equal(g.hint, 1);
+  for (let i = 0; i < 1000 && g.hint; i++) g.tick(i % 60 < 30 ? 1 : 2); assert.equal(g.hint, 0); g.draw(); tap(g, HINT); assert.equal(g.hint, 2); tap(g, HINT); assert.equal(g.hint, 0, "and back to this spot"); tap(g, HINT); assert.equal(g.hint, 3); tap(g, HINT); assert.equal(g.hint, 0); tap(g, HINT); assert.equal(g.hint, 3);
 });
 
 test("on the roof only the wave is left, and it says so", () => {
