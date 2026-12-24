@@ -297,7 +297,8 @@ export class Scene {
       this.strip(w.rec, w.rec.length, k > 0.75);
     } else {
       if (this.bubble.t) { const s = this.bubble.s, ww = textW(s) + 6; fb.rect(x - ww / 2, y - 6, ww, 9, INK); fb.rect(x - ww / 2 + 1, y - 5, ww - 2, 7, 0xfff4e0); textC(fb, s, x, y - 4, INK); }
-      if (w.tape.length && w.mode !== "follow") this.strip(w.tape, w.mode === "go" ? w.pos : -1, false);
+      const up = [w.man, w.bud].some(b => b.y < 40 && Math.abs(b.x - VW / 2) < 90);   // somebody flies up there: they matter more than the strip
+      if (w.tape.length && w.mode !== "follow" && !up) this.strip(w.tape, w.mode === "go" ? w.pos : -1, false);
     }
     if (w.flip && w.mode === "go") { fb.rect(x - 5, y + 1, 10, 1, 0xe8e0ff); fb.set(x - 4, y, 0xe8e0ff); fb.set(x - 4, y + 2, 0xe8e0ff); fb.set(x + 3, y, 0xe8e0ff); fb.set(x + 3, y + 2, 0xe8e0ff); }
   }
