@@ -59,6 +59,7 @@ export const COACH: Record<string, (w: World) => string | null> = {
   "Right on time": w => {
     if (!stuck(w) || w.mode !== "wait") return null;
     if (w.on("a")) return w.man.y < 150 ? "the red gate is open. go down to the bottom left." : w.man.x < 7 * 16 ? "the red gate is open. wait until the platform is right beside you, and just walk onto it." : null;
+    if (w.man.y < 110 && w.man.x > 12 * 16 && w.man.x < 15 * 16) return "the blue glass stops only you. show them this ride: from the top left, press [watch], ride again, and keep holding right against the glass.";
     if (w.tape.length < 60) return "show them a ride: press [watch] beside a platform, walk onto it when it is close, ride, walk off, press [watch].";
     return w.bud.y > 110 || w.bud.x > 5 * 16 ? "they know the ride. first go up to the top left, then press [watch] twice there." : "watch the upper platform. press [go] when it is as close as yours was when you walked on.";
   },
@@ -66,14 +67,14 @@ export const COACH: Record<string, (w: World) => string | null> = {
     if (!stuck(w) || w.mode === "go" || w.on("a")) return null;
     if (called(w) && jumps(w) > 1) return CAME;
     if (w.mode === "watch") return w.bud.x < 5 * 16 ? "hold right and jump: onto the block, then onto the wooden ledge. then press [watch]." : null;
-    if (jumps(w) < 2) return w.man.x < 5 * 16 && w.man.y > 180 ? "right here: press [watch]. hold right and jump: onto the block, then onto the wooden ledge. press [watch]." : "they have to see a climb. first go back to the far left, before the block.";
+    if (jumps(w) < 2) return w.man.x < 5 * 16 && w.man.y > 180 ? "right here: press [watch]. hold right and jump: onto the block, then onto the wooden ledge. press [watch]." : "they have to see a climb. first jump back over the low block on the left, to the wall.";
     if (w.bud.x < 9.5 * 16 || w.bud.x > 13 * 16 || w.bud.y < 180) return "they know the climb. go a little way right of the wooden ledge, and press [watch] twice there.";
     return "there is no block here. so you are the block: stand where the dotted line jumps, and press [go].";
   },
   "Up the clock": w => {
     if (!stuck(w) || w.mode === "go") return null;
     if (called(w) && jumps(w) > 1) return CAME;
-    if (w.mode === "watch") return w.bud.x < 8 * 16 ? "climb both wooden steps: right, then left. then press [watch]." : null;
+    if (w.mode === "watch") return w.bud.x < 8 * 16 ? w.bud.y < 180 ? "not from up here: press [watch], and go down to the floor first." : "climb both wooden steps: right, then left. then press [watch]." : null;
     if (jumps(w) < 2) return w.man.x < 6 * 16 && w.man.y > 180 ? "right here: press [watch], climb the wooden steps right, then left, press [watch]." : "they have to see a climb. first go to the wooden steps on the left.";
     if (w.man.on === 1) return w.bud.y < 90 ? "high enough: jump off to the right, to the door." : w.bud.y < 150 ? "again: press [go]." : "press [go], and stay on their head.";
     return w.bud.y > 180 && w.bud.x > 12 * 16 ? "now jump on their head." : w.bud.y > 180 ? "they know the climb. go under the left end of the amber steps, and press [watch] twice there." : null;
