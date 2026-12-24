@@ -69,3 +69,8 @@
 | 12-24 02:52 | pictures | marks at both ends of the place where a mirror works; the wave key shows after 7 s, not 11 | "invisible" | see round 8 | kept for now |
 | 12-24 02:54 | rooms | round 7, floors 5 and 6 (1 new player, agent): all cleared, no hints | "After you" 7, "The copying game" 7, 7, 3, 7 | 8 (5 calls), 7 (with the gap) of 10; seven of nine puzzle rooms 7 or 8 | kept |
 | 12-24 02:54 | pictures | floor that isn't there yet is a dashed line in its button's colour | "nothing shows what the red button controls" (2 players) | see round 8 | kept for now |
+| 12-24 02:56 | rooms | round 7, floors 1 to 3 as one sitting (1 new player, agent): all 16 cleared, no hints, best "Wait for me" 8 | - | "would have stopped after Again or Stand still"; five rooms are "do it on the safe side, replay it shifted" | next two lines |
+| 12-24 02:56 | rooms | "Again" (8, 8, 4, 6, 6, 4): what it teaches is used in "Dress rehearsal" and "Elevator" | "cut it" (2 players) | - | cut |
+| 12-24 02:56 | rooms | "Come along" (3, 6, 5, 4, 3; the weak player lost there twice): "Come up here" teaches the same call | "filler" | - | cut |
+| 12-24 02:56 | rooms | "Elevator": the door ledge one row lower, steps one tile longer | 78, 18 calls, 4 falls at the exit | machine 96; see round 8 | kept for now |
+| 12-24 02:56 | words | "slipped?" hid what amber is, exactly after falling through it (clarity 2) | 12 calls, 4 falls | the rule stays; see round 8 | kept for now |
