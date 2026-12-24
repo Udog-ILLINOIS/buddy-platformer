@@ -461,3 +461,7 @@ Floors 5 and 6 were not played by weak players in the last rounds. Strong player
 | 24 Dec 09:30 | films, round 13 | two judges, opposite orders, 08:52 fixes against the version before | before: 6 and 5.5 | after: 6.5 and 6, both prefer it | kept |
 | 24 Dec 09:30 | ending | both judges: lamp cut off at the top; a chimney's foot at the edge; foreground hoods "featureless balls" | shots 4, 5, 6 | shorter post, no chimney where only its foot would show, twins a step further from the camera so scarves show | 0 faults; not judged yet |
 | 24 Dec 09:30 | halfway, shot 1 | both judges: blue is a sliver in the doorway in one still | - | left: it is them stepping out, about 0.2 s | no change |
+| 24 Dec 09:40 | reworked rooms | weak players F and G, opposite orders | Gusts and Come up here: never cleared by a weak player | 5 of 6: G all three, F not Gusts; interest 6 and 7 | kept |
+| 24 Dec 09:40 | Gusts | F stopped the twin on the boards (second [go]): the help still said "press go", then "call them" while the boards were gone | boards back after 4.5 s | 1.5 s, both states have their own line; tested | needs a new weak player |
+| 24 Dec 09:40 | Headwind | G held left too long and flew up in the second wind; "walk under it" unclear | | "stop on the ledge: more wind behind it"; "the wind in your way has stopped" | tested |
+| 24 Dec 09:40 | After you | lowest score (68), no live help; a wider ledge gave only 71, so the room stays: any start within about a tile works | hints only | step by step help; obeying it works 18 of 18 | needs a new weak player |

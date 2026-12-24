@@ -360,7 +360,7 @@ const Z4: Room[] = [
       "#..Pa.....aaaa.xx......#",
       "########################",
     ] },
-  { id: "gusts", name: "Gusts", zone: 3, linger: 30,
+  { id: "gusts", name: "Gusts", zone: 3, linger: 30, gap: 90,
     solution: "5,12 w R230 w 4,7 g t35 x",
     map: [
       "########################",

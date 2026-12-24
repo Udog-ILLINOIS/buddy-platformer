@@ -54,6 +54,18 @@ const seat = (w: World, x: number): number | null => {
   const s = good.length ? good[good.length >> 1] : null; seats.set(at, s); return s;
 };
 const SPOTS = [10, 10.5, 11, 11.5, 12, 12.5].map(t => t * 16);
+/** After you: where would they have to stand to climb over you, on the lift, onto the amber ledge? Tried out once per lesson. */
+const onLedge = (e?: { x: number; y: number }) => !!e && e.y < 150 && e.x > 16.7 * 16 && e.x < 19.2 * 16;
+let ledgeKey = "", ledgeAt: number | null = null;
+const callAt = (w: World): number | null => {
+  const key = String(w.tape); if (key === ledgeKey) return ledgeAt; ledgeKey = key; ledgeAt = null; const good: number[] = [];
+  for (let x = 11 * 16 + 2; x < 13.4 * 16; x += 4) {
+    const v = w.clone(); v.budDead = 0; v.mode = "wait"; v.bud.x = x; v.bud.y = 12 * 16 + 1; v.man.x = 14 * 16 + 3; v.man.y = 11 * 16 + 1; v.bud.vx = v.bud.vy = v.man.vx = v.man.vy = 0;
+    for (let i = 0; i < 8; i++) v.step(0);
+    if (onLedge(v.preview().at(-1))) good.push(x); else if (good.length) break;
+  }
+  return ledgeAt = good.length ? good[good.length >> 1] : null;
+};
 /** Up the clock: does what they know take them onto the first amber step? */
 const climbs = (w: World) => { const e = endOf(w); return !!e && e.y < 9.4 * 16 && e.x > 13.4 * 16 && e.x < 17.4 * 16; };
 /** Right on time: is there any moment at which a [go] would end on the button? Tried out once per lesson and place. */
@@ -153,6 +165,18 @@ export const COACH: Record<string, (w: World) => string | null> = {
     const far = Math.round(Math.abs(to - w.man.x) / 16), way = to > w.man.x ? "right" : "left";
     return `you are the block they need. go ${far < 2 ? "a little" : `${["two", "three", "four", "five", "six", "seven", "eight"][far - 2] ?? "some"} steps`} to the ${way}: the dotted line has to end on the red button.`;
   },
+  "After you": w => {
+    if (w.on("a") && w.man.y < 170 && w.mode === "wait") return w.man.y > 6 * 16 ? "they are on the button, and you are going up. stand still." : "now jump off to the left, and through the door.";
+    if (!stuck(w) || w.mode === "go") return null;
+    const lift = w.man.x > 13.6 * 16 && w.man.x < 15 * 16 && w.man.y < 11.5 * 16 && w.man.ground, left = w.man.x < 11 * 16, teach = "go to the floor on the far left, a step before the block. there press [watch], jump onto the block, then onto the wooden ledge, and press [watch].";
+    if (w.mode === "watch") return called(w) ? left && w.man.y > 180 ? "now jump onto the block, and from there onto the wooden ledge." : null : left && w.man.y < 9 * 16 && w.man.ground ? "you are up. press [watch]." : null;
+    if (w.on("a")) return "they are up there already, so the lift is up too. press [watch] twice to call them down.";
+    const at = w.tape.some(k => k) ? callAt(w) : null;
+    if (at === null) return left && w.man.x < 4.4 * 16 && w.man.y > 180 ? "right here: press [watch], jump onto the block, then onto the wooden ledge, and press [watch]." : teach;
+    if (w.bud.x > 11 * 16 && w.bud.x < 13.6 * 16 && w.bud.y > 180 && (lift ? onLedge(endOf(w)) : Math.abs(w.bud.x - at) < 5)) return lift ? "stand still and press [go]: they climb over your head, up to the button." : "they are in the right place. now hop onto the little lift, and stand still.";
+    const d = at - w.man.x;
+    return w.man.y > 180 && Math.abs(d) < 5 ? "right here: press [watch] twice. from here your head on the lift is as far as the block was." : w.man.y > 180 && Math.abs(d) < 40 ? `a little to the ${d < 0 ? "left" : "right"}...` : "they know the climb. now go right, and stand between the wall and the little lift.";
+  },
   "Up the clock": w => {
     if (!stuck(w) || w.mode === "go") return null;
     if (called(w) && jumps(w) > 1) return CAME;
@@ -180,11 +204,13 @@ export const COACH: Record<string, (w: World) => string | null> = {
     const pen = w.man.x < 6 * 16 && w.man.y > 180, far = "for four seconds, against the tall glass too: it stops you, not them. then press [watch].";
     if (w.mode === "watch") return called(w) && w.tape.length > 110 ? CAME : w.man.y < 150 ? "hold left until you drop to the floor. they learn that too." : !w.man.ground ? null : w.rec.length < 60 || w.man.x < 3 * 16 ? `now hold right ${far}` : "keep holding right against the glass: four seconds in all. then press [watch].";
     if (w.tape.length < 110) return ledge(w.man) ? "right here: press [watch], hold left until you drop to the floor, then hold right for four seconds, press [watch]." : pen ? `right here: press [watch], hold right ${far}` : "first go down to the floor on the left. there you show them a long run.";
+    if (w.bud.x > 7 * 16 && w.bud.x < 21 * 16) return "you stopped them on the boards, and there they fall. press [go] only once, and let them run to the end.";
+    if (w.bud.y > 180 && w.bud.x < 7 * 16 && [...w.crumble.values()].some(t => t < 0)) return "they are back, and still know the run. wait until the boards have grown back.";
     const e = endOf(w), ready = !!e && e.x > 12 * 16 && e.y > 180;
     if (!ready && w.tape.includes(0) && pen) return "you stopped on the way, and the boards break under anyone who stops. right here: press [watch], and hold right for four seconds in one go.";
     if (!ready) return pen || ledge(w.man) ? "they know the run, but not from where they are. right here: press [watch] twice." : "they know the run. go to the floor on the left, and press [watch] twice there.";
     if (!ledge(w.man)) return w.man.y < 150 ? w.man.x < 3.5 * 16 ? "hold right and jump, onto the ledge." : null : w.man.y < 175 ? "hold left and jump, onto the upper blue step." : w.man.x < 6 * 16 ? "they are ready. now you climb up: hold left and jump, onto the small blue step." : "go back to the blue steps on the left. they lead up to the ledge.";
-    return "press [go]. when they step on the red button, hold right and don't let go.";
+    return "press [go], once. they run to the end by themselves. when they step on the red button, hold right and don't let go.";
   },
   "Wait for me": w => {   // any lesson that goes red, wait, green, wait, yellow will do, wherever it began
     const past = w.man.y < 160 && w.man.x > 5.8 * 16;
@@ -252,18 +278,18 @@ export const COACH: Record<string, (w: World) => string | null> = {
   "Headwind": w => {
     // off the button for long enough to walk out from under the wind, even if they come back to one
     const leaves = (v: World) => v.preview().filter(p => v.cell(Math.floor(p.x / 16), Math.floor(p.y / 16)) !== "a").length * 5 > 40;
-    if (!stuck(w)) return w.frame < 540 ? "a lesson starts with your first step. waiting after that counts too." : null;
+    if (!stuck(w)) return w.frame < 540 && !w.tape.length ? "a lesson starts with your first step. waiting after that counts too." : null;
     if (w.mode === "watch" && w.man.y > 150 && w.man.x < 9 * 16) return !w.man.ground || called(w) && w.tape.length > 15 ? null : w.on("a") ? "you are on the button. press [watch]." : w.man.x < 5 * 16 ? "now walk right, onto the small button, and stop there." : null;
     if (w.mode !== "wait") return null;
     const e = endOf(w), hits = !!e && w.cell(Math.floor(e.x / 16), Math.floor(e.y / 16)) === "a", more = !!e && !hits && e.x > w.bud.x + 12 && e.x < 14 * 16, again = "start again: go down on the right, then to the far left, press [watch], walk right onto the small button, press [watch].";
     if (w.man.y < 100 && w.bud.y < 100) return "nobody is at the buttons now. go down again on the right, and press [watch] twice on the far left.";
     if (w.man.y < 100 && w.on("a") && !w.tape.some(k => k)) return "they know no walk yet, so they can't step off the button. hold [undo] to go back down, and show them one.";
-    if (w.man.y < 100 && w.man.x > 14.4 * 16 && !w.man.ground && w.on("a")) return "up you go. at the top hold left, onto the ledge.";
-    if (w.man.y < 100) return w.man.x > 8.6 * 16 ? w.on("a") ? hits && !leaves(w) ? "their next walk ends on a button again, and the wind stays. " + again : "the wind over there blows while they are on the button. press [go]: they step off the button, and it stops." : "no wind now: walk under it, to the left, until the red door." : w.on("a") ? "the red door is open. go left, through it!" : hits ? "press [go] once more: they walk onto the next button, and the door opens." : more ? "they are not there yet: press [go] again, until they stand on the wide button." : "the dotted line misses the next button. " + again;
+    if (w.man.y < 100 && w.man.x > 14.4 * 16 && !w.man.ground && w.on("a")) return "up you go. at the top hold left, and stop on the ledge: more wind behind it.";
+    if (w.man.y < 100) return w.man.x > 8.6 * 16 ? w.on("a") ? hits && !leaves(w) ? "their next walk ends on a button again, and the wind stays. " + again : "the wind over there blows while they are on the button. press [go]: they step off the button, and it stops." : "the wind in your way has stopped. go to the left, until the red door." : w.on("a") ? "the red door is open. go left, through it!" : hits ? "press [go] once more: they walk onto the next button, and the door opens." : more ? "they are not there yet: press [go] again, until they stand on the wide button." : "the dotted line misses the next button. " + again;
     // their walk, `d` long, has to end on the small button, then between the two, then on the wide one
     const far = "go to the wall on the far left. there press [watch], walk right onto the small button, press [watch].", d = e ? e.x - 5 - w.bud.x : 0, fits = (x: number) => x + d > 55 && x + d < 79;
     if (!w.tape.some(k => k)) return w.man.x < 2 * 16 ? "right here: press [watch], walk right onto the small button, press [watch]." : far;
-    if (w.on("a") && w.bud.x > 3 * 16 && w.bud.x < 6 * 16) return w.man.x < 15.2 * 16 && w.man.y > 170 ? "they hold the wind for you. step into it, on the right." : "up you go. at the top hold left, onto the ledge.";
+    if (w.on("a") && w.bud.x > 3 * 16 && w.bud.x < 6 * 16) return w.man.x < 15.2 * 16 && w.man.y > 170 ? "they hold the wind for you. step into it, on the right." : "up you go. at the top hold left, and stop on the ledge: more wind behind it.";
     if (w.bud.x < 10 * 16 && (d < 36 || d > 62)) return `that walk is too ${d < 36 ? "short" : "long"}. show them a new one: ${far}`;
     if (fits(w.bud.x)) return w.man.x > 13 * 16 ? "press [go]: they walk onto the button, and the wind blows." : "they are in place. go right, almost to the wind, and press [go] there.";
     const at = Math.max(16, 67 - w.tape.length * 1.5);   // roughly: the button, less the walk

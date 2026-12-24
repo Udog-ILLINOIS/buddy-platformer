@@ -143,3 +143,16 @@ test("Headwind: doing what the help says reaches the door, also when you stop on
     /to the wall on the far left/.test(s) ? hold(LEFT, 150) : /right here: press .watch., walk/.test(s) ? [WATCH, 0] : /now walk right, onto|almost to the wind|step into it, on the right/.test(s) ? [RIGHT] : /you are on the button/.test(s) ? [...hold(RIGHT, late), 0, WATCH, 0, 0]
     : /right here: press .watch. twice/.test(s) ? CALL : /press .go/.test(s) ? [GO, ...hold(0, 30)] : /to the left, until the red door|go left, through it/.test(s) ? [LEFT] : null, 5000, (s, w) => /at the top hold left/.test(s) && w.man.y < 90 ? LEFT : 0).done, `${late} ${slow}`);
 });
+
+test("After you: doing what the help says lifts you to the door", () => {
+  for (const slow of [0, 20, 45]) for (const jump of [18, 26]) for (const from of [0, 6, 12]) { let k = 0; const said: string[] = [], w = obey("After you", slow, (s, w) => { said.push(`${Math.round(w.man.x)},${Math.round(w.man.y)} bud ${Math.round(w.bud.x)} ${s.slice(0, 60)}`);
+    return /to the floor on the far left/.test(s) ? hold(LEFT, 4) : /right here: press .watch., jump/.test(s) ? [...hold(LEFT, from), 0, 0, 0, WATCH, 0] : /now jump onto the block/.test(s) ? (k++, [...hold(RIGHT | JUMP, jump), ...hold(RIGHT, 6), 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, ...hold(RIGHT | JUMP, jump), ...hold(RIGHT, 8), ...hold(0, 20)]) : /you are up/.test(s) ? [WATCH, 0]
+    : /they know the climb/.test(s) ? [RIGHT] : /a little to the left/.test(s) ? [LEFT, 0, 0] : /a little to the right/.test(s) ? [RIGHT, 0, 0] : /right here: press .watch. twice/.test(s) ? CALL : /hop onto the little lift/.test(s) ? w.man.x < 13 * 16 ? [RIGHT] : w.man.x < 15 * 16 ? [...hold(0, 8), ...hold(RIGHT | JUMP, 9), ...hold(0, 40)] : w.man.x > 16 * 16 ? [LEFT] : [...hold(0, 8), ...hold(LEFT | JUMP, 9), ...hold(0, 40)] : /press .go/.test(s) ? [GO, 0] : /jump off to the left/.test(s) ? [...hold(LEFT | JUMP, 20), ...hold(LEFT, 60)] : null; }, 6000);
+    assert.ok(w.done, `${slow} ${jump} ${from} tries ${k}\n${[...new Set(said)].filter(x => !/they know the climb/.test(x)).slice(-14).join("\n")}`); }
+});
+
+test("Gusts: stop them halfway and the help says so, then waits for the boards with you", () => {
+  const w = after("Gusts", "5,12 w R230 w 4,7"); w.slow = true; w.step(GO); for (let i = 0; i < 60; i++) w.step(0); w.step(GO); const said: string[] = [];
+  for (let i = 0; i < 400; i++) { w.step(0); const s = COACH.Gusts(w) ?? ""; if (s !== said.at(-1)) said.push(s); }
+  assert.match(said.join("|"), /press .go. only once.*grown back.*press .go., once/); assert.doesNotMatch(said.join("|"), /press .watch/);
+});
