@@ -14,6 +14,7 @@ import { GO, WATCH, World, LEFT, RIGHT, JUMP, DOWN, USE } from "./sim.ts";
 import { blank, fresh, type Save, type Note } from "./save.ts";
 import { Film } from "./cine/film.ts";
 import { FILMS } from "./cine/films.ts";
+import { LESSONS, Stage, lessonsOf } from "./lessons.ts";
 import { Watcher, report } from "./notes.ts";
 import { PHOTOS, print, thumb, PW, PH } from "./photos.ts";
 import { INK, PAPER, DIM, WARM, TRIM, M, board, bubble, cut, dissolve, ease, heading, star } from "./ui.ts";
@@ -57,6 +58,7 @@ export class Game {
     this.screen = "play"; this.roomTime = 0; this.waved = 0; this.stuck = 0; this.hint = 0; this.past = []; this.rewinding = 0; this.lessons = 0; this.out = 0; this.slip = 0; this.lost = 0; this.fell = 0; this.scrap = 0; this.halt = 0; this.here = 0; this.read = this.acted = 0; this.lines = this.night ? [] : TALK[room.name] ?? this.rest; this.rest = []; this.talk = this.lines.length && this.save.cleared[room.id] === undefined ? { n: 0, t: -40 } : null; this.shot = { t: 0, room: "" }; this.zone = room.zone; this.card = 150;
     this.zoneCard = !this.night && room.id.endsWith("-1") && room.zone >= 0 ? CARD : 0;
     if (!this.night) { this.said = null; this.watcher.enter(this.note(), !!this.save.cleared[room.id]); this.save.at = room.id; this.host.save(this.save); }
+    this.class = this.night ? [] : lessonsOf(room.name).filter(l => !this.save.taught.includes(l.id)).map(l => new Stage(l, room.zone)); this.classT = 0; this.classN = this.class.length;
     this.syncKeys();
   }
   /** Is the camera still on its way to the next room? */
@@ -85,7 +87,7 @@ export class Game {
       if (star) this.toast = { t: stars > 3 ? 90 : 170, star, s: stars > 3 ? "" : this.room.name.toLowerCase() + ": one lesson" };
       if (star) this.host.sfx("star");
     }
-    if (this.w.got && !s.memories.includes(id)) s.memories.push(id); else if (this.pic && !s.memories.includes(id)) this.toast = { t: 260, star: false, s: `a photo is still in ${id}. you can go back: rooms` };
+    const pic = this.room.name; if (this.w.got && this.pic && !s.photos.includes(pic)) s.photos.push(pic); else if (this.pic && !s.photos.includes(pic)) this.toast = { t: 260, star: false, s: `a photo is still in ${id}. you can go back: rooms` };
     this.advance();
   }
   private advance() {
@@ -116,7 +118,7 @@ export class Game {
   }
   private landing(n: Night, slide = false) { this.enter(LANDING(n.n, n.seed), slide); this.lines = n.n % NIGHT.morning ? TALES[this.save.tales++ % TALES.length] : MORNING; this.talk = { n: 0, t: -50 }; }
   begin = 0;
-  // ---------------------------------------------------------------- the endless climb
+  // ---------------------------------------------------------------- the endless climb (out of the menu since 2026-12-24: the author doesn't like it yet)
   climb: Climb | null = null; private look = new ClimbLook(); private high = 0;   // high: your best before this climb
 startClimb(seed = Math.floor(Math.random() * 1e9)) { this.night = null; this.climb = new Climb(seed); this.climb.press = this.climb.man.prev = 127; this.look = new ClimbLook(); this.high = this.save.high; this.screen = "climb"; this.zone = 0; this.syncKeys(); }
   private climbTick(keys: number, press: number) {
@@ -141,14 +143,13 @@ startClimb(seed = Math.floor(Math.random() * 1e9)) { this.night = null; this.cli
       case "title": return [
         { label: started ? (s.finished && s.at === "1-1" ? "climb again" : "continue") : "start", value: () => started ? s.finished && s.at === "1-1" ? "" : s.at : "", act: () => { this.night = null; const r = ROOMS.find(r => r.id === s.at) ?? ROOMS[0]; if (!started) this.play("intro", () => this.enter(r)); else this.enter(r); } },
         ...(started ? [{ label: "rooms", act: () => { go("rooms")(); this.sel = Math.max(0, ROOMS.findIndex(r => r.id === s.at)); } }] : []),
-        ...(started ? [{ label: "photos", act: go("photos"), value: () => `${s.memories.length} of ${PHOTOS.length}` }] : []),
-        { label: "endless climb", act: () => this.startClimb(), off: s.cleared["2-1"] === undefined, value: () => s.cleared["2-1"] !== undefined ? (s.high ? `best ${s.high}` : "") : "after room 2-1" },
-        { label: "how to play", act: go("how") }, { label: "settings", act: go("settings") },
+        ...(started ? [{ label: "photos", act: go("photos"), value: () => `${s.photos.length} of ${PHOTOS.length}` }] : []),
+        { label: "how to play", act: () => { go("how")(); this.openBook(); } }, { label: "settings", act: go("settings") },
       ];
       case "pause": return [
         { label: "resume", act: () => { this.screen = this.climb ? "climb" : "play"; } }, ...(this.climb ? [{ label: "start over", act: () => this.startClimb() }] : []),
         ...(this.night || this.climb ? [] : [{ label: "restart room", act: () => { this.restart(); this.screen = "play"; } }, { label: "skip this room", act: () => { this.host.sfx("exit"); this.note().skips++; this.advance(); }, off: this.room.roof }]),
-        { label: "settings", act: go("settings") }, { label: "how to play", act: go("how") }, { label: "leave", act: () => this.toTitle() },
+        { label: "settings", act: go("settings") }, { label: "how to play", act: () => { const n = LESSONS.findIndex(l => l.room === this.room.name); go("how")(); this.openBook(this.night || this.climb ? 0 : n + 1); } }, { label: "leave", act: () => this.toTitle() },
       ];
       case "settings": return [
         { label: "music", value: () => pct(set.music), side: vol("music") }, { label: "sounds", value: () => pct(set.effects), side: vol("effects") },
@@ -194,7 +195,9 @@ startClimb(seed = Math.floor(Math.random() * 1e9)) { this.night = null; this.cli
       if (press & OK) { this.host.sfx("pick"); this.night = null; this.enter(ROOMS[this.sel]); }
       return;
     }
+    if (this.screen === "how" && press & (LEFT | RIGHT)) { this.openBook((this.sel + (press & RIGHT ? 1 : LESSONS.length)) % (LESSONS.length + 1)); this.host.sfx("menu"); return; }
     if (this.screen === "photos" && press & (LEFT | RIGHT)) { this.sel = (this.sel + (press & RIGHT ? 1 : PHOTOS.length - 1)) % PHOTOS.length; this.host.sfx("menu"); return; }
+    if (this.screen === "how" && press & (UP | DOWN)) return;
     const it = this.items(); if (!it.length) return;
     const step = (d: number) => { do this.sel = (this.sel + d + it.length) % it.length; while (it[this.sel].off); this.host.sfx("menu"); };
     if (press & UP) step(-1); if (press & DOWN) step(1);
@@ -207,7 +210,7 @@ startClimb(seed = Math.floor(Math.random() * 1e9)) { this.night = null; this.cli
   /** `keys`: the world's bits plus the menu bits above, as held right now. */
   tick(keys: number) {
     this.t++; if (this.ask) this.ask--; this.copied -= Math.sign(this.copied);
-    const press = keys & ~this.prev, was = this.screen; this.prev = keys;
+    const press = keys & ~this.prev, was = this.screen; this.prev = keys; if (this.screen === "how") this.book?.tick();
     if (this.screen === "play") this.playTick(keys, press); else if (this.screen === "climb") this.climbTick(keys, press);
     else if (this.screen === "climbover" && this.overT < 24) { /* the last key of the climb must not start the next */ }
     else if (this.screen === "end") { this.endT++; if (this.endT > 200 && press & (OK | BACK | JUMP)) this.toTitle(); }
@@ -224,6 +227,7 @@ startClimb(seed = Math.floor(Math.random() * 1e9)) { this.night = null; this.cli
       this.w.ev = []; this.scene.out = 1 - --this.out / this.outLen; this.scene.tick(); if (!this.out) this.leave(); return;
     }
     if (this.shot.t) { this.shot.t--; this.scene.tick(); if (this.shot.t < 360 && press & (JUMP | OK) && this.shot.t > 24) this.shot.t = 24; if (!this.shot.t) { this.shot.room = ""; this.depart(); } return; }
+    if (this.class.length && !this.zoneCard) { this.teach(press); return; }
     if (press & PAUSE) { this.screen = "pause"; this.sel = 0; this.host.sfx("menu"); return; }
     if ((press & RESTART) && !this.night) { this.restart(); return; }
     if ((press & RESTART) && this.night) { this.restart(); }
@@ -276,6 +280,18 @@ startClimb(seed = Math.floor(Math.random() * 1e9)) { this.night = null; this.cli
   private depart() {
     const w = this.w; this.outLen = this.out = this.room.follow || Math.hypot(w.man.x - w.bud.x, w.man.y - w.bud.y) < 28 ? 44 : 72; this.toast.t = 0; this.rest = this.talk && !this.night ? this.lines.slice(this.talk.n + (this.talk.t > 60 ? 1 : 0)) : []; this.talk = null; if (this.out > 44) this.host.sfx("here");
   }
+  /** The lessons this room opens with: whatever is new in it, once, before you start. */
+  class: Stage[] = []; private classT = 0; private classN = 0;
+  private teach(press: number) {
+    const s = this.class[0]; if (!this.classT++) this.host.sfx("reveal"); s.tick();
+    for (const h of s.scene.sounds) if (h.vol > 0.3) this.host.sfx(h.k, h.who, 0, h.vol * 0.45, h.rate);
+    const all = press & (PAUSE | BACK); if (!(press & (JUMP | OK)) && !all || this.classT < 40) return;   // the key that brought you here must not close it unread
+    for (const q of all ? this.class : [s]) if (!this.save.taught.includes(q.l.id)) this.save.taught.push(q.l.id);
+    this.class = all ? [] : this.class.slice(1); this.classT = 0; this.w.man.prev = 127; this.host.sfx("pick"); if (!this.class.length) this.host.save(this.save);
+  }
+  /** "how to play": the rules on the first page, then every lesson, to be watched again. */
+  book: Stage | null = null;
+  private openBook(n = 0) { this.sel = n; const l = LESSONS[n - 1]; this.book = l ? new Stage(l, ROOMS.find(r => r.name === l.room)?.zone ?? 0) : null; }
   private rest: Line[] = [];   // what they had not said yet at the door: they go on in the next room, unless that has words of its own
   fell = 0;   // on the last floor they walk on their own: say so when they fell, it looks like a restart
   here = 0;   // how often they were called over without being shown anything
@@ -328,7 +344,7 @@ startClimb(seed = Math.floor(Math.random() * 1e9)) { this.night = null; this.cli
     if (this.screen === "pause") this.panel("paused");
     if (this.screen === "settings") this.panel("settings");
     if (this.screen === "controls") this.panel("controls");
-    if (this.screen === "how") drawRules(fb, this.scene.keys);
+    if (this.screen === "how") { const n = `<  ${this.sel + 1} of ${LESSONS.length + 1}  >`; if (this.book) this.book.draw(fb, this.scene.keys, "[jump] back", n); else drawRules(fb, this.scene.keys, n); }
     if (this.screen === "night") { this.panel("night climb"); const l = ["the tower is different every night, and a lamp only burns so long.", "tonight's tower is the same for everyone."]; l.forEach((q, i) => textC(fb, q, VW / 2, 190 + i * 11, PAPER, 1, INK)); }
     const bars = this.screen === "play" ? Math.round(BARS * Math.max(1 - ease((this.t - l.film) / 44), this.zoneCard && !this.night ? ease(Math.min(this.zoneCard / 30, (CARD - this.zoneCard) / 20)) : 0)) : 0;   // a film ends by opening its bars onto the room; a new floor closes them for a moment
     if (bars) { fb.rect(0, 0, VW, bars, 0x0a0810); fb.rect(0, VH - bars, VW, bars, 0x0a0810); }
@@ -347,6 +363,7 @@ startClimb(seed = Math.floor(Math.random() * 1e9)) { this.night = null; this.cli
   }
   private drawClimb() { this.fb.copy(this.look.draw(this.climb!, this.high, this.scene.keys)); }
   private drawPlay() {
+    this.scene.chatty = !this.night && this.room.zone === 0 && !this.talk && !this.class.length;
     const f = this.night ? this.nightly() : this.beside(), fb = this.fb, sl = this.slide;
     if (sl) {   // the camera climbs to the next room
       const k = sl.t / 34, e = k * k * (3 - 2 * k), d = Math.round(e * VH);
@@ -375,16 +392,17 @@ startClimb(seed = Math.floor(Math.random() * 1e9)) { this.night = null; this.cli
     } else if (this.card > 20) { const a = Math.min(1, (this.card - 20) / 25); text(fb, `${this.room.id}  ${this.room.name}`, M, this.save.settings.prompts ? 18 : M, PAPER, 1, INK, a); }
     if (this.screen === "play") this.drawHelp();
     if (this.toast.t && !this.zoneCard) { const s = this.toast.s, a = Math.min(1, this.toast.t / 20), ww = textW(s) + (this.toast.star ? 22 : 12), x = this.night ? Math.round((VW - ww) / 2) : VW - ww - (this.pic ? 34 : M), y = this.night ? 26 : 16 - Math.round((1 - ease(this.toast.t / 20)) * 4); board(fb, x, y, ww, 13, 0.94 * a); if (this.toast.star) star(fb, x + 5, y + 3, 0xffd860); text(fb, s, x + (this.toast.star ? 16 : 6), y + 4, mix(INK, this.toast.star ? 0xffe8a0 : PAPER, a)); }
-    if (this.screen === "play" && !this.zoneCard && !this.out) {
+    if (this.screen === "play" && !this.zoneCard && !this.out && !this.class.length) {
       const line = this.talk && this.talk.t >= 0 ? this.lines[this.talk.n] : this.waved ? [...ROOF].reverse().find(([at]) => this.waved > at && this.waved < at + 120)?.[1] : undefined;
       if (line) this.speech(line);
     }
     if (this.shot.t) this.drawShot();
     if (!this.night && !this.zoneCard && !this.shot.t && this.pic) {   // is there a photo in this room, and do you have it?
-      const has = this.w.got || this.save.memories.includes(this.room.id); thumb(fb, has ? this.room.name : "", VW - M - 25, 17);
+      const has = this.w.got || this.save.photos.includes(this.room.name); thumb(fb, has ? this.room.name : "", VW - M - 25, 17);
       if (!has && this.roomTime < 60 * 8) { const at = this.pic, s = "a photo", x = Math.max(4, Math.min(VW - 4 - textW(s), at.x * 16 + 8 - (textW(s) >> 1))), y = at.y * 16 + 18; board(fb, x - 5, y - 4, textW(s) + 10, 13, 0.9); text(fb, s, x, y, 0xfff0a0); }
     }
     if (this.save.settings.timer) { const f = (n: number) => `${Math.floor(n / 3600)}:${((n % 3600) / 60).toFixed(1).padStart(4, "0")}`; const s = `${f(this.roomTime)}   ${f(this.save.time)}`; board(fb, VW - M - textW(s) - 10, VH - 18, textW(s) + 10, 13, 0.9); text(fb, s, VW - M - 5 - textW(s), VH - 14, PAPER); }
+    if (this.class.length && !this.zoneCard && this.screen === "play") this.class[0].draw(fb, this.scene.keys, this.class.length > 1 ? "[jump] next" : "[jump] go on", this.classN > 1 ? `${this.classN - this.class.length + 1} of ${this.classN}` : "", this.classT / 16);
   }
   /** The words over the room: what the keys do now, what to do next, and any hint asked for. */
   /** Where this room's photo hangs. */
@@ -395,7 +413,7 @@ startClimb(seed = Math.floor(Math.random() * 1e9)) { this.night = null; this.cli
       const c = cue(w, !!this.room.roof);
       if (!this.room.roof) { fb.rect(0, 0, VW, 13, 0x2a1c28, 0.92); fb.rect(0, 13, VW, 1, INK); fb.rect(0, 12, VW, 1, TRIM, 0.7); rich(fb, c, M, 4, keys); if (hints.length) { const h = "[undo] rewind  [hint] hint"; rich(fb, h, VW - M + 1 - richW(h, keys), 4, keys, DIM); } }
     }
-    if (this.night || this.zoneCard || this.out || (this.shot.t && !this.hint)) return;
+    if (this.class.length || this.night || this.zoneCard || this.out || (this.shot.t && !this.hint)) return;
     this.said = null;
     const coach = this.roomTime < 60 * 9 || w.slow || STAY.has(this.room.name) ? COACH[this.room.name]?.(w) : null, late = w.mode !== "go" && (this.stuck > 60 * 60 && this.stuck < 60 * 66 || w.loops > 5 && !this.note().hints && this.stuck % 1200 < 420);
     if (this.room.roof) { if (!this.waved && this.roomTime > 60 * 5) { const s = "[use] wave back", x = Math.round(w.man.x) + 5 - Math.round(richW(s, keys) / 2); rich(fb, s, x, Math.round(w.man.y) - 30 + Math.round(Math.sin(this.t / 20)), keys); } return; }   // they have waved a few times: here is your hand

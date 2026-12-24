@@ -2,7 +2,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { Game, type Host } from "../src/game.ts";
-import { fresh, read as load } from "../src/save.ts";
+import { read as load } from "../src/save.ts";
+import { fresh } from "./taught.ts";
 import { ROOMS } from "../src/levels.ts";
 import { HINTS, COACH } from "../src/hints.ts";
 import { LEFT, RIGHT, WATCH, GO, World } from "../src/sim.ts";
@@ -31,7 +32,7 @@ test("notes: time until the first way out, and playing it again doesn't change i
 
 test("notes: a photo left behind is written down, one taken is not", () => {
   const g = new Game(fresh(), host); g.save.notes["2-1"] = { t: 60, falls: 0, hints: 0, resets: 0, undos: 0, skips: 0, lessons: 1 }; g.save.cleared["2-1"] = 60;
-  assert.match(g.notes(), /photo missed/); g.save.memories.push("2-1"); assert.doesNotMatch(g.notes(), /photo missed/);
+  assert.match(g.notes(), /photo missed/); g.save.photos.push("Amber"); assert.doesNotMatch(g.notes(), /photo missed/);
 });
 
 test("notes: old saves and broken ones still load, and nothing in them is about the person", () => {

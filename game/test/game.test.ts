@@ -3,7 +3,8 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { Game, OK, PAUSE, BACK, HINT, UNDO, type Host } from "../src/game.ts";
 import { ROOMS } from "../src/levels.ts";
-import { fresh, read, type Save } from "../src/save.ts";
+import { read, type Save } from "../src/save.ts";
+import { fresh } from "./taught.ts";
 import { TALK } from "../src/story.ts";
 import { PHOTOS } from "../src/photos.ts";
 import { HINTS, COACH, HOW } from "../src/hints.ts";
@@ -92,7 +93,7 @@ test("following rooms: your twin starts beside you and always ends up with you",
 
 test("photos: every memory room has one, and every photo has a room", () => {
   assert.deepEqual(PHOTOS.map(p => p.room), ROOMS.filter(r => r.map.some(m => m.includes("*"))).map(r => r.name));
-  const g = new Game(fresh(), host); g.save.memories = ROOMS.map(r => r.id); g.save.cleared["1-1"] = 1; g.screen = "photos"; g.draw(); g.screen = "rooms"; g.draw(); g.screen = "title"; g.draw();
+  const g = new Game(fresh(), host); g.save.photos = ROOMS.map(r => r.name); g.save.cleared["1-1"] = 1; g.screen = "photos"; g.draw(); g.screen = "rooms"; g.draw(); g.screen = "title"; g.draw();
 });
 
 test("every room but the roof has hints, all of them fit and use real keys", () => {
@@ -129,16 +130,12 @@ test("a second [go] halfway: it says that you stopped them", () => {
   tap(g, GO); assert.equal(g.halt, 0); hold(0, 200); assert.equal(g.w.mode, "wait"); assert.equal(g.halt, 0);
 });
 
-test("the endless climb opens on floor 2, and not before", () => {
-  const g = new Game(fresh(), host), n = ROOMS.findIndex(r => r.zone === 1); g.screen = "title";
-  const off = () => g.items().find(i => i.label === "endless climb")!.off;
-  for (const r of ROOMS.slice(0, n)) g.save.cleared[r.id] = 60; assert.ok(off()); g.save.cleared[ROOMS[n].id] = 60; assert.ok(!off());
-});
+test("the endless climb is out of the menu", () => { const g = new Game(fresh(), host); for (const r of ROOMS) g.save.cleared[r.id] = 60; assert.ok(!g.items().some(i => /endless|climb$/.test(i.label))); });
 test("a save from before rooms were replaced goes on at the same floor", () => {
   for (const [at, rooms, want] of [["1-6", 2, "1-1"], ["2-7", 2, "2-1"], ["3-6", 2, "3-1"], ["6-4", 2, "6-1"], ["5-1", 1, "4-1"]] as const) {
     const g = new Game(read(JSON.stringify({ rooms, at, cleared: { "1-1": 60, "3-1": 50 }, few: { "1-2": 1 }, memories: ["3-6", "2-1"] })), host), i = ROOMS.findIndex(r => r.id === g.save.at);
-    assert.equal(g.save.at, want); for (let k = 0; k <= i; k++) assert.ok(g.unlocked(k), `${at}: room ${k}`); assert.deepEqual(g.save.memories, ["2-1"]);
-    g.screen = "title"; assert.ok(!g.items().find(q => q.label === "endless climb")!.off); g.items()[0].act!(); assert.equal(g.room.id, want); g.screen = "rooms"; g.draw();
+    assert.equal(g.save.at, want); for (let k = 0; k <= i; k++) assert.ok(g.unlocked(k), `${at}: room ${k}`); assert.deepEqual(g.save.photos, [], "numbers from before mean other rooms now");
+    g.screen = "title"; g.items()[0].act!(); assert.equal(g.room.id, want); g.screen = "rooms"; g.draw();
   }
   const s = read('{"rooms":2,"at":"1-1","cleared":{"1-1":60},"finished":true}'); assert.ok(s.finished); assert.equal(Object.keys(s.cleared).length, ROOMS.length); assert.equal(read('{"rooms":2,"at":"1-2","cleared":{"1-1":60,"5-2":9}}').cleared["4-1"], 0); assert.deepEqual(read("{}").cleared, {}); assert.deepEqual(read(JSON.stringify(s)), s);
 });

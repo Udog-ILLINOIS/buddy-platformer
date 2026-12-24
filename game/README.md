@@ -21,7 +21,7 @@ A puzzle platformer about twins. One of them lost their memory; what you show th
     npm test         # plays every room; about half a minute
     npm run shots    # a picture of every room in shots/
 
-`src/sim.ts` is the world (no drawing), `src/levels.ts` the rooms, `src/climb.ts` the endless climb, `src/scene.ts` the pictures,
+`src/sim.ts` is the world (no drawing), `src/levels.ts` the rooms, `src/lessons.ts` the animated lessons, `src/scene.ts` the pictures,
 `src/audio.ts` the sound, `src/game.ts` the menus and flow, `src/main.ts` the browser. Design: `DESIGN.md`.
 The three story films are drawn live by a small 3D renderer in `src/cine/` (`r3.ts`), at the game's own resolution; hold any key to skip.
 `npm run film intro` (or `halfway`, `ending`) draws one as pictures; `node tools/measure/film.ts` looks for mistakes in all three. How everything is measured: `LOOP.md`.

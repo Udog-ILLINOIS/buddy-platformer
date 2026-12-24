@@ -50,12 +50,12 @@ function row(r: Room, n: Note, s: Save, here: boolean): string {
   if (n.last) x.push(`last lessons: ${n.last.map(f => `${(f / 60).toFixed(1)}s`).join(" ")}`);
   const keys = [n.goes && `your turn ${n.goes}`, n.calls && `only called over ${n.calls}`, n.empty && `your turn with nothing to copy ${n.empty}`].filter(Boolean); if (keys.length) x.push(`keys: ${keys.join(", ")}`);
   if (n.line && n.line[0] >= 600) x.push(`help shown longest: ${secs(n.line[0])} "${n.line[1]}"${n.helps && n.helps > 1 ? ` (${n.helps} different ones)` : ""}`);
-  if (done && r.map.some(m => m.includes("*")) && !s.memories.includes(r.id)) x.push("photo missed");
+  if (done && r.map.some(m => m.includes("*")) && !s.photos.includes(r.name)) x.push("photo missed");
   return x.join("\n    ");
 }
 declare const BUILT: string;   // filled in by tools/build.mjs
 export function report(s: Save): string {
   const set = s.settings, rows = ROOMS.filter(r => s.notes[r.id]).map(r => row(r, s.notes[r.id], s, r.id === s.at));
   const off = [set.speed !== 1 && `game speed ${Math.round(set.speed * 100)}%`, !set.prompts && "button help off"].filter(Boolean).map(x => `, ${x}`).join("");
-  return `Twins play notes\nbuilt ${typeof BUILT === "string" ? BUILT : "from source"}, played ${Math.round(s.time / 3600)} min, ${s.finished ? "finished the story" : `now in ${s.at}`}, photos ${s.memories.length} of ${PHOTOS.length}${off}\n${rows.join("\n")}\nclimb best ${s.high}, pats ${s.pats}\n(places are column,row in the room, from the top left)`;
+  return `Twins play notes\nbuilt ${typeof BUILT === "string" ? BUILT : "from source"}, played ${Math.round(s.time / 3600)} min, ${s.finished ? "finished the story" : `now in ${s.at}`}, photos ${s.photos.length} of ${PHOTOS.length}${off}\n${rows.join("\n")}\nclimb best ${s.high}, pats ${s.pats}\n(places are column,row in the room, from the top left)`;
 }

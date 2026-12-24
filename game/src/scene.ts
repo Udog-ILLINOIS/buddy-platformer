@@ -3,7 +3,7 @@ import { Fb, mix, hash, bayer, text, textC, textW, type Col } from "./gfx.ts";
 import { hero, HX, HY, type Pose } from "./hero.ts";
 import { sky } from "./cine/film.ts";
 import { hills } from "./cine/sets.ts";
-import { BOARD, cut } from "./ui.ts";
+import { bubble as speak, BOARD, cut } from "./ui.ts";
 import { CARRY, World, T, LEFT, RIGHT, JUMP, USE, PH, type Body, type Ev } from "./sim.ts";
 
 export const VW = 384, VH = 216, OY = 4;     // rooms are 224 tall: 4 px of floor and ceiling are off screen
@@ -50,19 +50,21 @@ export class Scene {
   shake = 0; ghosts: { p: Pose; x: number; y: number; f: boolean; t: number }[] = [];
   path: { x: number; y: number }[] = []; pathT = 0; shown: { x: number; y: number }[] = [];
   gate: Record<string, number> = { a: 0, b: 0, d: 0 };
+  /** What blue calls out while you teach. Only said aloud (`chatty`) on the first floor and in the lessons: later you both know. */
+  quip = { t: 0, s: "" }; chatty = false; edge: [number, number] = [4, VW - 4];
   bubble = { t: 0, s: "" }; glad = 0; flash = 0; calm = false; still = 0; out = 0;   // still: how long you have stood still; out: 0..1, leaving the room
   keys: HudKeys = { move: "A D", jump: "SPACE", watch: "J", go: "K", use: "L", hint: "H", restart: "R", undo: "U", down: "S" };
 
   enter(w: World) {
     this.world = w; this.look = LOOKS[w.level.zone]; this.parts = []; this.ghosts = []; this.path = []; this.shown = [];
-    this.pathT = 0; this.gate = { a: 0, b: 0, d: 0 }; this.bubble.t = 0; this.glad = 0; this.still = 0; this.out = 0;
+    this.pathT = 0; this.gate = { a: 0, b: 0, d: 0 }; this.bubble.t = this.quip.t = 0; this.glad = 0; this.still = 0; this.out = 0;
     this.fresh();
     paintRoom(this.back, this.dim, this.front, w, this.look); this.eye = eyeOf(w);
   }
 
   private fresh() { const w = this.world; this.mem = [trail(w.man), trail(w.bud)]; for (const s of this.squash) s.v = s.k = 0; this.rings = []; this.sounds = []; this.sprung.clear(); this.prize.t = 0; this.slam = { a: 0, b: 0, d: 0 }; }
   /** Time ran backwards: show this earlier world as it was. */
-  rewound(w: World) { this.world = w; this.parts = []; this.ghosts = []; this.path = []; this.pathT = 0; this.shake = 0; this.bubble.t = 0; this.fresh(); for (const c of ["a", "b", "d"]) this.gate[c] = w.on(c) ? 1 : 0; }
+  rewound(w: World) { this.world = w; this.parts = []; this.ghosts = []; this.path = []; this.pathT = 0; this.shake = 0; this.bubble.t = this.quip.t = 0; this.fresh(); for (const c of ["a", "b", "d"]) this.gate[c] = w.on(c) ? 1 : 0; }
 
   // ---------------------------------------------------------------- things that happen
   burst(x: number, y: number, n: number, c: Col, speed = 1, g = 0.05, life = 24, r = 1) {
@@ -110,11 +112,11 @@ export class Scene {
         for (let i = 1; i <= n; i++) { const k = i / n, l = 5 + Math.round(k * 13); this.parts.push({ x: e.x + dx * k, y: e.y + dy * k - Math.sin(k * 3.14) * 8, vx: 0, vy: -0.05, g: 0, life: l, max: l, c: mix(AMBER, 0xffffff, k * 0.4), r: 2 }); }
         vol = Math.min(1, n / 10); break;
       }
-      case "watch": sq(1, 0.12); this.ring(e.x, e.y + 7, 24, 9, 12, AMBER); say("!"); break;   // a ring that closes on you: eyes here
-      case "learned": this.glad = 40; sq(1, 0.09); say("ok"); break;
-      case "here": this.glad = 24; break;
+      case "watch": this.quip = { t: 70, s: "watch me!" }; sq(1, 0.12); this.ring(e.x, e.y + 7, 24, 9, 12, AMBER); say("!"); break;   // a ring that closes on you: eyes here
+      case "learned": this.quip.t = 0; this.glad = 40; sq(1, 0.09); say("ok"); break;
+      case "here": this.quip = { t: 60, s: "come here!" }; this.glad = 24; break;
       case "shrug": case "no": say("?"); break;
-      case "go": this.bubble.t = 0; sq(1, -0.12); this.ring(e.x, e.y + 7, 6, 22, 14, AMBER); this.puff(e.x, w.bud.y + 14, 4); break;   // and one that opens: off they go
+      case "go": this.quip = { t: 50, s: "your turn!" }; this.bubble.t = 0; sq(1, -0.12); this.ring(e.x, e.y + 7, 6, 22, 14, AMBER); this.puff(e.x, w.bud.y + 14, 4); break;   // and one that opens: off they go
       case "stop": sq(1, -0.12); this.mem[1].brake = 6; this.ring(e.x, e.y + 7, 14, 8, 8, 0xfff0d8); break;
       case "mirror": this.bubble.t = 0; this.burst(e.x, e.y + 7, 18, 0xe8e0ff, 1.8, 0, 26); this.ring(e.x, e.y + 7, 6, 22, 14, 0xe8e0ff); break;
       case "finish": this.glad = 20; break;
@@ -171,7 +173,7 @@ export class Scene {
     if (news) { for (const e of w.ev) this.event(e); if (!this.out) { this.follow(w.man, 0); this.follow(w.bud, 1); } }
     for (const s of this.squash) { s.k += s.v; s.v = s.v * 0.62 - s.k * 0.28; }
     this.still = Math.abs(w.man.vx) < 0.1 && w.man.ground && w.mode !== "watch" && w.mode !== "go" && !w.man.wave ? this.still + 1 : 0;
-    if (this.shake) this.shake--; if (this.flash) this.flash--; if (this.bubble.t) this.bubble.t--; if (this.glad) this.glad--; if (this.prize.t) this.prize.t--;
+    if (this.shake) this.shake--; if (this.flash) this.flash--; if (this.bubble.t) this.bubble.t--; if (this.quip.t) this.quip.t--; if (this.glad) this.glad--; if (this.prize.t) this.prize.t--;
     this.parts = this.parts.filter(p => { p.x += p.vx; p.y += p.vy; p.vy += p.g; p.vx *= 0.96; return --p.life > 0; });
     this.rings = this.rings.filter(r => ++r.t < r.max); for (const [k, v] of this.sprung) if (v > 1) this.sprung.set(k, v - 1); else this.sprung.delete(k);
     for (const c of ["a", "b", "d"]) {   // open quickly and settle; fall shut like something heavy, faster and faster
@@ -369,6 +371,7 @@ export class Scene {
       fb.disc(x, y + b, 11, 0xfff0a0, 0.13); fb.rect(x - 7, y - 6 + b, 14, 12, INK); fb.rect(x - 6, y - 5 + b, 12, 10, 0xfff4d8); fb.rect(x - 5, y - 4 + b, 10, 7, 0x8ab0c8); fb.rect(x - 5, y + b, 10, 3, 0x7a9a70); fb.rect(x - 3, y - 1 + b, 2, 4, BLUE); fb.rect(x + 1, y - 1 + b, 2, 4, AMBER); }));
     for (const s of w.level.signs ?? []) this.sign(s.x * T, s.y * T - OY, s.text);
     this.overhead();
+    if (this.chatty && this.quip.t && !this.out && !w.dead) { const s = this.quip.s, ww = textW(s) + 12, x = Math.round(w.man.x) + 5, y = Math.max(18, Math.round(w.man.y) - 34); speak(fb, s, 0, Math.max(this.edge[0], Math.min(this.edge[1] - ww, x - (ww >> 1))), y, x); }
     if (this.flash) fb.rect(0, 0, VW, VH, 0xfff4d0, this.flash / 40);
     return fb;
   }

@@ -92,3 +92,11 @@ rotten one beside it has the firefly. You land on their head only from the air: 
 (`src/music.ts`) is one theme grown from the wave; orange's part goes from two late notes on floor 1 to leading at the top.
 
 **After you (6-2)** is now: my head is your bridge, your button is my lift.
+
+**Lessons, photos, no endless mode (2026-12-24, asked for by the author).** "We need a better intro... all mechanics need to be explained." The first time
+something new turns up, a small stage plays it (`src/lessons.ts`): a real little room, played by real key presses through the real world, so it can't show
+something untrue. Each opens its room once; all are in "how to play". On the first floor blue says it aloud: "watch me!", "your turn!", "come here!".
+A test checks that glass, wind, mirrors and the like have had their lesson by the room they first appear in.
+Photos are now saved by the name of their room. They were saved by number, and rooms had been renumbered, so photos nobody had found counted as found.
+Those old lists are not read: everybody starts at 0 of 7. The end screen names the rooms where photos still hang.
+The endless climb is out of the menu ("maybe remove it for now"); `src/climb.ts` stays in the code, still tested, in case it comes back.

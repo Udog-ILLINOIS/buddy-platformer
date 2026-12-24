@@ -4,7 +4,8 @@ import assert from "node:assert/strict";
 import { C, Climb, PARTS } from "../src/climb.ts";
 import { LEFT, RIGHT, JUMP, GO, WATCH, T, type World } from "../src/sim.ts";
 import { Game, OK, PAUSE, type Host } from "../src/game.ts";
-import { fresh, read } from "../src/save.ts";
+import { read } from "../src/save.ts";
+import { fresh } from "./taught.ts";
 import { search } from "./solver.ts";
 import { ascend, at, planks } from "./climb-at.ts";
 
@@ -73,7 +74,7 @@ test("it goes on for ever: hundreds of steps, a map that stays small, no way wit
 
 const host: Host = { save() {}, sfx(k) { assert.ok(k); }, volumes() {}, keyName: a => a[0], rebind(_a, d) { d(); }, fullscreen() {}, copy: async () => true };
 test("from the title into the climb, pause and back, to the end and again at once", () => {
-  const g = new Game(fresh(), host); g.save.cleared["2-1"] = 1; const it = g.items().find(i => i.label === "endless climb")!; it.act!(); assert.equal(g.screen, "climb"); g.tick(0); g.draw();
+  const g = new Game(fresh(), host); g.startClimb(); assert.equal(g.screen, "climb"); g.tick(0); g.draw();
   g.tick(PAUSE); g.tick(0); g.draw(); assert.equal(g.screen, "pause"); g.tick(OK); g.tick(0); assert.equal(g.screen, "climb"); g.climb!.top = 40;
   for (let i = 0; i < 20000 && g.screen === "climb"; i++) { g.tick(i % 60 < 30 ? RIGHT | JUMP : LEFT); if (i % 50 === 0) g.draw(); if (i > 300) g.climb!.light = 0; }
   assert.equal(g.screen, "climbover"); assert.equal(g.save.high, g.climb!.steps); for (let i = 0; i < 30; i++) { g.tick(0); g.draw(); } g.tick(OK); assert.equal(g.screen, "climb"); assert.equal(g.climb!.steps, 0);
