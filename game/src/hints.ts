@@ -179,7 +179,7 @@ export const COACH: Record<string, (w: World) => string | null> = {
       if (!seen) return w.man.x < red - 14 ? "walk onto the red button, and count to three there. they learn the waiting too." : w.on("a") || w.man.x < red + 14 ? "count to three on the red button, then walk on to the green one. they learn the waiting too." : "walk right, onto the green button.";
       return w.man.x > 16.4 * 16 ? "stand here and count to three. then walk all the way back to the yellow button." : w.man.x > 2.6 * 16 ? "all the way back, to the yellow button." : n > 0 ? "now press [watch]." : null;
     }
-    if (start === null) return w.man.y < 160 ? "they have to hold the buttons for you. first go back down to the buttons, all the way left." : "you go up through the doors, they hold the buttons down here. press [watch] and show them how: red, count to three, green, count to three, yellow.";
+    if (start === null) return w.man.y < 160 ? "they have to hold the buttons for you. first go back down to the buttons: the floor on the far left is thin, drop through it with [down]." : "you go up through the doors, they hold the buttons down here. press [watch] and show them how: red, count to three, green, count to three, yellow.";
     if (w.bud.y < 160 || Math.abs(w.bud.x - start) > 14) return up ? w.man.x > 5.5 * 16 ? null : "they know the way, but not from where they are now. go down and call them there." : Math.abs(w.man.x - start) < 10 ? "right here: press [watch] twice. they come, and still know the way." : `they know the way. it starts a little further ${w.man.x < start ? "right" : "left"}: press [watch] twice there.`;
     if (!up) return "they know the way: red, green, yellow. climb up on the left, to the red door.";
     return w.on("a") && w.man.x < 5.5 * 16 ? "they hold the red door open. go through, and wait at the green one." : w.man.x < 9.5 * 16 ? "press [go], and go through each door as it opens." : null;
@@ -204,7 +204,7 @@ export const COACH: Record<string, (w: World) => string | null> = {
     if (called(w) && w.tape.length >= 120) return CAME;
     if (w.mode === "watch") return w.man.y > 160 ? "hold right for three seconds, into the green door too. then press [watch]." : null;
     if (w.tape.length < 120) return "bottom left: press [watch] and hold right for three seconds, even against the green door.";
-    if (w.bud.y < 160) return w.man.y > 160 && w.man.x < 64 ? "right here: press [watch] twice. they come, and still know the walk." : "their button is at the bottom. first go down to the bottom left, then press [watch] twice there.";
+    if (w.bud.y < 160) return w.man.y > 160 && w.man.x < 64 ? "right here: press [watch] twice. they come, and still know the walk." : "their button is at the bottom. first go down through the thin floor on the left, then press [watch] twice there.";
     return w.on("b") ? "you hold their door open. press [go]." : "climb up and stand on the green button up there: it opens their door. then press [go].";
   },
   "Dress rehearsal": w => {
@@ -240,6 +240,10 @@ export const COACH: Record<string, (w: World) => string | null> = {
   "The copying game": () => "in this glass your twin does what you do at the same moment, the other way round.",
   "The other way round": () => "a twin who starts at a lit mirror does your moves the other way round. stand in front of it to call them there.",
 };
+
+// "Go down" is no help to somebody who doesn't know that you can drop through a thin floor: nothing in the game said so, and one player walked up and down on it for ten calls.
+const thin = (w: World) => w.man.ground && w.man.on < 0 && w.mode !== "go" && w.standsOnThin(w.man);
+for (const [name, line] of Object.entries(COACH)) COACH[name] = w => { const s = line(w); return s && /go (back )?down|not from (up )?here/.test(s) && thin(w) ? "this floor is thin: press [down], and you drop through it." : s ?? (name === "Stage door" && thin(w) && w.man.y < 160 && !w.on("a") ? "a thin floor: press [down] to drop through it." : null); };
 
 /** Rooms whose line follows what you do. The others are gone after a few seconds. */
 export const STAY = new Set(["Up and over", "The top shelf", "Stage door", "Dress rehearsal", "Ferry", "Break a leg", "Understudy", "Amber", "The other way round", "Watch me", "Leg up", "Keep up", "Wait for me", "Right on time", "The cookie jar", "Kite", "Gusts", "Up the clock", "Headwind"]);

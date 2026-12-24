@@ -258,7 +258,7 @@ export class World {
   /** Is the middle of this body in a wind that is blowing? */
   windy(b: Body): boolean { return this.blows(this.cell(Math.floor((b.x + b.w / 2) / T), Math.floor((b.y + b.h / 2) / T))); }
   blows(ch: string): boolean { return ch === "w" || (ch === "x" && this.on("a")) || (ch === "y" && this.on("b")); }
-  private standsOnThin(b: Body): boolean {
+  standsOnThin(b: Body): boolean {
     if (b.on >= 0) return true;
     const r = Math.floor((b.y + b.h) / T);
     const c0 = Math.floor(b.x / T), c1 = Math.floor((b.x + b.w - 1 / 64) / T);
