@@ -160,6 +160,12 @@ export class Scene {
           for (let q = 1; q < T; q += 5) fb.rect(x + q, y, 3, 2, col, 1 - open);   // a dashed floor in its button's colour, with its dots
           if (w.cell(c - 1, r) !== ch) pips(fb, x + 8, y + 6, s);
           if (vis > 0.05) { const h = Math.round(T * vis); fb.rect(x, y, T, h, mix(col, INK, 0.35)); fb.rect(x, y, T, 2, mix(col, 0xffffff, 0.3)); }
+        } else if (w.cell(c - 1, r) === ch) continue;   // drawn with its first tile, below
+        else if (w.cell(c + 1, r) === ch) {   // a door lying down is a hatch: two leaves that slide apart
+          let n = 1; while (w.cell(c + n, r) === ch) n++;
+          const W = n * T, leaf = Math.round(W / 2 * vis);
+          for (const q of [x, x + W - leaf]) if (leaf > 1) { fb.rect(q, y, leaf, 8, INK); fb.rect(q, y, leaf, 6, mix(col, INK, 0.12)); fb.rect(q, y, leaf, 2, mix(col, 0xffffff, 0.35)); for (let k = 6; k < leaf - 2; k += 8) fb.rect(q + k, y + 3, 2, 2, INK); }
+          if (vis > 0.95) fb.rect(x + W / 2 - 1, y, 2, 8, INK); if (vis > 0.5) pips(fb, x + W / 2, y + 10, s);
         } else {
           const above = w.cell(c, r - 1) === ch;
           fb.rect(x + 2, y, 1, T, mix(L.sky[0], col, 0.25)); fb.rect(x + 13, y, 1, T, mix(L.sky[0], col, 0.25));
