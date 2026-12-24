@@ -309,7 +309,7 @@ export class Game {
       if (!landing && !this.out) stripWord(fb, this.w); if (this.flare) fb.rect(0, 0, VW, VH, 0xffd890, this.flare / 120);
       if (landing) drawLanding(fb, n, this.w, this.t, this.scene.keys);
       else if (this.hint) { const k = this.scene.keys, ls = wrap((this.room as Floor).hint, 270, k), h = ls.length * 13 + 6, y = this.w.man.y < 96 ? VH - 14 - h : 30, wd = Math.max(...ls.map(l => richW(l, k))) + 16, x = Math.round((VW - wd) / 2); fb.rect(x, y, wd, h, INK, 0.88); ls.forEach((l, i) => rich(fb, l, x + 8, y + 5 + i * 13, k)); }
-      else if (n.n === 0 && this.best < STRETCH && !this.toast.t) { const l = "three fireflies bring gifts, every fifth floor. [hint] helps, for a little light."; const wd = richW(l, this.scene.keys) + 12, x = Math.round((VW - wd) / 2); fb.rect(x, 26, wd, 15, INK, 0.85); rich(fb, l, x + 6, 30, this.scene.keys); }
+      else if (n.n === 0 && this.roomTime < 900 && this.best < STRETCH && !this.toast.t) { const l = "three fireflies bring gifts, every fifth floor. [hint] helps, for a little light."; const wd = richW(l, this.scene.keys) + 12, x = Math.round((VW - wd) / 2); fb.rect(x, 26, wd, 15, INK, 0.85); rich(fb, l, x + 6, 30, this.scene.keys); }
     } else if (this.zoneCard) {
       const a = Math.min(1, this.zoneCard / 30, (290 - this.zoneCard) / 20), z = ZONES[this.room.zone];
       fb.rect(0, 70, VW, 44, INK, a * 0.72); textC(fb, z.name, VW / 2, 79, mix(INK, PAPER, a), 3); textC(fb, z.sub, VW / 2, 101, mix(INK, 0xffb060, a));
