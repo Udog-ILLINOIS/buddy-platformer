@@ -106,7 +106,7 @@ export class ClimbLook {
     const fb = this.draw(c, 0, keys), k = Math.min(1, t / 30); fb.rect(0, 0, VW, VH, INK, 0.62 * k); if (t < 24) return fb;
     const y0 = 66 + Math.round(Math.sin(t / 26) * 2); fb.disc(VW / 2, y0 - 6, 24, AMBER, 0.12); fb.disc(VW / 2, y0 - 6, 17, AMBER, 0.12);   // nobody falls alone: they float down together
     for (const w of [0, 1] as const) fb.blit(hero({ who: w, move: "down", step: 0, arm: "none", wig: Math.floor(t / 9) % 2, blink: false, look: 0, breath: 0, glad: true }), VW / 2 - 14 + w * 16 - HX, y0 - 14 - HY, { flip: w === 1 });
-    board(fb, VW / 2 - 110, 82, 220, 60 + items.length * 13 + 6); heading(fb, `${c.steps} steps`, VW / 2, 92); const now = c.steps > best;
+    board(fb, VW / 2 - 110, 82, 220, 72 + items.length * 13); heading(fb, `${c.steps} steps`, VW / 2, 92); const now = c.steps > best;
     textC(fb, now ? best ? `your highest yet. it was ${best}` : "your first climb" : `your best is ${best}`, VW / 2, 116, now ? 0xffd860 : 0xb8a8b0); textC(fb, c.why, VW / 2, 129, 0xb8a8b0);
     items.forEach((m, i) => textC(fb, i === sel ? `> ${m.label} <` : m.label, VW / 2, 152 + i * 13, i === sel ? 0xffffff : 0x9a8898));
     return fb;
