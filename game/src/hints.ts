@@ -55,6 +55,18 @@ export const COACH: Record<string, (w: World) => string | null> = {
     if (w.mode === "watch") return "they are watching: climb both wooden steps. on top, press [watch].";
     return jumps(w) < 2 ? "they have to see the climb: press [watch] in front of the wooden steps, then climb both." : "stand on the floor just right of the wooden steps and press [watch] twice: they come, and still know the climb. then step aside and press [go].";
   },
+  "Wait for me": w => {
+    if (!stuck(w) || w.mode === "go") return null;
+    const red = Math.abs(w.man.x - 163) < 14 && w.man.y > 180, long = w.tape.length > 260;
+    if (called(w) && long) return CAME;
+    if (w.mode === "watch") {
+      if (Math.abs(w.bud.x - 163) > 14) return "not from here: press [watch], and go to the red button first.";
+      return w.man.x > 16.4 * 16 ? "stand here and count to three. then walk all the way back to the yellow button." : w.rec.length > 180 ? "back to the yellow button, and press [watch] there." : "walk right, onto the green button.";
+    }
+    if (!long) return red ? "right here: press [watch], walk to the green button, count to three, walk back to the yellow one." : "they can open all the doors, one after the other. first go down and stand on the red button.";
+    if (w.man.y < 160 && w.man.x > 6 * 16) return w.man.x > 9.5 * 16 ? null : "wait at the green door and press [go]. they walk, the doors open one by one.";
+    return w.bud.y > 180 && Math.abs(w.bud.x - 163) < 14 ? "they hold the red door. climb up on the left and go through it." : red ? "right here: press [watch] twice. they come, and still know the way." : "first go and stand on the red button, then press [watch] twice there.";
+  },
   "Break a leg": w => {
     if ([...w.crumble.values()].some(k => k < 0)) return "the hole closes again after a few seconds.";
     if (stuck(w) && w.mode !== "go") {
@@ -98,7 +110,7 @@ export const COACH: Record<string, (w: World) => string | null> = {
 };
 
 /** Rooms whose line follows what you do. The others are gone after a few seconds. */
-export const STAY = new Set(["Up and over", "The top shelf", "Stage door", "Dress rehearsal", "Ferry", "Break a leg", "Understudy", "Amber", "The other way round", "Watch me", "Leg up", "Keep up"]);
+export const STAY = new Set(["Up and over", "The top shelf", "Stage door", "Dress rehearsal", "Ferry", "Break a leg", "Understudy", "Amber", "The other way round", "Watch me", "Leg up", "Keep up", "Wait for me"]);
 
 /** Rooms where calling them over is enough: no lesson needed. */
 export const CALLS = new Set(["Leg up", "Come up here"]);

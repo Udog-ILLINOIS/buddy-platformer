@@ -465,10 +465,10 @@ export class World {
     }
   }
   pressed(bt: { x: number; y: number }): boolean {
-    const x = bt.x * T, y = bt.y * T + T - 4;   // a foot anywhere on the tile will do
+    const x = bt.x * T, y = bt.y * T + T - 4;   // a foot anywhere on the tile will do; a head from below, through thin glass, will not
     for (const b of [this.man, this.bud]) {
       if (b.ghost || (b.id === 0 ? this.dead : this.budDead) || (b.id === 1 && this.mode === "follow" && !this.level.glass)) continue;
-      if (b.x + b.w > x && b.x < x + T && b.y + b.h > y && b.y < y + 4) return true;
+      if (b.x + b.w > x && b.x < x + T && b.y + b.h > y && b.y + b.h <= y + 4.5) return true;
     }
     return false;
   }
