@@ -75,3 +75,9 @@
 | 12-24 02:56 | rooms | "Elevator": the door ledge one row lower, steps one tile longer | 78, 18 calls, 4 falls at the exit | machine 96; see round 8 | kept for now |
 | 12-24 02:56 | words | "slipped?" hid what amber is, exactly after falling through it (clarity 2) | 12 calls, 4 falls | the rule stays; see round 8 | kept for now |
 | 12-24 02:57 | rooms | new "Break a leg": rotten boards block my way up until someone walks on them, and only they can get above | - | machine 100; see round 9 | kept for now |
+| 12-24 03:02 | rooms | round 8, floors 1 to 3 as one sitting (1 new player, agent): all 15 cleared, no hints, 1 fall | "Elevator" 18 calls; "Amber" clarity 2, 12 calls | 5 calls; clarity 9, 3 calls | kept |
+| 12-24 03:02 | rooms | "Side by side" 7 of 10, "lovely", but the way up bumped their head on the blue wall | clarity 6, 10 calls | see round 9 | way up opened |
+| 12-24 03:02 | rooms | floor 3 opened with its plainest room ("would have stopped there", 2 sittings): now "Wait for me" first | - | see round 9 | kept for now |
+| 12-24 03:02 | words | seven room names gave the answer away (named by 5 players): The top shelf, Understudy, Stage door, The cookie jar, Tailwind, Headwind, Up the clock | "the title hands it over" | see round 9 | kept for now |
+| 12-24 03:02 | rooms | the weak player on floors 2 and 3 without floor 1 (round 7): only 2 of 6 cleared, gave up early on most | - | their twin kept landing on their head: "Understudy" now says to step aside | see a later round |
+| 12-24 03:02 | pictures | speech bubbles also move up to leave steps free | hid a step (3 players) | see round 9 | kept for now |

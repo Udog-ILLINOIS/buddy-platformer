@@ -44,9 +44,9 @@ a gap meant to stop you is at least 6 tiles, a wall at least 3 (6 with a jump fr
 - *No room without the twin* after the first one. Rooms that were only running and jumping got 3 of 10 every time; players said they came for the twin.
 - *Messages never lie on the floor,* and nobody is told they used too many lessons: it read as telling off.
 - *One room, one use of the rule.* What each asks, in a few words: stay there for me (Watch me), be my step (Leg up), do the whole trip (Up and over),
-  come from anywhere (Come up here), jump under me (Two is taller), go where I can't (Amber, The same stairs),
-  carry me (Ferry), walk through what stopped me (As if it were open), break the way open (Break a leg),
-  I am your step (Stand still), waiting is a move too (Wait for me), walk in step with me (Side by side), let me down again (Let go), wait until I am past (Not yet), the same keys in another sky (Same walk),
+  come from anywhere (Come up here), jump under me (The top shelf), go where I can't (Amber, Understudy),
+  carry me (Ferry), walk through what stopped me (Stage door), break the way open (Break a leg),
+  I am your step (The cookie jar), waiting is a move too (Wait for me), walk in step with me (Side by side), let me down again (Let go), wait until I am past (Headwind), the same keys in another sky (Tailwind),
   the other way round (floor 5), at the same moment (The copying game), I make your old way work again (It used to be here), first you carry me, then I carry you (One more thing).
 
 **Mastery and company (2026-12-23).** Every room that needs Buddy can be done with one lesson, so that is the star. A room ends with him

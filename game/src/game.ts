@@ -323,17 +323,17 @@ export class Game {
     let y = 38; HOW.forEach((s, i) => { for (const l of wrap(s, w - 32, keys)) { rich(fb, l, x + 16, y, keys, i === 0 ? 0xffc070 : PAPER); y += 13; } y += i === 0 || i === 4 ? 6 : 2; });
     textC(fb, "> back", VW / 2, 194, 0xffffff);
   }
-  private side = { s: "", f: 0.5 };
+  private side = { s: "", f: 0.5, up: 0 };
   private speech([id, s]: Line) {
     const fb = this.fb, w = this.w, b = id ? w.bud : w.man; if (id ? w.budDead : w.dead) return;
-    const ww = textW(s) + 10, hx = Math.round(b.x) + 5, y = Math.max(16, Math.round(b.y) - 30);
-    if (this.side.s !== s) {   // to the side of the speaker that hides fewer steps and buttons, and there it stays
-      const hid = (f: number) => { let n = 0; const x = hx - ww * f; w.grid.forEach((row, j) => row.forEach((ch, i) => { if ("-=ab*Ed".includes(ch) && i * 16 + 16 > x && i * 16 < x + ww && j * 16 + 6 > y - 2 && j * 16 < y + 13) n++; })); return n; };
-      this.side = { s, f: [0.5, 0.9, 0.1].reduce((m, f) => hid(f) < hid(m) ? f : m) };
+    const ww = textW(s) + 10, hx = Math.round(b.x) + 5, at = (f: number) => Math.max(4, Math.min(VW - 4 - ww, Math.round(hx - ww * f)));
+    if (this.side.s !== s) {   // beside or above the speaker, wherever it hides fewest steps and buttons, and there it stays
+      const hid = (f: number, up: number) => { let n = up / 40; const x = at(f), y = Math.max(16, Math.round(b.y) - 30 - up); w.grid.forEach((row, j) => row.forEach((ch, i) => { if ("-=ab*Ed".includes(ch) && i * 16 + 16 > x && i * 16 < x + ww && j * 16 + 6 > y - 2 && j * 16 < y + 13) n++; })); return n; };
+      let best = Infinity; for (const up of [0, 12, 24, 36]) for (const f of [0.5, 0.9, 0.1]) { const n = hid(f, up); if (n < best - 0.001) { best = n; this.side = { s, f, up }; } }
     }
-    const x = Math.max(4, Math.min(VW - 4 - ww, Math.round(hx - ww * this.side.f)));
-    fb.rect(x - 1, y - 1, ww + 2, 13, INK); fb.rect(x, y, ww, 11, id ? 0xffe2bc : 0xd8ecff); text(fb, s, x + 5, y + 3, INK);
-    fb.rect(hx - 2, y + 11, 5, 2, INK); fb.rect(hx - 1, y + 10, 3, 2, id ? 0xffe2bc : 0xd8ecff); fb.set(hx, y + 12, id ? 0xffe2bc : 0xd8ecff); fb.set(hx, y + 13, INK);
+    const x = at(this.side.f), y = Math.max(16, Math.round(b.y) - 30 - this.side.up), c = id ? 0xffe2bc : 0xd8ecff, tail = Math.max(2, Math.round(b.y) - 30 - y + 2);
+    fb.rect(x - 1, y - 1, ww + 2, 13, INK); fb.rect(hx - 2, y + 11, 5, tail, INK); fb.rect(x, y, ww, 11, c); text(fb, s, x + 5, y + 3, INK);
+    fb.rect(hx - 1, y + 10, 3, tail, c); fb.set(hx, y + 10 + tail, c); fb.set(hx, y + 11 + tail, INK);
   }
   /** A memory, just found: it slides in, stays long enough to read, and goes. */
   private drawShot() {
