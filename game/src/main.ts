@@ -50,7 +50,7 @@ addEventListener("keydown", e => {
   if (/^(Arrow|Space|Tab)/.test(e.code)) e.preventDefault();
 });
 addEventListener("keyup", e => down.delete(e.code));
-const away = () => { down.clear(); if (game.screen === "play") { game.screen = "pause"; game.sel = 0; } };
+const away = () => { down.clear(); if (game.screen === "play" || game.screen === "climb") { game.screen = "pause"; game.sel = 0; } };
 addEventListener("blur", away);
 document.addEventListener("visibilitychange", () => { if (document.hidden) { away(); void sound.ctx?.suspend(); } else void sound.ctx?.resume(); });
 addEventListener("pointerdown", () => { sound.start(); canvas.focus(); });
@@ -58,7 +58,7 @@ addEventListener("pointerdown", () => { sound.start(); canvas.focus(); });
 const BITS: Record<string, number> = { left: LEFT, right: RIGHT, down: DOWN, jump: JUMP, watch: WATCH, go: GO, use: USE, restart: RESTART, hint: HINT, undo: UNDO, pause: PAUSE };
 function held(): number {
   if (game.screen === "cut") { const any = down.size + tapped.size > 0 || [...(navigator.getGamepads?.() ?? [])].some(g => g?.buttons.some(b => b.pressed)); tapped.clear(); return any ? OK : 0; }   // in a film every key is the same key
-  let k = 0; const has = (c: string) => down.has(c) || tapped.has(c), menu = game.screen !== "play";
+  let k = 0; const has = (c: string) => down.has(c) || tapped.has(c), menu = game.screen !== "play" && game.screen !== "climb";
   for (const [a, bit] of Object.entries(BITS)) if (save.settings.binds[a]?.some(has)) k |= bit;
   if (menu) {
     k &= ~(WATCH | GO | USE | PAUSE | HINT | UNDO);

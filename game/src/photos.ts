@@ -27,4 +27,10 @@ export function photo(room: string): Fb | null {
   for (let i = 0; i < f.p.length; i++) f.p[i] = mix(f.p[i], 0xd8a878, 0.22);   // a little faded
   cache.set(room, f); return f;
 }
+/** A tiny print, a quarter of the size (or half, k = 2): empty when you haven't found it. */
+export function thumb(to: Fb, room: string, x: number, y: number, k: 1 | 2 = 1) {
+  const d = 4 / k, w = Math.floor(PW / d), h = Math.floor(PH / d), f = room ? photo(room) : null;
+  to.rect(x - 1, y - 1, w + 2, h + 2, 0x1a1220); if (!f) { to.frame(x, y, w, h, 0xa89050); return; }
+  to.rect(x - 1, y - 1, w + 2, h + 2, 0xf4ead8); for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) to.set(x + i, y + j, f.get(Math.floor(i * d + d / 2), Math.floor(j * d + d / 2)));
+}
 export function print(to: Fb, room: string, x: number, y: number) { const f = photo(room); if (!f) return; to.rect(x - 3, y + 3, PW + 10, PH + 14, 0x000000, 0.35); to.rect(x - 5, y - 5, PW + 10, PH + 14, 0xf4ead8); to.blit(f, x, y); }

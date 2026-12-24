@@ -12,13 +12,14 @@ import type { Level } from "./sim.ts";
 
 export interface Room extends Level { solution: string; needsBuddy?: boolean; memory?: string; roof?: boolean }
 
+/** What every floor was to the two of them, told by blue. (First-draft words, to be replaced by the author's own.) */
 export const ZONES = [
-  { name: "Vacancy", sub: "our inn. they don't know they grew up here" },
-  { name: "Rehearsal", sub: "the stage we shared. they know the steps, not why" },
-  { name: "Again", sub: "grandma's clocks. they asked me her name" },
-  { name: "Thin Air", sub: "where we flew the kite. they laughed today" },
-  { name: "Looking Glass", sub: "two of us in every mirror. i wave left, they wave right" },
-  { name: "The Top", sub: "they say they know the way" },
+  { name: "Vacancy", sub: "our parents' inn", tell: ["orange is my twin. they have lost their memory: they don't know me, or themselves.", "we grew up here, in one room with one blanket. so this is where we begin."] },
+  { name: "Rehearsal", sub: "dad's theatre", tell: ["dad put us both on stage as one person. people thought it was magic.", "their feet still know the steps. they just don't know why."] },
+  { name: "Again", sub: "grandma's clocks", tell: ["grandma looked after us while the inn was full. she could tell us apart by our footsteps.", "today they asked me her name."] },
+  { name: "Thin Air", sub: "the roof with the kite", tell: ["our red kite. one of us ran, the other one held on.", "just now they let it go, the way they always did. nobody told them to."] },
+  { name: "Looking Glass", sub: "where we played the copying game", tell: ["i wave, you wave. whoever laughs first has lost.", "they laughed first. they always did. i had missed it so much."] },
+  { name: "The Top", sub: "where we said we would meet", tell: ["the last summer, all four of us were up here. they wrote on the photo:", "if we get lost, meet me at the top. now they are the one who knows the way."] },
 ];
 
 const Z1: Room[] = [
@@ -303,12 +304,12 @@ const Z3: Room[] = [
       "########################",
     ] },
   { id: "3-3", name: "Up the clock", zone: 2,
-    memory: "4,12 w 7,10 4,8 w 14,12 w t5 w J12 t30 g . g . J20 t20",
+    memory: "4,12 w 7,10 4,8 w 14,12 w t5 w J12 t30 g . g . LJ30 L10 t30",
     solution: "4,12 w 7,10 4,8 w 14,12 w t5 w J12 t30 g . g . x",
     map: [
       "########################",
       "#......................#",
-      "#.............*........#",
+      "#..........*...........#",
       "#......................#",
       "#......................#",
       "#.............===......#",
@@ -425,8 +426,8 @@ const Z5: Room[] = [
       "########################",
       "#..........##..........#",
       "#..........##..........#",
+      "#..........##.......*..#",
       "#..........##..........#",
-      "#..........##.....*....#",
       "#..........##ww........#",
       "#..........##ww.......a#",
       "#..........##ww##^^#####",

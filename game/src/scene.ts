@@ -254,6 +254,9 @@ export class Scene {
       else fb.rect(x, y, p.r > 1 && k > 0.4 ? 2 : 1, p.r > 1 && k > 0.4 ? 2 : 1, p.c, Math.min(1, k * 2));
     }
     this.light(); this.plan();
+    if (!w.got) w.grid.forEach((row, r) => row.forEach((ch, c) => { if (ch !== "*") return;   // a photo shines through the dark: you should always know where it is
+      const x = c * T + 8, y = r * T + 8 - OY, b = Math.round(Math.sin(t / 18) * 2); for (let q = 0; q < 12; q++) { const a = q * 0.5236 + t / 90, d = 13 + Math.sin(t / 22 + q * 2) * 2; fb.blend(Math.round(x + Math.cos(a) * d), Math.round(y + b + Math.sin(a) * d), 0xfff0a0, 0.75); }
+      fb.disc(x, y + b, 11, 0xfff0a0, 0.13); fb.rect(x - 7, y - 6 + b, 14, 12, INK); fb.rect(x - 6, y - 5 + b, 12, 10, 0xfff4d8); fb.rect(x - 5, y - 4 + b, 10, 7, 0x8ab0c8); fb.rect(x - 5, y + b, 10, 3, 0x7a9a70); fb.rect(x - 3, y - 1 + b, 2, 4, BLUE); fb.rect(x + 1, y - 1 + b, 2, 4, AMBER); }));
     for (const s of w.level.signs ?? []) this.sign(s.x * T, s.y * T - OY, s.text);
     this.overhead();
     if (this.flash) fb.rect(0, 0, VW, VH, 0xfff4d0, this.flash / 40);

@@ -79,3 +79,8 @@ small 3D renderer (`src/cine/`), so they have the game's pixels and need no vide
 - *Left open on purpose:* how Orange lost their memory. That is the author's to decide.
 - *Checked by* `tools/measure/film.ts` (feet that slide, hands inside heads, jumps, sides that swap) and by viewers who know nothing about
   the game. `measure/log.md` has every try.
+
+**The endless climb (2026-12-24, asked for by the author).** Bouncing by itself, steering only, no rooms: the night climb was more puzzles after
+the puzzles. The rule of the game stays in it: your twin does everything you do, half a second later. Their one extra is a throw, paid for with
+light (five fireflies), and with light left they catch you when you fall. A broken step grows back and a side way always leads on: bots found
+that both could end a climb for good. The old night climb (`src/night.ts`, `src/endless.ts`) is out of the menu, but still in the code.
