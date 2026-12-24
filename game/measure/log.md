@@ -46,3 +46,7 @@
 | 12-24 04:01 | night | the tower remembers the last 48 solved floors, keeps away from them and brings the bigger ideas down; tonight's tower doesn't | climb 2 of ten floors: 28% solved before, 64% only known ideas (original 81%, 81%) | 0%, 17%; 600 of 600 remembered floors solve; 7.2 s a floor becomes 8.3 | kept, blind test follows |
 | 12-24 04:02 | night | the same idea in ten floors costs more each time | commonest idea 2.4 times | 1.5 times | kept |
 | 12-24 04:08 | night | "slices of other rooms under the floor" (4 blind players) | a fault in the play tool's picture, not in the game | white bar between the game and the strip | tool fixed |
+| 12-24 04:12 | night | the tower that remembers, two climbs in a row, two new blind agents | wish for a third climb 4 and 4 (original 3) | 6 and 5; "another climb, about a third reruns" | kept (few players: a direction, not a proof) |
+| 12-24 04:12 | night | one amber staircase in ten floors | 94% of second climbs had two or more | 1% | kept |
+| 12-24 04:13 | night | later climbs begin with rooms that join two ideas | "floor 1 of climb two is a warm-up again" | 8.9 s a floor instead of 8.3, 600 of 600 solve | kept, blind test follows |
+| 12-24 04:15 | night | a word beside the strip of moves: showing, copying, lesson | asked about by nearly every blind player | blind test follows | kept |

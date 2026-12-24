@@ -172,7 +172,7 @@ const LAST = KINDS.map(k => k.includes("relay") || k[0] === "again" || BIG.has(k
 export const STRETCH = 5;
 const PLAN = [[1, 2, 1, 2, 2], [2, 1, 3, 2, 3], [2, 3, 1, 3, 3], [3, 2, 3, 3, 3]];
 /** What a player would call the idea of a floor: where the button is, or the trick itself. Not the leg up, that has its own price. */
-const IDEA = KINDS.map(k => new Set(k.filter(x => x !== "/" && x !== "step" && x !== "tall").map(x => x.split("-")[0]))), AGAIN = 4;
+const IDEA = KINDS.map(k => new Set(k.filter(x => x !== "/" && x !== "step" && x !== "tall").map(x => DANCE.has(x) && x !== "lift" ? "dance" : x.split("-")[0]))), AGAIN = 4;
 const ideasOf = (q: number) => KINDS[q].filter(x => x !== "/").join();
 const plans = new Map<string, number[]>();
 /** A floor's kind, as it is written into the save. */
@@ -183,7 +183,7 @@ export const MEMORY = 48;
 function memory(known: string[]) {
   const age = new Map<string, number>(), ideas = new Map<string, number>(), met = new Set<string>();
   known.slice(-MEMORY).forEach((key, i, all) => { const fresh = 1 - (all.length - 1 - i) / MEMORY, k = key.split("+"), id = k.filter(x => x !== "/").join(); age.set(key, fresh); ideas.set(id, fresh); k.forEach(x => { if (x !== "/") met.add(x); }); });
-  return { lift: Math.min(8, Math.floor(met.size / 2)), cost: (q: number) => { const k = KINDS[q].filter(x => x !== "/"); return 30 * (age.get(kindOf(q)) ?? 0) + 14 * (ideas.get(k.join()) ?? 0) + (k.every(x => met.has(x)) ? 6 : 0); } };
+  return { lift: Math.min(8, Math.floor(met.size * 0.8)), cost: (q: number) => { const k = KINDS[q].filter(x => x !== "/"); return 30 * (age.get(kindOf(q)) ?? 0) + 14 * (ideas.get(k.join()) ?? 0) + (k.every(x => met.has(x)) ? 6 : 0); } };
 }
 /** Which kind each floor of this climb is: whatever has been used least, and has least in common with the last three. */
 function kinds(seed: number, n: number, known: string[] = []): number[] {
@@ -193,7 +193,7 @@ function kinds(seed: number, n: number, known: string[] = []): number[] {
     const want = PLAN[Math.min(PLAN.length - 1, Math.floor((i + know.lift) / STRETCH))][i % STRETCH], c = rng(Math.floor(r() * 1e9)); let best = 0, low = Infinity;
     KINDS.forEach((k, q) => {
       const last = i % STRETCH === STRETCH - 1; if (FROM[q] > i + know.lift || (last ? !LAST[q] || (i >= STRETCH && size(k) < 2) : size(k) !== want)) return;
-      let cost = c() * 14 + know.cost(q) + (i >= STRETCH && WHOLE[k[0]] ? -5 : 0) + (parts(q).has("boost") ? 5 : 0) + (k.includes("/") ? 3 : 0) + (parts(q).has("dance") ? 5 : 0) + (!last && LAST[q] ? 6 : 0); list.forEach((o, j) => { if (o === q) cost += DANCE.has(k[0]) && k[0] !== "lift" ? 14 : 20; if (o !== q && ideasOf(o) === ideasOf(q)) cost += 10; if (i - j < 10) for (const x of IDEA[q]) if (IDEA[o].has(x)) cost += AGAIN; if (i - j <= 3) for (const x of parts(q)) if (x !== "/" && x !== "gate" && parts(o).has(x)) cost += 4 - (i - j); });
+      let cost = c() * 14 + know.cost(q) + (i >= STRETCH && WHOLE[k[0]] ? -5 : 0) + (parts(q).has("boost") ? 5 : 0) + (k.includes("/") ? 3 : 0) + (parts(q).has("dance") ? 5 : 0) + (!last && LAST[q] ? 6 : 0); list.forEach((o, j) => { if (o === q) cost += DANCE.has(k[0]) && k[0] !== "lift" ? 14 : 20; if (o !== q && ideasOf(o) === ideasOf(q)) cost += 10; if (i - j < 10) for (const x of IDEA[q]) if (IDEA[o].has(x)) cost += x === "dance" ? 4 * AGAIN : AGAIN; if (i - j <= 3) for (const x of parts(q)) if (x !== "/" && x !== "gate" && parts(o).has(x)) cost += 4 - (i - j); });
       if (cost < low) { low = cost; best = q; }
     });
     list.push(best);

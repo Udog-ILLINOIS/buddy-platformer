@@ -21,6 +21,12 @@ const ICON: Record<Keep, string[]> = {
 };
 export function icon(fb: Fb, k: Keep, x: number, y: number, z = 1) { ICON[k].forEach((r, j) => [...r].forEach((ch, i) => { if (ch !== ".") fb.rect(x + i * z, y + j * z, z, z, PAL[ch]); })); }
 
+/** A word beside the strip of moves: almost every blind player asked what it was. */
+export function stripWord(fb: Fb, w: World) {
+  const s = w.mode === "watch" ? "showing" : w.mode === "go" ? "copying" : w.mode !== "follow" && w.tape.length ? "lesson" : ""; if (!s) return;
+  const x = 100 - textW(s); fb.rect(x - 3, 13, textW(s) + 6, 11, INK, 0.75); text(fb, s, x, 15, w.mode === "wait" ? DIM : PAPER);
+}
+
 /** The same places by moonlight. Only the open-air floors need it: the others are dark enough. */
 export function moonlight(fb: Fb, w: World) {
   if (w.level.zone !== 3) return;

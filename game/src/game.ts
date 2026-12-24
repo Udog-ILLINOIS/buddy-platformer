@@ -5,7 +5,7 @@ import { hero, HX, HY, type Pose } from "./hero.ts";
 import { ROOMS, ZONES, type Room } from "./levels.ts";
 import { floor, MEMORY, STRETCH, type Floor } from "./endless.ts";
 import { NIGHT, LANDING, TALES, MORNING, newNight, burn, firefly, glow, up as climb, choose, speed, starts, today, seedOf, type Night } from "./night.ts";
-import { amberEdges, moonlight, drawFirefly, drawHud, drawLanding, drawOver } from "./night-look.ts";
+import { amberEdges, moonlight, drawFirefly, drawHud, drawLanding, drawOver, stripWord } from "./night-look.ts";
 import { TALK, ROOF, type Line } from "./story.ts";
 import { HINTS, HOW, COACH, STAY, cue } from "./hints.ts";
 import { Scene, VW, VH, LOOKS, paintBack, rich, richW, wrap } from "./scene.ts";
@@ -296,6 +296,7 @@ export class Game {
     if (this.night) {
       const n = this.night, landing = !!n.offer; if (!landing && !n.lit) drawFirefly(fb, this.w, this.t, (this.room as Floor).swarm);
       drawHud(fb, n, this.w, this.t, landing, landing || this.out > 0 ? 0 : speed(n, this.w.mode), !landing && !n.lit && (this.room as Floor).bright ? glow(n, (this.room as Floor).swarm) : 0);
+      if (!landing && !this.out) stripWord(fb, this.w);
       if (landing) drawLanding(fb, n, this.w, this.t, this.scene.keys);
       else if (this.hint) { const ls = wrap((this.room as Floor).hint, 270, this.scene.keys), h = ls.length * 13 + 6, y = this.w.man.y < 96 ? VH - 14 - h : 30; fb.rect(50, y, VW - 100, h, INK, 0.88); ls.forEach((l, i) => rich(fb, l, 58, y + 5 + i * 13, this.scene.keys)); }
       else if (n.n === 0 && this.best < STRETCH && !this.toast.t) { const l = "every fifth floor brings new light. [hint] helps, for a little light."; const wd = richW(l, this.scene.keys) + 12, x = Math.round((VW - wd) / 2); fb.rect(x, 26, wd, 15, INK, 0.85); rich(fb, l, x + 6, 30, this.scene.keys); }
