@@ -77,8 +77,8 @@ export const COACH: Record<string, (w: World) => string | null> = {
   "Dress rehearsal": w => {
     if (!stuck(w)) return null;
     if (called(w) && jumps(w)) return CAME;
-    if (w.mode === "watch") return w.man.x < 9 * 16 ? "they are watching: jump over the block, and walk on to the amber." : null;
-    if (!jumps(w)) return "rehearse on the left: press [watch] by the wall, jump over the block, walk to the amber, press [watch].";
+    if (w.mode === "watch") return w.bud.x < 7 * 16 ? "they are watching: jump over the block, and walk on to the amber. then press [watch]." : "not from here: press [watch], go back over the block to the far left, and show them there.";
+    if (!jumps(w)) return w.man.x > 6 * 16 ? "they have to see how to get over a block. go back over it, to the far left." : "press [watch] here, jump over the block, walk on to the amber, press [watch].";
     if (w.man.on === 1) return w.mode === "go" ? "stay on their head. up on the amber block: jump, and hold right." : w.man.y < 150 ? "jump for the ledge, and hold right." : "press [go] and stand still. when they are up on the amber block: jump, and hold right.";
     return w.mode === "go" ? null : "at the edge of the amber press [watch] twice, then jump on their head.";
   },
