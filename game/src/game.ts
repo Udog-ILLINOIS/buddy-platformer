@@ -63,7 +63,7 @@ export class Game {
     if (!this.night) { this.save.at = room.id; this.host.save(this.save); }
     this.syncKeys();
   }
-  private snapshot() { const f = new Fb(VW, VH, 0); f.copy(this.night ? this.scene.fb : this.fb); return f; }   // at night the lamp stays put while the rooms slide by
+  private snapshot() { const f = new Fb(VW, VH, 0); f.copy(this.night ? this.nightly() : this.fb); return f; }   // at night the lamp stays put while the rooms slide by
   /** This room's line in the play notes. */
   private note(): Note { return this.save.notes[this.night ? "night" : this.room.id] ??= { t: 0, falls: 0, hints: 0, resets: 0, undos: 0, skips: 0, lessons: 0 }; }
   notes(): string {
@@ -269,6 +269,8 @@ export class Game {
     if (this.screen === "night") { this.panel("night climb"); const l = ["the tower is different every night, and a lamp only burns so long.", "tonight's tower is the same for everyone."]; l.forEach((q, i) => textC(fb, q, VW / 2, 190 + i * 11, PAPER, 1, INK)); }
     return fb;
   }
+  /** The room at night, without the lamp and the words. */
+  private nightly() { const f = this.beside(); amberEdges(f, this.w, this.t); moonlight(f, this.w); return f; }
   private peek = 0;
   /** Called over, your twin stands exactly where you stand. While you both rest, draw them half a step aside, so nobody seems lost. */
   private beside(): Fb {
@@ -278,7 +280,7 @@ export class Game {
     const x = b.x; b.x += Math.round(this.peek); try { return this.scene.draw(); } finally { b.x = x; }
   }
   private drawPlay() {
-    const f = this.night ? this.beside() : this.scene.draw(), fb = this.fb, sl = this.slide; if (this.night) { amberEdges(f, this.w, this.t); moonlight(f, this.w); }
+    const f = this.night ? this.nightly() : this.scene.draw(), fb = this.fb, sl = this.slide;
     if (sl) {   // the camera climbs to the next room
       const k = sl.t / 34, e = k * k * (3 - 2 * k), d = Math.round(e * VH);
       for (let y = 0; y < VH; y++) { const src = y < d ? f.p.subarray((VH - d + y) * VW, (VH - d + y + 1) * VW) : sl.old.p.subarray((y - d) * VW, (y - d + 1) * VW); fb.p.set(src, y * VW); }
