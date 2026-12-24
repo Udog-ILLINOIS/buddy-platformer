@@ -92,21 +92,22 @@ export const COACH: Record<string, (w: World) => string | null> = {
   "Kite": w => {
     if (!stuck(w) || w.on("a")) return null;
     const b = w.bud, up = b.y < 125, wind = w.on("b");
-    if (w.mode === "watch") return called(w) && w.tape.length > 99 ? CAME : w.tape.length < 100 ? w.bud.y < 180 || w.bud.x > 9 * 16 ? "not from here: press [watch], and go down to the floor on the far left first." : "they are watching: one long walk to the right. then press [watch]." : null;
+    if (w.mode === "watch") return called(w) && w.tape.length > 99 ? up ? CAME : "not up here yet. press [watch], and climb on to the top plank first." : w.tape.length < 100 ? w.bud.y < 180 || w.bud.x > 9 * 16 ? "not from here: press [watch], and go down to the floor on the far left first." : "they are watching: one long walk to the right. then press [watch]." : null;
     if (w.tape.length < 100) return w.man.y > 180 && w.man.x < 9 * 16 ? "right here: press [watch], hold right for three seconds, press [watch]." : "first go down to the floor, to the far left. there you show them one long walk.";
-    if (!up) return w.man.y < 100 && w.man.x < 6 * 16 ? "right here: press [watch] twice. they come up, and still know the walk." : "they know the walk. climb to the top left, and press [watch] twice there.";
+    if (!up) return w.man.y < 100 && w.man.x < 6 * 16 ? "right here: press [watch] twice. they come up, and still know the walk." : w.man.x > 6.2 * 16 || w.man.y > 180 ? "they know the walk. now climb the planks on the far left." : w.man.y > 150 ? "hold left and jump, onto the next plank." : w.man.y > 110 && w.man.x < 5 * 16 ? "jump straight up, onto the top plank." : "climb to the top left, and press [watch] twice there.";
     if (b.x < 7 * 16) return wind ? "you are their wind. press [go]: they walk into it, and fly." : "now go down and stand on the green button. it is their wind.";
     if (b.x < 9.5 * 16) return wind ? w.mode === "go" ? null : "press [go] again." : "back onto the green button: they have to rise over the wall.";
     if (b.x < 13.2 * 16) return wind ? "over! now step off the button: they have to sink, and go under the hanging wall." : w.mode === "go" || b.y < 100 ? null : "now press [go]: they walk on, under the wall.";
     return wind ? w.mode === "go" ? null : "press [go] again: they fly on over the last wall." : "back onto the green button: they have to rise over the last wall.";
   },
   "Gusts": w => {
-    if (!stuck(w) || w.mode === "go") return null;
+    if (!stuck(w)) return null;
     const ledge = (b: { x: number; y: number }) => b.y < 120 && b.x < 7 * 16;
+    if (w.mode === "go") return !ledge(w.man) ? null : w.on("a") ? "now: hold right, and don't let go. the wind follows their feet." : w.bud.y < 180 || w.bud.x < 7 * 16 ? "wait until they step on the red button." : null;
     if (w.mode === "watch") return !ledge(w.bud) ? "not from here. press [watch], and climb to the ledge first." : called(w) && w.tape.length > 180 ? CAME : "drop down on the left. then hold right for four seconds, against the blue glass too. then press [watch].";
     if (!ledge(w.man)) return w.man.y < 150 ? w.man.x < 3.5 * 16 ? "hold right and jump, onto the ledge." : null : w.man.y < 175 ? "hold left and jump, onto the upper blue step." : w.man.x < 3.4 * 16 ? "the way up is over the blue steps. come out from under them, to the right." : w.man.x < 6 * 16 ? "hold left and jump, onto the small blue step." : "go back to the blue steps on the left. they lead up to the ledge.";
     if (w.tape.length < 180) return "right here: press [watch], drop down on the left, hold right for four seconds, press [watch].";
-    return ledge(w.bud) ? "press [go], and fly right behind them: the wind blows above the button they are on." : "right here: press [watch] twice. they come up, and still know the way.";
+    return ledge(w.bud) ? (endOf(w)?.y ?? 999) < 150 ? "the dotted line doesn't come down from the ledge. stand further left, and press [watch] twice." : "press [go]. when they step on the red button, hold right and don't let go." : "right here: press [watch] twice. they come up, and still know the way.";
   },
   "Wait for me": w => {
     if (!stuck(w) || w.mode === "go") return null;
@@ -149,7 +150,7 @@ export const COACH: Record<string, (w: World) => string | null> = {
     if (w.mode === "watch") return w.bud.x < 7 * 16 ? "they are watching: jump over the block, and walk on to the amber. then press [watch]." : "not from here: press [watch], go back over the block to the far left, and show them there.";
     if (!jumps(w)) return w.man.x > 6 * 16 ? "they have to see how to get over a block. go back over it, to the far left." : "press [watch] here, jump over the block, walk on to the amber, press [watch].";
     if (w.man.on === 1) return w.mode === "go" && !top ? "press nothing yet. when they are up on the amber block: jump, and hold right." : top ? "now: jump for the ledge, and hold right." : "press [go] once, then nothing. only when they are up on the amber block: jump, and hold right.";
-    return w.mode === "go" ? null : "at the edge of the amber press [watch] twice, then jump on their head.";
+    return w.mode === "go" || w.man.x > 15 * 16 && w.man.y < 170 ? null : w.bud.y > 180 && w.bud.x > 8 * 16 && w.bud.x < 11.9 * 16 ? "they are in place. now jump on their head." : "at the edge of the amber press [watch] twice, then jump on their head.";
   },
   "Ferry": w => {
     if (!stuck(w)) return w.frame < 900 ? "blue glass is the opposite of amber: it holds you, but not your twin." : null;
@@ -157,7 +158,7 @@ export const COACH: Record<string, (w: World) => string | null> = {
     if (w.mode === "watch") return w.bud.x > 4 * 16 ? "not from here: press [watch], and go back to the far left first." : "they are watching: one long walk right, up to the amber. then press [watch].";
     if (w.tape.length < 50 && w.man.on === 1) return w.mode === "go" ? "at the blue block: jump, and hold right." : null;   // a short walk and a long jump can do it too
     if (w.tape.length < 50) return (w.man.x > 4 * 16 ? "they need a longer walk. first go back to the far left." : "right here: press [watch], walk right up to the amber, press [watch].");
-    return w.man.on === 1 ? w.mode === "go" ? "at the blue block: jump, and hold right." : "press [go] once, then nothing. only when you reach the blue block: jump, and hold right." : "at the edge of the amber press [watch] twice: they come, and still know the walk. then jump on their head.";
+    return w.man.on === 1 ? w.mode === "go" ? "at the blue block: jump, and hold right." : "press [go] once, then nothing. only when you reach the blue block: jump, and hold right." : w.mode === "go" || w.man.x > 16.4 * 16 && w.man.y < 170 ? null : w.bud.y > 180 && w.bud.x > 7.7 * 16 && w.bud.x < 9.9 * 16 ? "they are in place. now jump on their head." : "at the edge of the amber press [watch] twice: they come, and still know the walk. then jump on their head.";
   },
   "Let go": w => w.man.y < 150 ? null : "wind lifts you and holds you up. this one blows only while someone stands on the button.",
   "Headwind": w => {
@@ -168,7 +169,7 @@ export const COACH: Record<string, (w: World) => string | null> = {
     if (w.man.y < 100) return w.man.x > 12 * 16 ? w.on("a") ? hits ? "their next walk ends on a button again, and the wind stays. " + again : "this wind would carry you off. press [go]: they step off the button, and it stops." : "no wind now: walk under it, to the left." : w.on("a") ? null : hits ? "press [go] once more: they walk onto the next button, and the door opens." : "the dotted line misses the next button. " + again;
     if (!w.tape.length || w.tape.length > 60) return "one short walk is enough: stand a little left of the small button, press [watch], walk onto it, press [watch].";
     if (!w.on("a") && w.bud.x > 1.5 * 16 && w.bud.x < 5 * 16 && !hits) return "the dotted line misses the small button. show them again: from the far left, walk right onto it.";
-    return w.on("a") && w.bud.x > 4 * 16 && w.bud.x < 7 * 16 ? "they hold the wind. fly up on the right." : w.man.x > 13 * 16 && hits ? "press [go]: they walk onto the button, and the wind blows." : "they know a short walk. press [watch] twice where it began, then go to the wind.";
+    return w.on("a") && w.bud.x > 4 * 16 && w.bud.x < 7 * 16 ? "they hold the wind. fly up on the right." : w.man.x > 13 * 16 && hits ? "press [go]: they walk onto the button, and the wind blows." : hits && w.bud.x < 5 * 16 ? "they are in place. go to the wind on the right, and press [go] there." : "they know a short walk. press [watch] twice where it began, then go to the wind.";
   },
   "It used to be here": () => "they know the way, but the tower has changed. help them through.",
   "Keep up": w => w.loops > 2 && w.mode !== "go" ? "alone it won't hold you. press [go] and jump right after them, not when they are across." : w.loops ? null : "hidden floor: it holds you only for a moment after they stood on it. press [go] and stay close behind!",

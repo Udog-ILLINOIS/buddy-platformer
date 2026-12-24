@@ -375,7 +375,7 @@ const Z4: Room[] = [
       "#uu.###^^^^^^^^^^^^#####",
       "#.....u................#",
       "#..u..u................#",
-      "#...P.uaaabbbbaaaabbbbb#",
+      "#...P.uaaaaabbbaaabbbbb#",
       "#######ccccccccccccc####",
     ] },
   { id: "kite", name: "Kite", zone: 3,
