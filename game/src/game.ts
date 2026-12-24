@@ -56,7 +56,7 @@ export class Game {
     const old = slide ? this.snapshot() : null;
     this.room = room; this.w = new World(room); this.scene.enter(this.w);
     this.slide = old ? { old, t: 0 } : null;
-    this.screen = "play"; this.roomTime = 0; this.waved = 0; this.stuck = 0; this.hint = 0; this.past = []; this.rewinding = 0; this.lessons = 0; this.out = 0; this.slip = 0; this.talk = !this.night && TALK[room.name] && this.save.cleared[room.id] === undefined ? { n: 0, t: -40 } : null; this.shot = { t: 0, room: "" }; this.zone = room.zone; this.card = 150;
+    this.screen = "play"; this.roomTime = 0; this.waved = 0; this.stuck = 0; this.hint = 0; this.past = []; this.rewinding = 0; this.lessons = 0; this.out = 0; this.slip = 0; this.lost = 0; this.talk = !this.night && TALK[room.name] && this.save.cleared[room.id] === undefined ? { n: 0, t: -40 } : null; this.shot = { t: 0, room: "" }; this.zone = room.zone; this.card = 150;
     this.zoneCard = !this.night && room.id.endsWith("-1") && room.zone >= 0 ? 290 : 0;
     if (!this.night) { this.save.at = room.id; this.host.save(this.save); }
     this.syncKeys();
@@ -191,12 +191,13 @@ export class Game {
     const w = this.w, s = this.scene;
     if (this.card) this.card--; if (this.zoneCard) this.zoneCard = keys && this.zoneCard < 210 && this.zoneCard > 30 ? 30 : this.zoneCard - 1;   // it makes way as soon as you play
     this.roomTime++; this.save.time++; this.stuck++;
-    const deaths = w.deaths;
+    const deaths = w.deaths, showing = w.mode === "watch";
     w.step(keys & 127);
     const note = this.note(); note.t++;
     this.save.deaths += w.deaths - deaths; note.falls += w.deaths - deaths;
     if (w.deaths > deaths && !this.save.settings.knowsUndo) this.slip = 300;
-    if (this.slip) this.slip--;
+    if (w.deaths > deaths && showing) this.lost = 330;
+    if (this.slip) this.slip--; if (this.lost) this.lost = w.mode === "watch" ? 0 : this.lost - 1;
     if (press & USE && !this.room.roof && w.mode !== "watch" && w.mode !== "go" && !w.dead && !w.budDead && w.man.ground && Math.abs(w.man.x - w.bud.x) < 18 && Math.abs(w.man.y - w.bud.y) < 6) {   // a pat on the hood
       w.man.wave = 0; if (Math.abs(w.man.x - w.bud.x) > 1) w.man.face = w.bud.x < w.man.x ? -1 : 1; w.ev = w.ev.filter(e => e.t !== "wave"); w.ev.push({ t: "pat", x: w.bud.x + 5, y: w.bud.y, who: 1 }); this.save.pats++;
     }
@@ -216,6 +217,7 @@ export class Game {
   private depart() {
     const w = this.w; this.outLen = this.out = this.room.follow || Math.hypot(w.man.x - w.bud.x, w.man.y - w.bud.y) < 28 ? 44 : 72; this.toast.t = 0; this.talk = null; if (this.out > 44) this.host.sfx("here");
   }
+  lost = 0;   // you fell while showing: that lesson is gone, and it should say so
   slip = 0; talk: { n: number; t: number } | null = null;
   /** Held: time runs backwards at double speed, for both of you, lesson and all. */
   private rewind(keys: number, press: number) {
@@ -293,7 +295,7 @@ export class Game {
     if (this.night || this.zoneCard || this.out || (this.shot.t && !this.hint)) return;
     const coach = this.roomTime < 60 * 9 || STAY.has(this.room.name) ? COACH[this.room.name]?.(w) : null, late = w.mode !== "go" && this.stuck > 60 * 60 && this.stuck < 60 * 66;
     if (this.room.roof) { if (!this.waved && this.roomTime > 60 * 7) { const s = "[use]", x = Math.round(w.man.x) + 5 - Math.round(richW(s, keys) / 2); rich(fb, s, x, Math.round(w.man.y) - 30 + Math.round(Math.sin(this.t / 20)), keys); } return; }   // they have waved a few times: here is your hand
-    const body = this.hint ? hints[this.hint - 1] : this.slip && !coach && this.save.settings.prompts ? "slipped? hold [undo] to rewind." : coach ?? (late && hints.length ? "stuck? press [hint] for a hint." : null);
+    const body = this.hint ? hints[this.hint - 1] : this.lost && this.save.settings.prompts ? "you fell, so they didn't learn that one. show them again." : this.slip && !coach && this.save.settings.prompts ? "slipped? hold [undo] to rewind." : coach ?? (late && hints.length ? "stuck? press [hint] for a hint." : null);
     if (!body) return;
     const head = this.hint ? `hint ${this.hint} of ${hints.length}` : "", foot = this.hint < hints.length ? "[hint] next hint" : "[hint] close";
     const lines = wrap(body, 270, keys), wd = Math.max(...lines.map(l => richW(l, keys)), head ? 150 : 0) + 16, h = lines.length * 13 + 5 + (head ? 13 : 0);

@@ -96,3 +96,6 @@
 | 12-24 03:21 | rooms | new "Kite": they fly past three walls and you work their wind, live | - | machine 82, 88% first time; see round 12 | kept for now |
 | 12-24 03:21 | pictures | spikes were red and dashed, like a red bridge that is off: now pale steel | named by 2 players | see round 12 | kept for now |
 | 12-24 03:21 | words | "slow down." in "Out of step" read as a hint about timing: now "why did you stop?" "there's a wall here." | named by 1 player | - | kept |
+| 12-24 03:24 | rooms | round 9, floors 1 and 2 (1 weak player, agent): cleared 7 of 12; gave up on The top shelf, Understudy, Ferry, Break a leg, Dress rehearsal | floor 1: 7 of 8 in round 5 | floor 1: 5 of 6, floor 2: 2 of 6 | see next lines |
+| 12-24 03:24 | words | "The top shelf" helps step by step, but only after 20 s in the room | weak player gave up with 3 hints | needs a new weak player | kept for now |
+| 12-24 03:24 | words | falling while showing threw the lesson away without a word: now it says so | weak player "can't tell why they were thrown out" | needs a new weak player | kept for now |

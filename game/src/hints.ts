@@ -28,6 +28,12 @@ export const COACH: Record<string, (w: World) => string | null> = {
     return w.loops ? "your twin missed the button. show them again: start left of it, end on it." : w.on("a") ? "now they know that walk. go and stand at the red gate, then press [go]." : "press [go]. they walk as you did.";
   },
   "Leg up": w => w.mode === "watch" ? "stand still and press [watch] again." : w.bud.x > 180 && w.bud.x > 0 ? "now jump on their head, and from there up the wall." : "too high for one jump. stand by the wall and press [watch] twice to call your twin.",
+  "The top shelf": w => {   // only for whoever is still down there after 20 seconds
+    if (w.frame < 1200 || w.man.y < 110) return null;
+    if (w.mode === "watch") return "one high jump: hold [jump]. when you have landed, press [watch].";
+    if (!w.tape.length) return "their head isn't high enough. unless they jump too. show them: stand by the wall and press [watch].";
+    return w.man.on === 1 ? w.mode === "go" ? "now, at the top: jump!" : "press [go]. at the top of their jump, jump too." : "now stand on their head. press [watch] twice if you need them at the wall.";
+  },
   "Amber": w => w.deaths ? "you fall through amber glass, your twin doesn't. show them the same walk where you can walk it." : "only your twin can stand on amber glass. you fall through it.",
   "Understudy": w => w.bud.on === 0 ? "you stood in their way. call them again, then step aside before you press [go]." : null,
   "Break a leg": w => [...w.crumble.values()].some(k => k < 0) ? "the hole closes again after a few seconds." : null,
@@ -40,7 +46,7 @@ export const COACH: Record<string, (w: World) => string | null> = {
 };
 
 /** Rooms whose line follows what you do. The others are gone after a few seconds. */
-export const STAY = new Set(["Break a leg", "Understudy", "Amber", "The other way round", "Watch me", "Leg up", "Keep up"]);
+export const STAY = new Set(["The top shelf", "Break a leg", "Understudy", "Amber", "The other way round", "Watch me", "Leg up", "Keep up"]);
 
 export const HINTS: Record<string, string[]> = {
   "Come in": ["hold [move] to run and [jump] to jump. up the steps, to the doorway on the right."],
