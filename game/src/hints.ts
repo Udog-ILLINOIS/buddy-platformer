@@ -17,8 +17,11 @@ export const HOW = [
 
 /** How often you jumped in the lesson they know. */
 const jumps = (w: World) => w.tape.filter((k, i) => k & JUMP && !(w.tape[i - 1] & JUMP)).length;
-/** Three tries, three falls or 25 seconds: time to say more. */
-const stuck = (w: World) => w.frame > 1500 || w.loops > 2 || w.deaths > 2;
+/** Three tries, three falls, 25 seconds, or 15 without having shown anything: time to say more. */
+const stuck = (w: World) => w.frame > 1500 || w.loops > 2 || w.deaths > 2 || w.frame > 900 && !w.tape.length;
+/** Only called over, nothing shown yet, and they know the right thing already. */
+const called = (w: World) => w.mode === "watch" && !w.rec.some(k => k);
+const CAME = "they came, and still know it. press [watch] again.";
 const onButton = (w: World, c: string) => w.buttons.some(b => b.c === c && w.bud.x + 10 > b.x * 16 && w.bud.x < b.x * 16 + 16 && Math.abs(w.bud.y + 14 - (b.y + 1) * 16) < 3);
 
 /** One line about what to do right now, or null. Keyed by the room's name, so renumbering is safe. */
@@ -34,6 +37,7 @@ export const COACH: Record<string, (w: World) => string | null> = {
   "Leg up": w => w.mode === "watch" ? "stand still and press [watch] again." : w.bud.x > 180 && w.bud.x > 0 ? "now jump on their head, and from there up the wall." : "too high for one jump. stand by the wall and press [watch] twice to call your twin.",
   "The top shelf": w => {   // only for whoever is still down there after a few tries
     if (!stuck(w) || w.man.y < 110) return null;
+    if (called(w) && jumps(w)) return CAME;
     if (w.mode === "watch") return "one high jump: hold [jump]. when you have landed, press [watch].";
     if (!jumps(w)) return w.tape.length ? "they know a walk, not a jump. stand by the wall, press [watch], jump once, press [watch]." : "their head isn't high enough. unless they jump too. show them: stand by the wall and press [watch].";
     return w.man.on === 1 ? w.mode === "go" ? "now, at the top: jump, and hold right!" : "press [go]: they jump, with you on their head. at the top jump again, and hold right." : "now stand on their head. press [watch] twice if you need them at the wall.";
@@ -47,12 +51,14 @@ export const COACH: Record<string, (w: World) => string | null> = {
   "Understudy": w => {
     if (w.bud.on === 0) return "you stood in their way. call them again, then step aside before you press [go].";
     if (!stuck(w) || w.mode === "go" || w.on("a")) return null;
+    if (called(w) && jumps(w) > 1) return CAME;
     if (w.mode === "watch") return "they are watching: climb both wooden steps. on top, press [watch].";
     return jumps(w) < 2 ? "they have to see the climb: press [watch] in front of the wooden steps, then climb both." : "stand as far in front of the amber steps and press [watch] twice: they come, and still know the climb. then press [go].";
   },
   "Break a leg": w => {
     if ([...w.crumble.values()].some(k => k < 0)) return "the hole closes again after a few seconds.";
     if (stuck(w) && w.mode !== "go") {
+      if (called(w) && w.tape.length >= 100) return CAME;
       if (w.mode === "watch") return w.man.y < 128 ? "hold right against the blue glass for two seconds, then press [watch]." : null;
       if (w.tape.length < 100) return "climb the planks on the left, up to the blue glass. press [watch] there and hold right: the glass stops you, not them.";
       if (w.bud.y > 128) return "they know the walk. call them up by the blue glass: press [watch] twice there.";
@@ -62,6 +68,7 @@ export const COACH: Record<string, (w: World) => string | null> = {
   },
   "Stage door": w => {
     if (!stuck(w) || w.mode === "go" || w.on("a")) return null;
+    if (called(w) && w.tape.length >= 120) return CAME;
     if (w.mode === "watch") return w.man.y > 160 ? "hold right for three seconds, into the green door too. then press [watch]." : null;
     if (w.tape.length < 120) return "bottom left: press [watch] and hold right for three seconds, even against the green door.";
     if (w.bud.y < 160) return "their button is down there. call them at the bottom left: press [watch] twice.";
@@ -69,16 +76,18 @@ export const COACH: Record<string, (w: World) => string | null> = {
   },
   "Dress rehearsal": w => {
     if (!stuck(w)) return null;
+    if (called(w) && jumps(w)) return CAME;
     if (w.mode === "watch") return w.man.x < 9 * 16 ? "they are watching: jump over the block, and walk on to the amber." : null;
     if (!jumps(w)) return "rehearse on the left: press [watch] by the wall, jump over the block, walk to the amber, press [watch].";
-    if (w.man.on === 1) return w.mode === "go" ? "stay on their head. up on the amber block: jump, and hold right." : w.man.y < 150 ? "jump for the ledge, and hold right." : "you are on their head. press [go], and stand still.";
+    if (w.man.on === 1) return w.mode === "go" ? "stay on their head. up on the amber block: jump, and hold right." : w.man.y < 150 ? "jump for the ledge, and hold right." : "press [go] and stand still. when they are up on the amber block: jump, and hold right.";
     return w.mode === "go" ? null : "at the edge of the amber press [watch] twice, then jump on their head.";
   },
   "Ferry": w => {
     if (!stuck(w)) return w.frame < 900 ? "blue glass is the opposite of amber: it holds you, but not your twin." : null;
+    if (called(w) && w.tape.length >= 50) return CAME;
     if (w.mode === "watch") return "they are watching: one long walk right, up to the amber. then press [watch].";
     if (w.tape.length < 50) return "show them a long walk: press [watch] far on the left, walk right up to the amber.";
-    return w.man.on === 1 ? w.mode === "go" ? "stand still. at the blue block: jump, and hold right." : "you are on their head. press [go], and stand still." : "at the edge of the amber press [watch] twice: they come, and still know the walk. then jump on their head.";
+    return w.man.on === 1 ? w.mode === "go" ? "at the blue block: jump, and hold right." : "press [go] and stand still. when you reach the blue block: jump, and hold right." : "at the edge of the amber press [watch] twice: they come, and still know the walk. then jump on their head.";
   },
   "Let go": w => w.man.y < 150 ? null : "wind lifts you and holds you up. this one blows only while someone stands on the button.",
   "Headwind": () => "a lesson starts with your first step. waiting after that counts too.",
