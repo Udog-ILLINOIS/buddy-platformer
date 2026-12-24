@@ -17,9 +17,9 @@ export const HOW = [
 
 /** How often you jumped in the lesson they know. */
 const jumps = (w: World) => w.tape.filter((k, i) => k & JUMP && !(w.tape[i - 1] & JUMP)).length;
-/** Three tries, three falls, 25 seconds, or 15 without having shown anything: time to say more. */
+/** Five tries, three falls, 35 seconds, or 15 without having shown anything: time to say more. Set on recorded sessions: of those who solve the room one in ten sees it, of those who are stuck three in four. */
 const time = (w: World) => w.frame + w.before;
-const stuck = (w: World) => time(w) > 1500 || w.loops > 2 || w.deaths > 2 || time(w) > 900 && !w.tape.length;
+const stuck = (w: World) => time(w) > 2100 || w.loops > 4 || w.deaths > 2 || time(w) > 900 && !w.tape.length;
 /** Only called over, nothing shown yet, and they know the right thing already. */
 const called = (w: World) => w.mode === "watch" && !w.rec.some(k => k);
 /** Where the dotted line ends, worked out only when something moved. */
