@@ -30,3 +30,6 @@
 | 12-24 02:16 | pictures | the photo card came up in the middle of a climb (5 players): show it at the door, when both are safe | 5 complaints | see round 4 | kept for now |
 | 12-24 02:16 | pictures | help boxes covered doors and buttons: they now look for the spot that hides least | 4 complaints | see round 4 | kept for now |
 | 12-24 02:16 | rooms | a weaker player (haiku) on floor 1: 1-1 and 1-4 lost on jumps, and the 1-1 hint described the old room | 2 of 5 cleared | see round 4 | easier first jumps, hint fixed |
+| 12-24 02:21 | sim | a head is 2 px wider on each side for feet landing on it | works first time: 1-8 75%, 3-3 63% | 1-8 92%, 3-3 71% | kept |
+| 12-24 02:21 | rooms | new "After you": you stand on a lift and are the step, they send you up | - | score 72, 63% first time; blind players: see round 5 | kept for now |
+| 12-24 02:21 | rooms | "After you" with a longer amber ledge, a wider button, a longer practice ledge (3 tries) | 63% | 67%, 63%, 67%: the misses are about where you call them, not where they land | dropped |
