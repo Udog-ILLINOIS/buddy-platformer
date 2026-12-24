@@ -105,3 +105,11 @@ test("Wait for me: through red, then holding right is enough, also two seconds l
     assert.ok(p.w.done, `started ${wait} frames late`);
   }
 });
+
+test("Kite: the planks on the left are climbed by jumping straight up", () => {
+  for (const x of [2.1, 2.6, 3.1]) {
+    const w = after("Kite", "t5"); w.man.x = x * 16; for (let i = 0; i < 5; i++) w.step(0);
+    for (let n = 0; n < 3; n++) { for (let i = 0; i < 24; i++) w.step(JUMP); for (let i = 0; i < 40; i++) w.step(0); }
+    assert.ok(w.man.y < 7 * 16, `from ${x}, got to ${(w.man.y / 16).toFixed(1)}`);
+  }
+});
