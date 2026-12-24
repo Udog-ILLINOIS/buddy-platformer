@@ -25,7 +25,7 @@ test("a stretch, a landing, a choice, and on: the twin always comes along", () =
   const n = g.night!; assert.equal(n.n, STRETCH); assert.ok(n.offer && n.offer[0] !== n.offer[1]); assert.equal(g.save.best, STRETCH);
   settle(g); const l = n.light; for (let i = 0; i < 300; i++) g.tick(0); g.draw(); assert.equal(n.light, l, "the lamp rests on a landing");
   const want = n.offer[1]; for (let i = 0; i < 500 && n.offer; i++) g.tick(RIGHT | (i % 40 < 20 ? JUMP : 0)); assert.equal(n.offer, null);
-  assert.ok(n.kept.includes(want) || want === "soup"); assert.equal(g.room.id, `n-${STRETCH}`); settle(g); g.draw(); up(g);
+  assert.ok(n.kept.includes(want) || want === "soup" || want === "dare"); assert.equal(g.room.id, `n-${STRETCH}`); settle(g); g.draw(); up(g);
 });
 test("one firefly is one firefly, also after a reset or a rewind", () => {
   for (let seed = 1; seed < 30; seed++) { const g = night(seed); up(g); const f = g.room as Floor; if (!f.bright) continue;
@@ -40,7 +40,7 @@ test("keepsakes: each does what it says", () => {
   const usual = run("jar", "wait"); assert.ok(usual > 0); assert.equal(run("clock", "go"), 0); assert.equal(run("clock", "wait"), usual); assert.ok(run("ticket", "watch") < usual); 
   const s = t(); s.kept = ["string"]; burn(s, w, 0); assert.equal(s.light, NIGHT.full); burn(s, w, 1); assert.ok(s.light < NIGHT.full);
   const m = t(); m.kept = ["matches"]; m.light = 0.1; assert.ok(burn(m, w, 1)); assert.deepEqual(m.kept, []); m.light = 0.1; assert.ok(!burn(m, w, 1));
-  const o = t(); o.light = 100; o.offer = ["soup", "lamp"]; choose(o, 0); assert.equal(o.light, cap(o)); o.offer = ["soup", "lamp"]; choose(o, 1); assert.equal(cap(o), NIGHT.full * 1.5);
+  const o = t(); o.light = 100; o.offer = ["soup", "lamp"]; choose(o, 0); assert.equal(o.light, cap(o)); o.offer = ["soup", "lamp"]; choose(o, 1); assert.equal(cap(o), NIGHT.full * 1.3);
   for (let i = 0; i < 40; i++) { const n = t(); n.n = i * 5; n.kept = (Object.keys(KEEPSAKES) as Keep[]).filter(k => k !== "soup").slice(0, i % 8); const [a, b] = offer(n); assert.ok(a && b && !n.kept.includes(a) && !n.kept.includes(b)); }
 });
 test("tonight is the same tower for everybody, tomorrow's is another", () => { assert.equal(seedOf("2026-12-24"), seedOf("2026-12-24")); assert.notEqual(seedOf("2026-12-24"), seedOf("2026-12-25")); assert.match(today(new Date(2026, 0, 5)), /^2026-01-05$/); });

@@ -1,16 +1,16 @@
 // The rules of a night: the lamp, the keepsakes, the landings, and what the twins say there. No drawing here.
-import { STRETCH, rng, type Floor } from "./endless.ts";
+import { STRETCH, rng, zoneAt, type Floor } from "./endless.ts";
 import type { Room } from "./levels.ts";
 import type { World } from "./sim.ts";
 import type { Line } from "./story.ts";
 
 const S = 60;
 export const NIGHT = {
-  full: 45 * S, fly: 6 * S, hint: 5 * S, morning: 25, dare: 1.35,
-  /** Light for the next floor: a share of the time it takes, and the share gets smaller. */
-  refill: (n: number, par: number) => Math.round(par * S * (0.6 + 5.6 * 0.89 ** n)),
+  full: 90 * S, fly: 5 * S, hint: 5 * S, morning: 25, dare: 1.35,
+  /** A door gives a little light, a landing this share of a full lamp: every stretch is one budget of five floors. */
+  door: 4 * S, rest: 0.3,
   /** The wind gets stronger with every landing: how fast the lamp burns. The first stretch is calm. */
-  rate: (n: number) => 0.6 + 0.35 * Math.floor(n / STRETCH),
+  rate: (n: number) => 0.45 + 0.42 * Math.floor(n / STRETCH),
 };
 
 /** Things from home. Each changes how you want to play, not only how much light there is. */
@@ -19,11 +19,11 @@ export const KEEPSAKES = {
   ticket: { name: "dad's ticket", does: "the lamp burns half as fast while your twin watches you" },
   string: { name: "the kite string", does: "on every floor the lamp waits until you move" },
   jar: { name: "the jam jar", does: "a firefly gives twice the light" },
-  lamp: { name: "the inn's big lamp", does: "holds half as much light again" },
+  lamp: { name: "the inn's big lamp", does: "holds a third more light" },
   shoes: { name: "the stage shoes", does: "a quick floor gives a little more light" },
   matches: { name: "a box of matches", does: "when the lamp goes out, it burns once more" },
-  soup: { name: "a bowl of soup", does: "eat it now: the lamp is full" },
-  dare: { name: "the windy stairs", does: "nothing now. the lamp burns faster for five floors, then you may take both things" },
+  soup: { name: "a bowl of soup", does: "sit down and eat: the lamp is full again" },
+  dare: { name: "the windy stairs", does: "no gift, and the lamp burns faster. five floors up you get two gifts at once" },
 } as const;
 export type Keep = keyof typeof KEEPSAKES;
 
@@ -31,7 +31,7 @@ export interface Night { seed: number; n: number; light: number; flies: number; 
 export const newNight = (seed: number, date = "", from = 0): Night => { const t: Night = ({ from, seed, n: from, light: NIGHT.full, flies: 0, kept: [], offer: null, time: 0, date, moved: false, hinted: false, lit: false, windy: 0 }); if (from) t.offer = offer(t); return t; };
 /** Landings you may begin on: you have been a whole stretch higher. You save the easy floors, and miss what lay on the way. */
 export const starts = (best: number) => Array.from({ length: Math.max(1, Math.min(4, Math.floor(best / STRETCH))) }, (_, i) => i * STRETCH);
-export const cap = (t: Night) => t.kept.includes("lamp") ? NIGHT.full * 1.5 : NIGHT.full;
+export const cap = (t: Night) => t.kept.includes("lamp") ? NIGHT.full * 1.3 : NIGHT.full;
 export const add = (t: Night, light: number) => { t.light = Math.min(cap(t), t.light + light); };
 
 /** How fast the lamp burns right now: 0 = it rests, 1 = as usual. */
@@ -44,28 +44,28 @@ export function burn(t: Night, w: World, keys: number): boolean {
   const m = t.kept.indexOf("matches"); if (m < 0) return false;
   t.kept.splice(m, 1); t.light = NIGHT.full / 4; return true;
 }
-export const firefly = (t: Night) => { t.flies++; add(t, NIGHT.fly * (t.kept.includes("jar") ? 2 : 1)); };
+export const firefly = (t: Night, swarm = false) => { t.flies += swarm ? 3 : 1; add(t, NIGHT.fly * (swarm ? 2 : 1) * (t.kept.includes("jar") ? 2 : 1)); };
 /** Up one floor, after `frames` on this one. True when a landing comes next. */
-export function up(t: Night, f: Floor, next: Floor, frames: number): boolean {
-  t.n++; add(t, NIGHT.refill(t.n, next.par)); if (t.kept.includes("shoes") && frames < f.par * S * 1.7) add(t, 6 * S);
+export function up(t: Night, f: Floor, frames: number): boolean {
+  t.n++; add(t, NIGHT.door); if (t.kept.includes("shoes") && frames < f.par * S * 1.7) add(t, 6 * S);
   t.moved = t.hinted = t.lit = false; if (t.windy > 0 && !--t.windy) t.windy = -1;
   if (t.n % STRETCH) return false;
-  t.offer = offer(t); return true;
+  add(t, cap(t) * NIGHT.rest); t.offer = offer(t); return true;
 }
-/** Two things to choose from: never one you have, the same for everybody on the same night with the same things. */
+/** Something to keep, or light now. When the lamp is bright anyway, light would be no choice: then it is the dare. At the top of that, two things to keep. */
 export function offer(t: Night): [Keep, Keep] {
-  const r = rng(t.seed * 53 + t.n * 7), left = (Object.keys(KEEPSAKES) as Keep[]).filter(k => !t.kept.includes(k) && (k !== "dare" || (!t.windy && r() < 0.5))), pick = () => left.splice(Math.floor(r() * left.length), 1)[0];
-  const a = pick(); return [a, pick() ?? "soup"];
+  const r = rng(t.seed * 53 + t.n * 7), left = (Object.keys(KEEPSAKES) as Keep[]).filter(k => !t.kept.includes(k) && k !== "soup" && k !== "dare"), pick = () => left.splice(Math.floor(r() * left.length), 1)[0];
+  const a = pick() ?? "dare", b = t.windy < 0 ? pick() ?? "soup" : t.light < cap(t) * 0.7 ? "soup" : a !== "dare" && !t.windy && (t.n === STRETCH || r() < 0.5) ? "dare" : pick() ?? "soup"; return r() < 0.5 ? [a, b] : [b, a];
 }
 export function choose(t: Night, side: 0 | 1): Keep {
   const k = t.offer![side], all = t.windy < 0 ? t.offer! : [k]; t.offer = null; t.windy = k === "dare" ? STRETCH : 0;
-  for (const q of all) if (q === "soup") t.light = cap(t); else if (q !== "dare") { t.kept.push(q); if (q === "lamp") add(t, NIGHT.full / 4); }
+  for (const q of all) if (q === "soup") t.light = cap(t); else if (q !== "dare") { t.kept.push(q); if (q === "lamp") add(t, NIGHT.full * 0.15); }
   return k;
 }
 
 /** A landing: no puzzle, the lamp rests, a door on each side. */
-export const LANDING = (n: number): Room => ({
-  id: `landing-${n}`, name: "Landing", zone: n % NIGHT.morning ? (Math.floor(n / STRETCH) + 5) % 6 : 5, follow: true, needsBuddy: false, solution: "x",
+export const LANDING = (n: number, seed: number): Room => ({
+  id: `landing-${n}`, name: "Landing", zone: n % NIGHT.morning ? zoneAt(seed, n - 1) : 5, follow: true, needsBuddy: false, solution: "x",
   map: ["########################", ...Array(8).fill("#......................#"), "#......................#", "#.E..................E.#", "#####..............#####", "#####.....P........#####", "########################"],
 });
 

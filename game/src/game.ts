@@ -75,7 +75,7 @@ export class Game {
     if (this.night) {
       const n = this.night, s = this.save;
       if (n.offer) { choose(n, this.w.man.x > VW / 2 ? 1 : 0); this.host.sfx("star"); this.enter(floor(n.seed, n.n), true); return; }
-      const landing = climb(n, this.room as Floor, floor(n.seed, n.n + 1), this.roomTime);
+      const landing = climb(n, this.room as Floor, this.roomTime);
       if (n.n === s.best + 1 && s.best === this.best && this.best) this.toast = { t: 170, s: "higher than ever before", star: true };
       s.best = Math.max(s.best, n.n); if (n.date) s.tonight = { date: n.date, best: s.tonight.date === n.date ? Math.max(s.tonight.best, n.n) : n.n };
       if (landing) this.landing(n, true); else this.enter(floor(n.seed, n.n), true);
@@ -106,7 +106,7 @@ export class Game {
   startNight(date = "", seed = date ? seedOf(date) : Math.floor(Math.random() * 1e9), from = this.begin) {
     this.best = this.save.best; this.toast.t = 0; const n = this.night = newNight(seed, date, from); if (from) this.landing(n); else this.enter(floor(seed, 0));
   }
-  private landing(n: Night, slide = false) { this.enter(LANDING(n.n), slide); this.lines = n.n % NIGHT.morning ? TALES[this.save.tales++ % TALES.length] : MORNING; this.talk = { n: 0, t: -50 }; }
+  private landing(n: Night, slide = false) { this.enter(LANDING(n.n, n.seed), slide); this.lines = n.n % NIGHT.morning ? TALES[this.save.tales++ % TALES.length] : MORNING; this.talk = { n: 0, t: -50 }; }
   begin = 0;
   toTitle() { this.night = null; this.screen = "title"; this.sel = 0; this.zone = 5; this.host.save(this.save); }
 
@@ -222,7 +222,7 @@ export class Game {
     for (const e of w.ev) if (e.t !== "press" && e.t !== "release" || this.roomTime > 2) this.host.sfx(e.t, e.who, (e.x / VW) * 1.2 - 0.6);
     if (w.man.ground && Math.abs(w.man.vx) > 1 && this.roomTime % 14 === 0) this.host.sfx("step");
     if (this.night && !this.night.offer) {
-      const n = this.night, was = n.kept.length; for (const e of w.ev) if (e.t === "light" && !n.lit) { n.lit = true; firefly(n); if (n.flies === 1) this.toast = { t: 150, s: "a firefly for the lamp", star: true }; this.host.sfx("star"); s.burst(e.x, e.y, 14, 0xffe08a, 1.4, -0.01, 34); }
+      const n = this.night, was = n.kept.length; for (const e of w.ev) if (e.t === "light" && !n.lit) { n.lit = true; firefly(n, (this.room as Floor).swarm); if (n.flies === 1 || n.flies === 3) this.toast = { t: 150, s: (this.room as Floor).swarm ? "three fireflies for the lamp" : "a firefly for the lamp", star: true }; this.host.sfx("star"); s.burst(e.x, e.y, 14, 0xffe08a, 1.4, -0.01, 34); }
       if (!w.done && !this.slide) {
         if (!burn(n, w, keys & 127)) { this.screen = "nightover"; this.sel = 0; this.overT = 0; this.host.sfx("lampout"); this.host.save(this.save); return; }
         if (n.kept.length < was) this.host.sfx("match"); else if (n.light < NIGHT.full / 4 && n.time % (n.light < NIGHT.full / 8 ? 40 : 60) === 0) this.host.sfx("low");
@@ -269,8 +269,16 @@ export class Game {
     if (this.screen === "night") { this.panel("night climb"); const l = ["the tower is different every night, and a lamp only burns so long.", "tonight's tower is the same for everyone."]; l.forEach((q, i) => textC(fb, q, VW / 2, 190 + i * 11, PAPER, 1, INK)); }
     return fb;
   }
+  private peek = 0;
+  /** Called over, your twin stands exactly where you stand. While you both rest, draw them half a step aside, so nobody seems lost. */
+  private beside(): Fb {
+    const w = this.w, m = w.man, b = w.bud, open = (d: number) => ".PE-".includes(w.level.map[Math.floor((b.y + 7) / 16)]?.[Math.floor((b.x + 5 + d * 13) / 16)] ?? "#");
+    const same = m.ground && b.ground && w.mode !== "go" && !w.budDead && !w.dead && Math.abs(m.y - b.y) < 3 && Math.abs(m.x - b.x) < 6 && Math.abs(m.vx) < 0.4, side = open(-m.face) ? -m.face : open(m.face) ? m.face : 0;
+    const want = same ? side * 8 - (b.x - m.x) : 0; this.peek += Math.sign(want - this.peek) * Math.min(1, Math.abs(want - this.peek));
+    const x = b.x; b.x += Math.round(this.peek); try { return this.scene.draw(); } finally { b.x = x; }
+  }
   private drawPlay() {
-    const f = this.scene.draw(), fb = this.fb, sl = this.slide; if (this.night) { amberEdges(f, this.w, this.t); moonlight(f, this.w); }
+    const f = this.night ? this.beside() : this.scene.draw(), fb = this.fb, sl = this.slide; if (this.night) { amberEdges(f, this.w, this.t); moonlight(f, this.w); }
     if (sl) {   // the camera climbs to the next room
       const k = sl.t / 34, e = k * k * (3 - 2 * k), d = Math.round(e * VH);
       for (let y = 0; y < VH; y++) { const src = y < d ? f.p.subarray((VH - d + y) * VW, (VH - d + y + 1) * VW) : sl.old.p.subarray((y - d) * VW, (y - d + 1) * VW); fb.p.set(src, y * VW); }
@@ -284,17 +292,17 @@ export class Game {
     const sh = this.scene.shake, ox = sh ? Math.round(Math.sin(this.t * 2.1) * sh / 4) : 0, oy = sh ? Math.round(Math.cos(this.t * 2.7) * sh / 4) : 0;
     if (!ox && !oy) fb.copy(f); else for (let y = 0; y < VH; y++) for (let x = 0; x < VW; x++) fb.p[y * VW + x] = f.p[Math.max(0, Math.min(VH - 1, y + oy)) * VW + Math.max(0, Math.min(VW - 1, x + ox))];
     if (this.night) {
-      const n = this.night, landing = !!n.offer; if (!landing && !n.lit) drawFirefly(fb, this.w, this.t);
+      const n = this.night, landing = !!n.offer; if (!landing && !n.lit) drawFirefly(fb, this.w, this.t, (this.room as Floor).swarm);
       drawHud(fb, n, this.w, this.t, landing, landing || this.out > 0 ? 0 : speed(n, this.w.mode));
       if (landing) drawLanding(fb, n, this.w, this.t, this.scene.keys);
       else if (this.hint) { const ls = wrap((this.room as Floor).hint, 270, this.scene.keys), h = ls.length * 13 + 6, y = this.w.man.y < 96 ? VH - 14 - h : 30; fb.rect(50, y, VW - 100, h, INK, 0.88); ls.forEach((l, i) => rich(fb, l, 58, y + 5 + i * 13, this.scene.keys)); }
-      else if (n.n === 0 && this.best < STRETCH) { const l = "every door brings a little more light. [hint] helps, for a little light."; fb.rect(0, VH - 14, VW, 14, INK, 0.8); rich(fb, l, Math.round((VW - richW(l, this.scene.keys)) / 2), VH - 10, this.scene.keys); }
+      else if (n.n === 0 && this.best < STRETCH && !this.toast.t) { const l = "every fifth floor brings new light. [hint] helps, for a little light."; const wd = richW(l, this.scene.keys) + 12, x = Math.round((VW - wd) / 2); fb.rect(x, 26, wd, 15, INK, 0.85); rich(fb, l, x + 6, 30, this.scene.keys); }
     } else if (this.zoneCard) {
       const a = Math.min(1, this.zoneCard / 30, (290 - this.zoneCard) / 20), z = ZONES[this.room.zone];
       fb.rect(0, 70, VW, 44, INK, a * 0.72); textC(fb, z.name, VW / 2, 79, mix(INK, PAPER, a), 3); textC(fb, z.sub, VW / 2, 101, mix(INK, 0xffb060, a));
     } else if (this.card > 20) { const a = Math.min(1, (this.card - 20) / 25); text(fb, `${this.room.id}  ${this.room.name}`, 6, 2 + (this.save.settings.prompts ? 13 : 0), mix(LOOKS[this.room.zone].wall, PAPER, a), 1, INK); }
     if (this.screen === "play") this.drawHelp();
-    if (this.toast.t && !this.zoneCard) { const s = this.toast.s, a = Math.min(1, this.toast.t / 20), ww = textW(s) + (this.toast.star ? 22 : 12), x = Math.round((VW - ww) / 2); fb.rect(x, VH - 24, ww, 13, INK, 0.85 * a); if (this.toast.star) star(fb, x + 5, VH - 21, 0xffd860); text(fb, s, x + (this.toast.star ? 16 : 6), VH - 20, mix(INK, this.toast.star ? 0xffe8a0 : PAPER, a)); }
+    if (this.toast.t && !this.zoneCard) { const s = this.toast.s, a = Math.min(1, this.toast.t / 20), ww = textW(s) + (this.toast.star ? 22 : 12), x = Math.round((VW - ww) / 2), y = this.night ? 26 : VH - 24; fb.rect(x, y, ww, 13, INK, 0.85 * a); if (this.toast.star) star(fb, x + 5, y + 3, 0xffd860); text(fb, s, x + (this.toast.star ? 16 : 6), y + 4, mix(INK, this.toast.star ? 0xffe8a0 : PAPER, a)); }
     if (this.screen === "play" && !this.zoneCard && !this.out) {
       const line = this.talk && this.talk.t >= 0 ? this.lines[this.talk.n] : this.waved ? [...ROOF].reverse().find(([at]) => this.waved > at && this.waved < at + 120)?.[1] : undefined;
       if (line) this.speech(line);

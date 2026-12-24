@@ -1,4 +1,4 @@
-// The solver's player, with one more word for the night climb: "*" = go and touch the firefly.
+// The solver's player, with two more words for the night climb: "*" = go and touch the firefly, "?a" = wait until button a is down.
 import { Player, search } from "./solver.ts";
 import { T, World, LEFT, RIGHT, JUMP, DOWN, WATCH, type Level } from "../src/sim.ts";
 export class Climber extends Player {
@@ -6,6 +6,7 @@ export class Climber extends Player {
     for (const s of script.trim().split(/\s+/)) {
       if (this.w.done) break;
       if (s === ".") { this.until(w => w.done || (w.mode !== "go" && w.bud.ground && !w.budDead && w.bud.vx === 0)); if (!this.w.done) this.idle(4); continue; }
+      if (s[0] === "?") { this.until(w => w.on(s[1])); continue; }
       if (s !== "*") { super.play(s); continue; }
       const r = this.w.level.map.findIndex(m => m.includes("f")), c = this.w.level.map[r].indexOf("f");
       const p = search(this.w, w => w.got, c * T + 8, r * T + 14, 60000); if (!p) throw new Error(`${this.w.level.id}: can't reach the firefly (${this.where()})`);

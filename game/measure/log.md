@@ -21,3 +21,13 @@
 | 12-24 02:41 | night | a firefly behind a closed gate (seed 3, floor 6) | 99.7% solvable | 100% | fixed |
 | 12-24 02:44 | night | blind players never feel the lamp because they think between moves | - | play tool can charge lamplight per command (night:5:3) | kept |
 | 12-24 02:50 | night | with no "just call them" rooms the climb is more fun | 6, 6, side by side 5 against 4 | 6, 6, side by side 7 against 4 for the original | better than the original for sure, stuck at 6 on its own: lamp never low, landing choice weightless, best moments are both twins moving at once |
+| 12-24 03:05 | night | light only on landings (one budget per five floors) gives tension and a real landing choice | blind side by side: 7 for light at every door | 5 to 6 alone, 6 side by side | not better: "more responsive" with light at doors; became a mix (a little per door, 30% per landing) |
+| 12-24 03:05 | night | the boost jump (Leg up, Two is taller) is worn out by repetition | on 49% of floors | on 35% | kept |
+| 12-24 03:06 | night | soup beside a full lamp is no choice | - | offered only under 70% lamp, else the windy stairs or a second keepsake | kept |
+| 12-24 03:08 | night | new ideas After you, Out of order, raft | 70 kinds, 2 that need both twins moving at once | 83 kinds, all solvable, none by only calling | kept |
+| 12-24 03:08 | night | fireflies: always worth it, so no choice | never 29.2 / always 36.7 floors (master) | light 8 s to 5 s, three of them (10 s) where only a jump off a jump reaches: 23.8 / 25.9 | kept, still mostly worth it |
+| 12-24 03:14 | night | blind players compare fairly | second played wins in 5 of 5 comparisons, mostly by one point | from now on both orders; so light on landings against light at doors is a tie (7:6, 6:7), the new climb over the original (7:4) stands | rule changed |
+| 12-24 03:14 | night | the mix of lamp rules, rarer boosts, rafts: more fun alone | 6, 6 | 6.5 (floor 8); first players who call the landing a real decision | kept |
+| 12-24 03:14 | night | what they praise in every version (one walk that does two things) comes by chance | on floor 5 in one tower of three | last floor of every stretch, first landing always offers the dare to a bright lamp; boosts on 29% of floors | kept |
+| 12-24 03:14 | night | floors 1 to 5 look the same in every climb | always the parlour | every tower begins in another part of the building | kept |
+| 12-24 03:18 | night | the shaped climb is more fun | 6.5 alone; side by side 5 for the second build | 7 alone (floor 8), side by side 7 (one order so far) | kept |

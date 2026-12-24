@@ -10,11 +10,11 @@ import { World } from "../../src/sim.ts";
 import { soloable } from "../../test/solver.ts";
 import { Climber as Player, lazy } from "../../test/endless-player.ts";
 
-export interface Facts { n: number; seed: number; name: string; ideas: string[]; map: string[]; ok: string; frames: number; first: number; watch: number; go: number; lessons: number; par: number; fly: number; solo?: string; lazy?: string }   // fly: seconds the firefly costs, 0 = none
+export interface Facts { n: number; seed: number; name: string; ideas: string[]; map: string[]; ok: string; frames: number; first: number; watch: number; go: number; lessons: number; par: number; fly: number; swarm?: boolean; solo?: string; lazy?: string }   // fly: seconds the firefly costs, 0 = none
 /** Solve one floor for real and note where the time went. */
 export function facts(seed: number, n: number, solo = false): Facts {
   const r = floor(seed, n);
-  const f: Facts = { n, seed, name: r.name, ideas: r.ideas, map: r.map, ok: "", frames: 0, first: 0, watch: 0, go: 0, lessons: 0, par: r.par, fly: 0 };
+  const f: Facts = { n, seed, name: r.name, ideas: r.ideas, map: r.map, ok: "", frames: 0, first: 0, watch: 0, go: 0, lessons: 0, par: r.par, fly: 0, swarm: r.swarm };
   try {
     const log = new Player(r).play(r.solution).log.slice(20), w = new World(r); for (let i = 0; i < 20; i++) w.step(0);
     for (const k of log) { w.step(k); if (w.mode === "watch") f.watch++; if (w.mode === "go") f.go++; for (const e of w.ev) if (e.t === "learned") f.lessons++; if (w.deaths) f.ok = "falls"; if (w.done) break; }
@@ -48,14 +48,14 @@ function climb(c: Climber, F: Facts[], r: () => number, way: Way = { fly: "sensi
     let s = (think + wrong + watch + go + walk + again) * noise, free = 0; dec += f.lessons + 1;
     if (has("clock")) free += go * noise; if (has("ticket")) free += watch * noise * 0.5; if (has("string")) free += think * 0.6 * noise;   // some thinking happens later, on the way
     if (f.fly) {
-      let cost = 0.5 * c.think[1] + f.fly * c.mult; while (r() < c.fumble) cost += 1.5; const gain = NIGHT.fly / 60 * (has("jar") ? 2 : 1), left = t.light / 60, want = c.think[1] * 0.5 + f.fly * c.mult + c.fumble * 1.5; dec++;
+      let cost = 0.5 * c.think[1] + f.fly * c.mult; while (r() < c.fumble) cost += 1.5; const gain = NIGHT.fly / 60 * (f.swarm ? 2 : 1) * (has("jar") ? 2 : 1), left = t.light / 60, want = c.think[1] * 0.5 + f.fly * c.mult + c.fumble * 1.5; dec++;
       if (way.fly === "always" || (way.fly === "sensible" && want < Math.min(gain, cap(t) / 60 - t.light / 60 + want) && t.light / 60 > want + 1)) { s += cost; if (t.light / 60 > cost) { add(t, (gain) * 60); } void left; }
     }
     time += s + 0.9; const burnt = (s - free) * 60 * NIGHT.rate(t.n) * (t.windy > 0 ? NIGHT.dare : 1), Q = NIGHT.full / 4;
     if (burnt >= t.light) { const m = t.kept.indexOf("matches"); if (m >= 0 && burnt < t.light + Q) { t.kept.splice(m, 1); t.light += Q; } else { low += Math.min(t.light, Q); break; } }
     if (!onset && t.light - burnt < cap(t) / 2) onset = t.n + 1; low += Math.max(0, Math.min(burnt, Q - (t.light - burnt))); tense += t.light - burnt < Q ? 1 : 0; t.light -= burnt;
-    t.n++; if (t.windy > 0 && !--t.windy) t.windy = -1; add(t, NIGHT.refill(t.n, F[t.n]?.par ?? 5)); if (has("shoes") && s < f.par * 1.7) add(t, 6 * 60);
-    if (t.n % STRETCH === 0 && t.n < F.length) { t.offer = offer(t); dec++; if (way.keep && (way.low === undefined ? t.n === STRETCH : t.n >= 2 * STRETCH && !did && t.light < cap(t) * 0.4)) { did = true; t.offer = [way.keep, way.keep]; choose(t, 0); } else choose(t, r() < 0.5 ? 0 : 1); time += 6; }
+    t.n++; if (t.windy > 0 && !--t.windy) t.windy = -1; add(t, NIGHT.door); if (t.n % STRETCH === 0) add(t, cap(t) * NIGHT.rest); if (has("shoes") && s < f.par * 1.7) add(t, 6 * 60);
+    if (t.n % STRETCH === 0 && t.n < F.length) { t.offer = offer(t); dec++; if (way.keep && (way.low === undefined ? t.n === STRETCH : t.n >= 2 * STRETCH && !did && t.light < cap(t) * 0.75)) { did = true; t.offer = [way.keep, way.keep]; choose(t, 0); } else choose(t, r() < 0.5 ? 0 : 1); time += 6; }
   }
   return { n: t.n, t: time * 60, low, dec, tense, did, onset: onset || t.n + 1 };
 }
@@ -74,7 +74,7 @@ else {
   // floors already solved are remembered (outside the project) by picture and solution; delete the file or pass --fresh=1 after changing the physics
   const file = `${tmpdir()}/twins-night-facts.json`, key = (s: number, n: number) => { const f = floor(s, n); return f.map.join("") + f.solution + (f.bright ?? ""); };
   let known: Record<string, Facts> = {}; if (!opt("fresh", 0)) try { known = JSON.parse(readFileSync(file, "utf8")) as Record<string, Facts>; } catch { /* first time */ }
-  const old: Facts[] = [], todo = jobs.filter(([s, n, solo]) => { const k = known[key(s, n)]; if (!k || (solo && !k.lazy)) return true; const f = floor(s, n); old.push({ ...k, seed: s, n, par: f.par, name: f.name, ideas: f.ideas }); return false; });
+  const old: Facts[] = [], todo = jobs.filter(([s, n, solo]) => { const k = known[key(s, n)]; if (!k || (solo && !k.lazy)) return true; const f = floor(s, n); old.push({ ...k, seed: s, n, par: f.par, name: f.name, ideas: f.ideas, swarm: f.swarm }); return false; });
   const fresh = (await Promise.all([0, 1, 2].map(k => new Promise<Facts[]>((ok, no) => { const w = new Worker(new URL(import.meta.url), { workerData: { jobs: todo.filter((_, i) => i % 3 === k) } }); w.on("message", ok); w.on("error", no); })))).flat(), all = [...old, ...fresh];
   for (const f of fresh) known[key(f.seed, f.n)] = f; writeFileSync(file, JSON.stringify(known));
   const by = new Map<number, Facts[]>(); for (const f of all) (by.get(f.seed) ?? by.set(f.seed, []).get(f.seed)!)[f.n] = f;
@@ -100,7 +100,7 @@ else {
   console.log("floors reached by where you begin (landing)    0      5      10     15"); for (const c of CLIMBERS.slice(1)) console.log(`  ${c.name.padEnd(42)} ${[0, 5, 10, 15].map(start => mean(c, { fly: "sensible", start }).toFixed(1).padEnd(7)).join("")}`);
   const keeps = Object.keys(KEEPSAKES) as Keep[]; console.log(`floors by first keepsake       ${keeps.map(k => k.padEnd(8)).join("")}`);
   for (const c of CLIMBERS.slice(1)) { const v = keeps.map(keep => mean(c, { fly: "sensible", keep })); console.log(`  ${c.name.padEnd(28)} ${v.map(x => (x.toFixed(1) + (x === Math.max(...v) ? "*" : "")).padEnd(8)).join("")}`); }
-  console.log("floors gained by taking it at a later landing with the lamp under 40%");
+  console.log("floors gained by taking it at a later landing with the lamp under three quarters");
   for (const c of CLIMBERS.slice(1)) { const v = keeps.map(keep => { let a = 0, q = 0; for (let i = 0; i < RUNS; i++) { const x = climb(c, seeds[i % seeds.length], rnd(i * 7919 + 5), { fly: "sensible", keep, low: true, from: i % seeds.length + 1 }); if (x.did) { a += x.n; q++; } } return q > 20 ? a / q : NaN; }); console.log(`  ${c.name.padEnd(28)} ${v.map(x => (x.toFixed(1) + (x === Math.max(...v) ? "*" : "")).padEnd(8)).join("")}`); }
   const off = all.filter(f => !f.ok).map(f => (f.par * 60 - f.frames) / f.frames); console.log(`expected time against solved time: median ${p1(pct(off, 0.5))} off, worst tenth ${p1(pct(off, 0.05))} and ${p1(pct(off, 0.95))};  fireflies on ${p1(all.filter(f => f.fly).length / all.length)} of floors, cost ${pct(all.filter(f => f.fly).map(f => f.fly), 0.5).toFixed(1)}s;  kinds in the box ${KINDS.length}`);
   const ends = new Map<number, number>(); for (const x of res.flatMap(r => r.runs)) ends.set(x.n, (ends.get(x.n) ?? 0) + 1); const top = [...ends].filter(e => e[0] < N).sort((a, b) => b[1] - a[1])[0];
