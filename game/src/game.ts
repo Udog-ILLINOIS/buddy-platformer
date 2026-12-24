@@ -56,7 +56,7 @@ export class Game {
     const old = slide ? this.snapshot() : null;
     this.room = room; this.w = new World(room); this.scene.enter(this.w);
     this.slide = old ? { old, t: 0 } : null;
-    this.screen = "play"; this.roomTime = 0; this.waved = 0; this.stuck = 0; this.hint = 0; this.past = []; this.rewinding = 0; this.lessons = 0; this.out = 0; this.talk = !this.night && TALK[room.name] && this.save.cleared[room.id] === undefined ? { n: 0, t: -40 } : null; this.shot.t = 0; this.zone = room.zone; this.card = 150;
+    this.screen = "play"; this.roomTime = 0; this.waved = 0; this.stuck = 0; this.hint = 0; this.past = []; this.rewinding = 0; this.lessons = 0; this.out = 0; this.slip = 0; this.talk = !this.night && TALK[room.name] && this.save.cleared[room.id] === undefined ? { n: 0, t: -40 } : null; this.shot.t = 0; this.zone = room.zone; this.card = 150;
     this.zoneCard = !this.night && room.id.endsWith("-1") && room.zone >= 0 ? 290 : 0;
     if (!this.night) { this.save.at = room.id; this.host.save(this.save); }
     this.syncKeys();
@@ -79,7 +79,7 @@ export class Game {
     s.cleared[id] = Math.min(s.cleared[id] ?? Infinity, this.roomTime);
     if (this.room.needsBuddy !== false) {
       const star = this.lessons <= 1, had = s.few[id] !== undefined && s.few[id] <= 1; s.few[id] = Math.min(s.few[id] ?? Infinity, this.lessons);
-      this.toast = { t: 170, star, s: star ? (had ? "one lesson" : "one lesson was enough!") : `${this.lessons} lessons. it can be done with one` };
+      this.toast = { t: 170, star, s: star ? (had ? "last room: one lesson" : "last room: one lesson was enough!") : `last room: ${this.lessons} lessons. one can do it` };
       if (star) this.host.sfx("star");
     }
     if (this.w.got && !s.memories.includes(id)) s.memories.push(id);
@@ -182,7 +182,7 @@ export class Game {
     if ((press & RESTART) && this.night) { this.restart(); }
     if (press & HINT && !this.night) { this.hint = (this.hint + 1) % ((HINTS[this.room.name]?.length ?? 0) + 1); if (this.hint) this.note().hints++; this.host.sfx("menu"); }
     if (this.talk && !this.zoneCard && !(keys & UNDO)) { const l = TALK[this.room.name]; if (++this.talk.t > 60 + l[this.talk.n][1].length * 4) { this.talk.t = -14; if (++this.talk.n >= l.length) this.talk = null; } }
-    if (this.toast.t) this.toast.t--; if (this.shot.t) this.shot.t--;
+    if (this.toast.t) this.toast.t--; if (this.shot.t) this.shot.t = this.w.got ? this.shot.t - 1 : 0;
     if (keys & UNDO && !this.room.roof && (!this.waved)) { this.rewind(keys, press); return; }
     if (this.rewinding) { this.rewinding = 0; this.w.man.prev = keys & 127; }
     if (this.roomTime % 2 === 0) { this.past.push({ w: this.w.clone(), lessons: this.lessons }); if (this.past.length > 900) this.past.shift(); }
@@ -198,7 +198,7 @@ export class Game {
     if (press & USE && !this.room.roof && w.mode !== "watch" && w.mode !== "go" && !w.dead && !w.budDead && w.man.ground && Math.abs(w.man.x - w.bud.x) < 18 && Math.abs(w.man.y - w.bud.y) < 6) {   // a pat on the hood
       w.man.wave = 0; if (Math.abs(w.man.x - w.bud.x) > 1) w.man.face = w.bud.x < w.man.x ? -1 : 1; w.ev = w.ev.filter(e => e.t !== "wave"); w.ev.push({ t: "pat", x: w.bud.x + 5, y: w.bud.y, who: 1 }); this.save.pats++;
     }
-    for (const e of w.ev) { if (e.t === "learned") { this.lessons++; note.lessons++; } if (e.t === "memory" && !this.night) this.shot = { t: 420, room: this.room.name }; }
+    for (const e of w.ev) { if (e.t === "learned") { this.lessons++; note.lessons++; } if (e.t === "memory" && !this.night) this.shot = { t: 320, room: this.room.name }; }
     if (this.room.roof) this.roof(press);
     s.tick(); if (!this.save.settings.shake) s.shake = 0;
     for (const e of w.ev) if (e.t !== "press" && e.t !== "release" || this.roomTime > 2) this.host.sfx(e.t, e.who, (e.x / VW) * 1.2 - 0.6);
@@ -269,7 +269,7 @@ export class Game {
       fb.rect(0, 70, VW, 44, INK, a * 0.72); textC(fb, z.name, VW / 2, 79, mix(INK, PAPER, a), 3); textC(fb, z.sub, VW / 2, 101, mix(INK, 0xffb060, a));
     } else if (this.card > 20) { const a = Math.min(1, (this.card - 20) / 25); text(fb, `${this.room.id}  ${this.room.name}`, 6, 2 + (this.save.settings.prompts ? 13 : 0), mix(LOOKS[this.room.zone].wall, PAPER, a), 1, INK); }
     if (this.screen === "play") this.drawHelp();
-    if (this.toast.t && !this.zoneCard) { const s = this.toast.s, a = Math.min(1, this.toast.t / 20), ww = textW(s) + (this.toast.star ? 22 : 12), x = Math.round((VW - ww) / 2); fb.rect(x, VH - 24, ww, 13, INK, 0.85 * a); if (this.toast.star) star(fb, x + 5, VH - 21, 0xffd860); text(fb, s, x + (this.toast.star ? 16 : 6), VH - 20, mix(INK, this.toast.star ? 0xffe8a0 : PAPER, a)); }
+    if (this.toast.t && !this.zoneCard) { const s = this.toast.s, a = Math.min(1, this.toast.t / 20), ww = textW(s) + (this.toast.star ? 22 : 12), x = VW - ww - 4, y = 14; fb.rect(x, y, ww, 13, INK, 0.85 * a); if (this.toast.star) star(fb, x + 5, y + 3, 0xffd860); text(fb, s, x + (this.toast.star ? 16 : 6), y + 4, mix(INK, this.toast.star ? 0xffe8a0 : PAPER, a)); }
     if (this.screen === "play" && !this.zoneCard && !this.out) {
       const line = this.talk && this.talk.t >= 0 ? TALK[this.room.name][this.talk.n] : this.waved ? [...ROOF].reverse().find(([at]) => this.waved > at && this.waved < at + 120)?.[1] : undefined;
       if (line) this.speech(line);
@@ -283,11 +283,10 @@ export class Game {
     if (this.save.settings.prompts && !this.night) {
       const c = cue(w, !!this.room.roof);
       if (!this.room.roof) { fb.rect(0, 0, VW, 12, INK, 0.8); rich(fb, c, 5, 3, keys); if (hints.length) { const h = "[undo] rewind [hint] hint"; rich(fb, h, VW - 5 - richW(h, keys), 3, keys, DIM); } }
-      if (this.slip) { const s = "hold [undo] to rewind"; const x = Math.round((VW - richW(s, keys)) / 2); fb.rect(x - 6, VH - 24, richW(s, keys) + 12, 15, INK, 0.88); rich(fb, s, x, VH - 20, keys); }
     }
     if (this.night || this.zoneCard || this.out || (this.shot.t && !this.hint)) return;
-    const coach = this.roomTime < 60 * 9 || STAY.has(this.room.name) ? COACH[this.room.name]?.(w) : null, late = this.stuck > 60 * 60 && this.stuck % 1200 < 360;
-    const body = this.hint ? hints[this.hint - 1] : coach ?? (late && hints.length ? "stuck? press [hint] for a hint." : null);
+    const coach = this.roomTime < 60 * 9 || STAY.has(this.room.name) ? COACH[this.room.name]?.(w) : null, late = w.mode !== "go" && this.stuck > 60 * 60 && this.stuck % 1200 < 360;
+    const body = this.hint ? hints[this.hint - 1] : this.slip && this.save.settings.prompts ? "slipped? hold [undo] to rewind." : coach ?? (late && hints.length ? "stuck? press [hint] for a hint." : null);
     if (!body) return;
     const head = this.hint ? `hint ${this.hint} of ${hints.length}` : "", foot = this.hint < hints.length ? "[hint] next hint" : "[hint] close";
     const lines = wrap(body, 270, keys), wd = Math.max(...lines.map(l => richW(l, keys)), head ? 150 : 0) + 16, h = lines.length * 13 + 5 + (head ? 13 : 0);
@@ -312,7 +311,7 @@ export class Game {
   /** A memory, just found: it slides in, stays long enough to read, and goes. */
   private drawShot() {
     const fb = this.fb, p = PHOTOS.find(x => x.room === this.shot.room); if (!p) return;
-    const t = 420 - this.shot.t, e = Math.min(1, t / 24, this.shot.t / 24), k = 1 - (1 - e) ** 3, x = this.w.man.x > VW / 2 ? 22 : VW - PW - 22, y = Math.round(-PH - 30 + k * (PH + 62));
+    const t = 320 - this.shot.t, e = Math.min(1, t / 24, this.shot.t / 24), k = 1 - (1 - e) ** 3, x = this.w.man.x > VW / 2 ? 22 : VW - PW - 22, y = Math.round(-PH - 30 + k * (PH + 62));
     const ls = wrap(p.line, PW + 20, this.scene.keys), h = ls.length * 9 + 6; fb.rect(x - 12, y + PH + 12, PW + 24, h, INK, 0.88); ls.forEach((l, i) => textC(fb, l, x + PW / 2, y + PH + 16 + i * 9, PAPER)); print(fb, p.room, x, y);
   }
   /** The album, one page at a time. */
@@ -368,7 +367,7 @@ export class Game {
     const line = (at: number, str: string, y: number, c: number, k = 1) => { if (t > at) textC(fb, str, VW / 2, y, mix(0x3a2c56, c, Math.min(1, (t - at) / 40)), k, INK); };
     line(30, "twins", 46, 0xfff0d0, 5); line(90, "you showed them the way. they remembered the rest", 84, 0xffc090);
     const mins = Math.floor(s.time / 3600), mem = ROOMS.filter(r => r.map.some(m => m.includes("*"))).length;
-    line(140, `${mins} minutes   ${s.deaths} falls${mem ? `   ${s.memories.length} of ${mem} memories` : ""}${s.pats ? `   ${s.pats} pats` : ""}`, 108, PAPER);
+    line(140, `${mins} minute${mins === 1 ? "" : "s"}   ${s.deaths} falls${mem && s.memories.length ? `   ${s.memories.length} of ${mem} memories` : ""}${s.pats ? `   ${s.pats} pats` : ""}`, 108, PAPER);
     if (t > 200 && t % 60 < 40) textC(fb, "thank you for playing", VW / 2, 130, PAPER);
   }
 }

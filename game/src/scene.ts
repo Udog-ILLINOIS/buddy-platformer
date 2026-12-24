@@ -131,7 +131,8 @@ export class Scene {
       const move = i && come < 1 ? (far ? "up" as const : "walk" as const) : o > 0.68 ? "walk" as const : "stand" as const;
       fb.blit(hero({ ...this.pose(b, i), move, step: Math.floor(this.t / 5) % 6, arm: "none", glad: true }), Math.round(px) - HX, Math.round(py) - HY - OY - (o > 0.68 ? Math.round((o - 0.68) * 14) : 0), { flip: i ? w.man.x < w.bud.x : w.bud.x < w.man.x && o < 0.68, a: fade }); return;
     }
-    const k = this.squash[i].k, x = Math.round(b.x) - HX, y = Math.round(b.y) - HY - OY;
+    const m = w.man, near = i && Math.abs(m.y - b.y) < 8 ? Math.max(0, 1 - Math.abs(m.x - b.x) / 9) : 0;   // standing exactly behind you: lean out so you can see them
+    const k = this.squash[i].k, x = Math.round(b.x - near * 6 * m.face) - HX, y = Math.round(b.y) - HY - OY;
     // where you will land
     if (!b.ground) {
       for (let r = Math.floor((b.y + b.h) / T); r < w.rows; r++) {
@@ -180,6 +181,10 @@ export class Scene {
         if (w.cell(c, r - 1) !== ch) { fb.rect(x, y, T, 1, mix(col, 0xffffff, 0.35), 0.85); fb.rect(x, y + 1, T, 1, col, 0.4); }
         if (ch !== "=" && w.cell(c - 1, r) !== ch) fb.rect(x, y, 1, T, col, 0.6);
         if (ch !== "=" && w.cell(c + 1, r) !== ch) fb.rect(x + 15, y, 1, T, col, 0.6);
+        if (ch === "=") {   // a thin pane, not a plank: bright rim, clear middle, light falling through it
+          fb.rect(x, y, T, 5, 0xff9020, 0.55); fb.rect(x, y, T, 1, 0xffe08a); fb.rect(x, y + 4, T, 1, 0xff8a1c); if (w.cell(c - 1, r) !== ch) fb.rect(x, y, 1, 5, mix(AMBER, 0xffffff, 0.4)); if (w.cell(c + 1, r) !== ch) fb.rect(x + 15, y, 1, 5, mix(AMBER, 0xffffff, 0.4));
+          for (let q = 0; q < 14; q++) fb.rect(x, y + 5 + q, T, 1, 0xff9020, 0.34 * (1 - q / 14)); const s = Math.floor(t / 3 + c * 16) % 96; if (s < 16) fb.rect(x + s, y + 1, 1, 3, 0xffffff, 0.8);
+        }
         if ((c + r) % 3 === 0) for (let q = 0; q < (ch === "=" ? 3 : 6); q++) fb.blend(x + 9 - q, y + 2 + q, 0xffffff, 0.35);
       } else if (ch === "c" || (ch === "j" && w.seen.has(i))) {
         const k = w.crumble.get(i) ?? 0; if (k < 0) { if (k > -20 && t % 4 < 2) fb.frame(x + 1, y, 14, 5, L.wood); continue; }
@@ -214,11 +219,11 @@ export class Scene {
     // his plan: a dotted line, and his outline where it ends
     if (this.path.length > 1) {
       const n = this.path.length;
-      this.path.forEach((p, i) => { const on = (i * 1 - t / 5) % 6; const hot = ((on % 6) + 6) % 6 < 1.2; if (i) fb.rect(Math.round(p.x) - (hot ? 1 : 0), Math.round(p.y) - OY, hot ? 2 : 1, hot ? 2 : 1, hot ? 0xffe0a0 : AMBER, hot ? 1 : 0.65); });
-      const e = this.path[n - 1];
+      this.path.forEach((p, i) => { const on = (i * 1 - t / 5) % 6; const hot = ((on % 6) + 6) % 6 < 1.2; if (i) fb.rect(Math.round(p.x) - (hot ? 1 : 0), Math.round(p.y) - OY, hot ? 2 : 1, hot ? 2 : 1, hot ? 0xffe0a0 : w.atMirror(w.bud) ? 0xc8c0ff : AMBER, hot ? 1 : 0.65); });
+      const e = this.path[n - 1], turned = w.atMirror(w.bud);
       if (Math.hypot(e.x - w.bud.x - 5, e.y - w.bud.y - 7) > 6) {
         const h = hero({ who: 1, move: "stand", step: 0, arm: "none", wig: 0, blink: false, look: 0, breath: 0, glad: false });
-        fb.blit(h, Math.round(e.x) - 5 - HX, Math.round(e.y) - 7 - HY - OY, { a: 0.25 + 0.08 * Math.sin(t / 12), tint: AMBER });
+        fb.blit(h, Math.round(e.x) - 5 - HX, Math.round(e.y) - 7 - HY - OY, { a: 0.3 + 0.08 * Math.sin(t / 12), tint: turned ? 0xd8d0ff : AMBER, flip: turned });
       }
     }
     for (const g of this.ghosts) fb.blit(hero(g.p), Math.round(g.x) - HX, Math.round(g.y) - HY - OY, { flip: g.f, a: g.t / 80, tint: AMBER });

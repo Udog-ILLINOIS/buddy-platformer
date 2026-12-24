@@ -14,7 +14,7 @@ export const PH = {
   jump: 4.25, up: 0.21875, down: 0.28125, hang: 0.125, maxFall: 4.5,
   spring: 6.5, coyote: 6, buffer: 7, w: 10, h: 14,
   tapeMax: 720, gateHold: 12, crumble: 32, crumbleSlow: 70, regrow: 150,
-  wind: 0.53125, windMax: 2.5,
+  wind: 0.53125, windMax: 2.5, hover: 4, mirror: 14,
 };
 
 export interface Plat { x: number; y: number; w: number; dx: number; dy: number; period: number; sig?: string }
@@ -223,7 +223,7 @@ export class World {
       b.vx = Math.abs(b.vx) <= f ? 0 : b.vx - Math.sign(b.vx) * f;
     }
     if (press & JUMP) b.buffer = PH.buffer; else if (b.buffer) b.buffer--;
-    b.coyote = b.ground ? PH.coyote : Math.max(0, b.coyote - 1);
+    b.coyote = b.ground || b.air ? PH.coyote : Math.max(0, b.coyote - 1);   // you can also jump off the wind
     if (b.drop) b.drop--;
     if ((press & DOWN) && b.ground && this.standsOnThin(b)) { b.drop = 8; b.ground = false; b.on = -2; b.coyote = 0; }
     if (b.buffer && b.coyote) {
@@ -239,7 +239,11 @@ export class World {
     const g = b.vy < -0.5 ? PH.up : b.vy < 0.5 && (inp & JUMP) ? PH.hang : PH.down;
     b.vy = Math.min(PH.maxFall, b.vy + g);
     const air = this.windy(b);
-    if (air && b.vy > -PH.windMax) b.vy = Math.max(-PH.windMax, b.vy - PH.wind);
+    if (air) {   // it carries you to the top of its column and holds you there: no bobbing, so any moment is a good one to step off
+      const c = Math.floor((b.x + b.w / 2) / T), mid = b.y + b.h / 2; let r = Math.floor(mid / T); while (this.blows(this.cell(c, r - 1))) r--;
+      const lift = Math.min(PH.windMax, Math.floor(Math.max(0, mid - r * T - PH.hover) * 8) / 64);
+      if (b.vy > -lift) b.vy = Math.max(-lift, b.vy - PH.wind);
+    }
     if (air && !b.air) this.emit("wind", b.x + b.w / 2, b.y + b.h, b.id);
     b.air = air;
   }
@@ -339,7 +343,9 @@ export class World {
   }
   /** In front of a mirror he does your moves the other way round. */
   atMirror(b: Body): boolean {
-    return this.cell(Math.floor((b.x + b.w / 2) / T), Math.floor((b.y + b.h / 2) / T)) === "m";
+    const x = b.x + b.w / 2, r = Math.floor((b.y + b.h / 2) / T), c = Math.floor(x / T);
+    for (const q of [c - 1, c, c + 1]) if (this.cell(q, r) === "m" && Math.abs(x - q * T - T / 2) <= PH.mirror) return true;   // as wide as the frame looks, and a little more
+    return false;
   }
   /** Nobody dies here: whoever falls is caught by the other and carried back. */
   private caught(b: Body) {
@@ -444,10 +450,10 @@ export class World {
     }
   }
   pressed(bt: { x: number; y: number }): boolean {
-    const x = bt.x * T + 2, y = bt.y * T + T - 4;
+    const x = bt.x * T, y = bt.y * T + T - 4;   // a foot anywhere on the tile will do
     for (const b of [this.man, this.bud]) {
       if (b.ghost || (b.id === 0 ? this.dead : this.budDead) || (b.id === 1 && this.mode === "follow")) continue;
-      if (b.x + b.w > x && b.x < x + 12 && b.y + b.h > y && b.y < y + 4) return true;
+      if (b.x + b.w > x && b.x < x + T && b.y + b.h > y && b.y < y + 4) return true;
     }
     return false;
   }

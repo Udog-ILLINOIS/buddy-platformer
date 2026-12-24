@@ -15,7 +15,7 @@ export const HOW = [
   "stuck? [hint] gives a hint. [restart] resets the room.",
 ];
 
-const onButton = (w: World, c: string) => w.buttons.some(b => b.c === c && w.bud.x + 10 > b.x * 16 + 2 && w.bud.x < b.x * 16 + 14 && Math.abs(w.bud.y + 14 - (b.y + 1) * 16) < 3);
+const onButton = (w: World, c: string) => w.buttons.some(b => b.c === c && w.bud.x + 10 > b.x * 16 && w.bud.x < b.x * 16 + 16 && Math.abs(w.bud.y + 14 - (b.y + 1) * 16) < 3);
 
 /** One line about what to do right now, or null. Keyed by the room's name, so renumbering is safe. */
 export const COACH: Record<string, (w: World) => string | null> = {
