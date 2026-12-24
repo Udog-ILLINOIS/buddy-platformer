@@ -450,3 +450,4 @@ Floors 5 and 6 were not played by weak players in the last rounds. Strong player
 | 24 Dec 09:04 | words | [down] had no key cap in any help text (the key was missing from the list, and no test looked at the help) | - | cap drawn, test covers every text | kept |
 | 24 Dec 09:04 | look | "wooden step" was grey on floors 3, 5 and 6 | - | wood is brown on every floor | kept |
 | 24 Dec 09:04 | Keep up | "stay close behind" made players run ahead; every fall is a restart: interest 4, 5, 5 | floor holds 1.8 s | 2.5 s, "let them go first, and jump right after them" | needs a new player |
+| 24 Dec 09:06 | hint key | weak player D (floor 4 backwards): 0 of 3, also lost in 1-5 and 2-1; in Headwind they sat under hint 2 while the help knew the next key | hint 1, 2, 3 | hint 1 (the idea), then help for the very spot you are in (20 of 29 rooms have it at the start), then 2 and 3 | new weak player next |

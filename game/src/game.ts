@@ -218,7 +218,8 @@ export class Game {
     if ((press & RESTART) && !this.night) { this.restart(); return; }
     if ((press & RESTART) && this.night) { this.restart(); }
     if (press & HINT && this.night) { const n = this.night; if (!n.offer) { if (!n.hinted) { n.hinted = true; n.light = Math.max(S1, n.light - NIGHT.hint); this.note().hints++; } this.hint = this.hint ? 0 : 120 + 5 * (this.room as Floor).hint.length; this.host.sfx("menu"); } }   // it closes by itself once read: it lay over the room. opening it again is free
-    if (press & HINT && !this.night) { this.hint = !this.hint && this.read ? this.read : (this.hint + 1) % ((HINTS[this.room.name]?.length ?? 0) + 1); this.read = this.acted = 0; if (this.hint) this.note().hints++; this.host.sfx("menu"); }
+    if (press & HINT && !this.night && this.hint === 1 && this.live()) { this.hint = this.acted = 0; this.read = 2; this.note().hints++; this.host.sfx("menu"); }   // first the idea, then help for the very spot you are in, then the general ones
+    else if (press & HINT && !this.night) { this.hint = !this.hint && this.read ? this.read : (this.hint + 1) % ((HINTS[this.room.name]?.length ?? 0) + 1); this.read = this.acted = 0; if (this.hint) this.note().hints++; this.host.sfx("menu"); }
     // an open hint hides the help that knows where you are, so it makes room once you have been at it for a while; the hint key brings the same one back
     if (this.hint && !this.night && (keys & (LEFT | RIGHT | JUMP | DOWN) || this.w.mode === "go") && ++this.acted > (COACH[this.room.name]?.(this.w) ? 300 : 900)) { this.read = this.hint; this.hint = 0; }
     if (this.talk && !this.zoneCard && !(keys & UNDO)) { const l = this.lines; if (++this.talk.t > 60 + l[this.talk.n][1].length * 4) { this.talk.t = -14; if (++this.talk.n >= l.length) this.talk = null; } }
@@ -271,6 +272,8 @@ export class Game {
   halt = 0; ran = 0;   // a second [go] stopped them halfway: often meant as a push
   scrap = 0;   // a long lesson was just replaced by a few steps: nearly always by mistake
   lost = 0;   // you fell while showing: that lesson is gone, and it should say so
+  /** Asked twice: from now on the help that knows where you are speaks up. False when it has nothing to say. */
+  private live() { const w = this.w, was = w.slow; w.slow = true; if (w.mode === "wait" && COACH[this.room.name]?.(w)) return true; w.slow = was; return false; }
   read = 0; acted = 0;   // the hint that closed by itself, and for how long you have been doing something since it opened
   private filmFresh = false;   // the key that started the film must be let go before it can skip it
   lines: Line[] = []; slip = 0; talk: { n: number; t: number } | null = null;
