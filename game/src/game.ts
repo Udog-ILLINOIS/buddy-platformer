@@ -73,8 +73,6 @@ export class Game {
     return `Twins play notes\n${rows.join("\n")}\nnight best ${this.save.best}, pats ${this.save.pats}`;
   }
   restart() { if (this.past.length) this.note().resets++; const tape = this.w.level.lead ? [] : this.w.tape; this.w = new World(this.room, tape); const t = this.scene; t.enter(this.w); this.host.sfx("back"); }   // the past stays: a reset can be rewound too
-  /** The next floor of this tower. Once seen, the next tower keeps away from its kind. */
-  private climbTo(n: Night, slide = false) { const f = floor(n.seed, n.n, n.known); this.save.solved = [...this.save.solved.filter(k => k !== f.kind), f.kind].slice(-MEMORY); this.enter(f, slide); }
   private leave() {
     if (this.night) {
       const n = this.night, s = this.save;
@@ -106,6 +104,8 @@ export class Game {
     this.save.finished = true; this.save.at = "1-1"; this.host.save(this.save);
     this.play("ending", () => { this.screen = "end"; this.endT = 0; this.zone = 5; });
   }
+  /** The next floor of this tower. Once seen, the next tower keeps away from its kind. */
+  private climbTo(n: Night, slide = false) { const f = floor(n.seed, n.n, n.known); this.save.solved = [...this.save.solved.filter(k => k !== f.kind), f.kind].slice(-MEMORY); this.enter(f, slide); }
   /** A tower nobody has seen, that begins in another part of the building than the last one began or ended in. */
   private elsewhere() { const n = this.night, been = n ? [zoneAt(n.seed, n.from), zoneAt(n.seed, n.n)] : []; let s = 0; do s = Math.floor(Math.random() * 1e9); while (been.includes(zoneAt(s, this.begin))); return s; }
   /** With a date: the same tower for everybody. With a seed: that tower. With neither: one nobody has seen. */
