@@ -87,7 +87,7 @@ export const COACH: Record<string, (w: World) => string | null> = {
       if (Math.abs(w.bud.x - 163) > 14) return "not from here: press [watch], and go to the red button first.";
       return w.man.x > 16.4 * 16 ? "stand here and count to three. then walk all the way back to the yellow button." : w.rec.length > 180 ? "back to the yellow button, and press [watch] there." : "walk right, onto the green button.";
     }
-    if (!long) return red ? "right here: press [watch], walk to the green button, count to three, walk back to the yellow one." : "they can open all the doors, one after the other. first go down and stand on the red button.";
+    if (!long) return red ? "right here: press [watch], walk to the green button, count to three, walk back to the yellow one." : "you go up through the doors, they hold the buttons down here. show them how: first go and stand on the red button.";
     if (w.man.y < 160 && w.man.x > 6 * 16) return w.man.x > 9.5 * 16 ? null : "wait at the green door and press [go]. they walk, the doors open one by one.";
     return w.bud.y > 180 && Math.abs(w.bud.x - 163) < 14 ? "they hold the red door. climb up on the left and go through it." : red ? "right here: press [watch] twice. they come, and still know the way." : "first go and stand on the red button, then press [watch] twice there.";
   },
