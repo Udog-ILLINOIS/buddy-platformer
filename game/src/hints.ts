@@ -129,6 +129,7 @@ export const COACH: Record<string, (w: World) => string | null> = {
   "Headwind": w => {
     if (!stuck(w)) return w.frame < 540 ? "a lesson starts with your first step. waiting after that counts too." : null;
     if (w.mode !== "wait") return null;
+    if (w.man.y < 100 && w.bud.y < 100) return "nobody is at the buttons now. go down again on the right, and press [watch] twice on the far left.";
     if (w.man.y < 100) return w.man.x > 12 * 16 ? w.on("a") ? "this wind would carry you off. press [go]: they step off the button, and it stops." : "no wind now: walk under it, to the left." : w.on("a") ? null : "press [go] once more: they walk onto the next button, and the door opens.";
     if (!w.tape.length || w.tape.length > 60) return "one short walk is enough: stand a little left of the small button, press [watch], walk onto it, press [watch].";
     return w.on("a") && w.bud.x > 4 * 16 && w.bud.x < 7 * 16 ? "they hold the wind. fly up on the right." : w.man.x > 13 * 16 ? "press [go]: they walk onto the button, and the wind blows." : "they know a short walk. press [watch] twice where it began, then go to the wind.";
