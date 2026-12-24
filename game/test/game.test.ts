@@ -140,3 +140,9 @@ test("a save from before rooms were replaced goes on at the same floor", () => {
   }
   const s = read('{"rooms":2,"at":"1-1","cleared":{"1-1":60},"finished":true}'); assert.ok(s.finished); assert.equal(Object.keys(s.cleared).length, ROOMS.length); assert.equal(read('{"rooms":2,"at":"1-2","cleared":{"1-1":60,"5-2":9}}').cleared["4-1"], 0); assert.deepEqual(read("{}").cleared, {}); assert.deepEqual(read(JSON.stringify(s)), s);
 });
+
+test("an open hint makes room for the help that knows where you are, and comes back when asked", () => {
+  const g = new Game(fresh(), host), r = ROOMS.find(q => q.name === "Headwind")!; g.enter(r); for (let i = 0; i < 400; i++) g.tick(0);
+  tap(g, HINT); tap(g, HINT); assert.equal(g.hint, 2); for (let i = 0; i < 2000; i++) g.tick(0); assert.equal(g.hint, 2, "reading takes as long as it takes");
+  for (let i = 0; i < 1000 && g.hint; i++) g.tick(i % 60 < 30 ? 1 : 2); assert.equal(g.hint, 0); g.draw(); tap(g, HINT); assert.equal(g.hint, 2); tap(g, HINT); assert.equal(g.hint, 3); tap(g, HINT); assert.equal(g.hint, 0); tap(g, HINT); assert.equal(g.hint, 1);
+});
