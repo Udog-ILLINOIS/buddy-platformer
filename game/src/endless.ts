@@ -161,7 +161,7 @@ function build(names: string[], n: Rand, n0: number): Bare {
     b.box(19, 7, 22, 7, "-"); b.box(21, 11, 22, 11, "-"); b.box(19, 9, 20, 9, "-"); b.say(b.at(21, 10), b.at(20, 8), b.at(20, 6)); b.back = true; b.top = 1; b.base = 7; b.y = 6; b.u = 3; b.end = 22; part(high, false);
   }
   const e = Math.max(b.u, n(19, 21)); if (e > 22 || b.y < 3) throw new Error("too wide"); b.put(e, b.y, "E");
-  return { name: b.ideas.join(" + "), ideas: b.ideas, map: b.g.map(r => r.join("")), ...(b.plats.length ? { plats: b.plats } : {}), solution: [...b.s, "x"].join(" "), par: 0, hint: [...low, ...high].at(-1)!.hint };
+  return { name: b.ideas.join(" + "), ideas: b.ideas, map: b.g.map(r => r.join("")), ...(b.plats.length ? { plats: b.plats } : {}), solution: [...b.s, "x"].join(" "), par: 0, hint: [...low, ...high].reduce((a, p) => p.from >= a.from ? p : a).hint };
 }
 
 /** The same floor in a mirror: twice the pictures for the same ideas. */
@@ -207,9 +207,10 @@ function kinds(seed: number, n: number, known: string[] = []): number[] {
   const key = `${seed}:${known.join()}`, know = memory(known), list = plans.get(key) ?? plans.set(key, []).get(key)!, r = rng(seed * 31 + 17); for (let i = 0; i < list.length; i++) r();
   for (let i = list.length; i <= n; i++) {
     // whatever you know already: nothing big before the first landing, a run should not end on its third floor
-    const plan = PLAN[Math.min(PLAN.length - 1, Math.floor((i + know.lift) / STRETCH))][i % STRETCH], want = i < STRETCH ? Math.min(2, plan) : plan, c = rng(Math.floor(r() * 1e9)); let best = 0, low = Infinity;
+    // and it begins with one idea by itself, perhaps a new one: a tower that opened with mirror, wind and leg up at once ended there
+    const lift = i < 2 ? Math.min(3, know.lift) : know.lift, plan = PLAN[Math.min(PLAN.length - 1, Math.floor((i + know.lift) / STRETCH))][i % STRETCH], want = i ? i < STRETCH ? Math.min(2, plan) : plan : 1, c = rng(Math.floor(r() * 1e9)); let best = 0, low = Infinity;
     KINDS.forEach((k, q) => {
-      const last = i % STRETCH === STRETCH - 1; if (FROM[q] > i + know.lift || (last ? !LAST[q] || (i >= STRETCH && size(k) < 2) : size(k) !== want)) return;
+      const last = i % STRETCH === STRETCH - 1; if (FROM[q] > i + lift || (last ? !LAST[q] || (i >= STRETCH && size(k) < 2) : size(k) !== want)) return;
       let cost = c() * 14 + know.cost(q) + (i >= STRETCH && WHOLE[k[0]] ? -5 : 0) + (parts(q).has("boost") ? 9 : 0) + (k.includes("/") ? 3 : 0) + (parts(q).has("dance") ? 5 : 0) + (!last && LAST[q] ? 6 : 0); list.forEach((o, j) => { if (o === q) cost += 20 + Math.max(0, 100 - 5 * (i - j)); if (o !== q && ideasOf(o) === ideasOf(q)) cost += 10; if (i - j < 10) for (const x of IDEA[q]) if (IDEA[o].has(x)) cost += x === "dance" ? 90 : AGAIN; if (i - j <= 3) for (const x of parts(q)) if (x !== "/" && x !== "gate" && parts(o).has(x)) cost += 4 - (i - j); });
       if (cost < low) { low = cost; best = q; }
     });

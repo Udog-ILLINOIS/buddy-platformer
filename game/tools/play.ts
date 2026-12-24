@@ -15,7 +15,7 @@ import { NIGHT, speed } from "../src/night.ts";
 import { png } from "./png.ts";
 
 const [file, ...rest] = process.argv.slice(2), arg = rest.join(" ");
-interface Session { start: string; log: [number, number][]; calls: number; since: number; cleared: string[]; solved?: string[]; before?: string[]; best?: number }   // solved: kinds of night floors solved so far; before: those of earlier climbs
+interface Session { start: string; log: [number, number][]; calls: number; since: number; cleared: string[]; solved?: string[]; before?: string[]; best?: number; top?: number }   // solved: kinds of night floors solved so far; before: those of earlier climbs
 const KEYS: Record<string, string> = { left: "A", right: "D", down: "S", jump: "space", watch: "J", go: "K", use: "L", restart: "R", hint: "H", undo: "U", pause: "esc" };
 const host: Host = { save() {}, sfx() {}, volumes() {}, keyName: a => KEYS[a] ?? "?", rebind() {}, fullscreen() {}, copy: async () => false, cutscene: (_n, done) => done() };
 const HOLD: Record<string, number> = { L: LEFT, R: RIGHT, J: JUMP, D: DOWN, ".": 0, U: UNDO, Y: UP };
@@ -34,7 +34,7 @@ function start(s: string, before: string[] = [], best = 0): Game {
   return g;
 }
 let s: Session;
-if (rest[0] === "new") s = { start: rest[1], log: [], calls: 0, since: 0, cleared: [], before: rest[1].split(":")[4] ? (JSON.parse(readFileSync(rest[1].split(":")[4], "utf8")) as Session).solved : [], best: rest[1].split(":")[4] ? (JSON.parse(readFileSync(rest[1].split(":")[4], "utf8")) as Session).cleared.length : 0 };
+if (rest[0] === "new") s = { start: rest[1], log: [], calls: 0, since: 0, cleared: [], before: rest[1].split(":")[4] ? (JSON.parse(readFileSync(rest[1].split(":")[4], "utf8")) as Session).solved : [], best: rest[1].split(":")[4] ? (JSON.parse(readFileSync(rest[1].split(":")[4], "utf8")) as Session).top ?? 0 : 0 };
 else { if (!existsSync(file)) throw new Error("start with: new <room>"); s = JSON.parse(readFileSync(file, "utf8")) as Session; s.log.push([-1, 0], ...parse(arg)); s.calls++; }
 
 const g = start(s.start, s.before, s.best), total = s.log.reduce((a, [, n]) => a + n, 0), from = rest[0] === "new" ? 0 : s.since, strip: Fb[] = [];
@@ -51,6 +51,6 @@ for (let i = 0; i < 40 && g.moving; i++) g.tick(0);   // the camera arrives firs
 const big = g.draw(), out = new Fb(768, 432 + 156, 0xf0f0f0);
 for (let y = 0; y < 432; y++) for (let x = 0; x < 768; x++) out.set(x, y, big.get(x >> 1, y >> 1));
 strip.slice(-6).forEach((f, q) => { for (let y = 0; y < 72; y++) for (let x = 0; x < 254; x++) out.set((q % 3) * 257 + x, 442 + Math.floor(q / 3) * 73 + y, f.get(Math.floor(x * 384 / 254), Math.floor(y * 3))); });
-s.since = total; s.solved = g.save.solved; s.cleared = done; writeFileSync(file, JSON.stringify(s)); png(out, file.replace(/\.json$/, ".png"), 1);
+s.since = total; s.solved = g.save.solved; s.top = Math.max(s.best ?? 0, g.night?.n ?? 0); s.cleared = done; writeFileSync(file, JSON.stringify(s)); png(out, file.replace(/\.json$/, ".png"), 1);
 const n = Object.values(g.save.notes).reduce((a, b) => ({ falls: a.falls + b.falls, lessons: a.lessons + b.lessons, hints: a.hints + b.hints, resets: a.resets + b.resets, undos: a.undos + b.undos }), { falls: 0, lessons: 0, hints: 0, resets: 0, undos: 0 });
 console.log(JSON.stringify({ screen: g.screen, showing: g.screen === "play" ? g.room.name : "", played: `${(total / 60).toFixed(0)}s`, moves: s.calls, cleared: done, ...n, picture: file.replace(/\.json$/, ".png") }));

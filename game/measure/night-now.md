@@ -3,7 +3,7 @@ node tools/measure/night.ts
 floors 360  solvable 100.0%  can be left alone 0 of 36 (search gave up on 0)  solved by only calling your twin over 0 of 36
 30 towers of 45: kinds of floor 95  different pictures 1114  same kind comes back after: median 21, soonest tenth 20  near-copies of one of the last 10 floors (under 15% different) 0.2%
 two towers, floors 1 to 15: the same kind on the same floor 18.0%, kinds in common 45.6%
-climb 1, 2, 3, 4 of ten floors: a kind solved before 0.0% 0.0% 0.0% 10.0%, only ideas met before 2.0% 17.3% 51.5% 60.3%
+climb 1, 2, 3, 4 of ten floors: a kind solved before 0.0% 0.0% 0.0% 10.3%, only ideas met before 2.0% 15.8% 51.8% 58.2%
 expressive range: climb 0.39 ±0.26  built 0.15 ±0.10  kinds 5.02 ±2.03  secs 8.56 ±2.91  boxes filled 76
 climber        floors p10/median/p90   minutes median   lamp under 25%   choices a minute   never ends   first under half on floor
 first night    3 / 5 / 7               4.8              11.4%            3.4                0.0%         4
@@ -29,5 +29,5 @@ floors gained by taking it at a later landing with the lamp under three quarters
   good                         23.9    24.8    24.2    25.3    25.0    23.6    27.1*   25.0    20.4    
   master                       38.9    38.8    38.4    38.9    38.5    39.6    40.7*   38.7    35.9    
 expected time against solved time: median -1.4% off, worst tenth -18.8% and 9.9%;  fireflies on 70.6% of floors, cost 1.6s;  kinds in the box 102
-most runs end on floor 10 (11.2%)   took 13s (84 floors solved now, 276 remembered)
+most runs end on floor 10 (11.2%)   took 1s (0 floors solved now, 360 remembered)
 ```

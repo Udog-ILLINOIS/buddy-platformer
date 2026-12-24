@@ -64,3 +64,7 @@ test("three fireflies between two landings: two gifts, or one and the wind; and 
 });
 test("another tower begins in another part of the building", () => { const g = night(); for (let i = 0; i < 40; i++) { const n = g.night!; n.n = i % 12; const was = [zoneAt(n.seed, n.from), zoneAt(n.seed, n.n)]; g.startNight(); assert.ok(!was.includes(g.room.zone)); } });
 test("[go] with nothing shown yet says so in words", () => { const g = night(); for (let i = 0; i < 40; i++) g.tick(0); g.tick(64); g.tick(0); assert.match(g.toast.s, /not shown/); });
+test("your twin alone at the door: they wait, and the game says so", () => {
+  const g = night(); for (let i = 0; i < 60; i++) g.tick(0); const w = g.w, r = w.level.map.findIndex(m => m.includes("E")), c = w.level.map[r].indexOf("E"); w.bud.x = c * 16 + 3; w.bud.y = r * 16 + 2; g.toast.t = 0;
+  for (let i = 0; i < 20 && !g.toast.t; i++) g.tick(0); assert.match(g.toast.s, /wait at the door/); assert.equal(w.done, false);
+});

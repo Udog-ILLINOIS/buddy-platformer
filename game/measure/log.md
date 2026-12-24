@@ -75,3 +75,8 @@
 | 12-24 05:47 | night | new place: Wrong way round (a wide mirror; the walk you show goes the other way); first try could be jumped over | 96 kinds | 102 kinds, all solve in both physics; only known places in a second climb 29% to 17% | kept, blind test follows |
 | 12-24 05:47 | night | "a second G gave only a question mark, I couldn't tell why" | it means: nothing shown on this floor yet | now it says so in words | kept |
 | 12-24 05:47 | night | "higher than ever before after 2 floors, I had 7" | the play tool did not carry the best climb over; the game does | tool fixed | - |
+| 12-24 05:58 | night | blind round with the wide mirror and nothing big before the landing; three new agents, new towers | first climb 7, 8, 7; third climb wished 6, 3, 4 (mean 4.3) | 6.0 the round before: WORSE, third round without gain | cause of the 3 looked up, next line |
+| 12-24 05:58 | night | the 3: 0 floors in the second climb, it opened with mirror, wind and leg up at once, and the hint spoke of the leg up | a second climb could open with two or three ideas | it opens with one idea, tested; the hint is about the hardest idea of the room | kept, checked in the next round |
+| 12-24 05:58 | night | same change, side effect | second climb: 31% of floors need a leg up, 17% only known places | 21%, 15% | kept |
+| 12-24 05:58 | night | "orange stood in the lit door and nothing happened" | silent | "they wait at the door. it opens when you get there" | kept |
+| 12-24 05:58 | night | "a short lesson counts as a call" | replayed: any movement counts as a lesson | - | nothing changed |
