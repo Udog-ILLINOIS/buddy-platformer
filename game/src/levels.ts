@@ -17,7 +17,7 @@ export const ZONES = [
   { name: "Rehearsal", sub: "the stage we shared. they know the steps, not why" },
   { name: "Again", sub: "grandma's clocks. they asked me her name" },
   { name: "Thin Air", sub: "where we flew the kite. they laughed today" },
-  { name: "Looking Glass", sub: "two of us in every mirror. they look at me, then at themself" },
+  { name: "Looking Glass", sub: "two of us in every mirror. i wave left, they wave right" },
   { name: "The Top", sub: "they say they know the way" },
 ];
 

@@ -99,3 +99,5 @@
 | 12-24 03:24 | rooms | round 9, floors 1 and 2 (1 weak player, agent): cleared 7 of 12; gave up on The top shelf, Understudy, Ferry, Break a leg, Dress rehearsal | floor 1: 7 of 8 in round 5 | floor 1: 5 of 6, floor 2: 2 of 6 | see next lines |
 | 12-24 03:24 | words | "The top shelf" helps step by step, but only after 20 s in the room | weak player gave up with 3 hints | needs a new weak player | kept for now |
 | 12-24 03:24 | words | falling while showing threw the lesson away without a word: now it says so | weak player "can't tell why they were thrown out" | needs a new weak player | kept for now |
+| 12-24 03:24 | words | "Let go": the box of words goes once you are in the air; it hid the top of the wind | clarity 9 but named by 1 player | needs new players | kept for now |
+| 12-24 03:24 | words | floor 5 line now says the rule: "i wave left, they wave right" | old line "said nothing" | needs new players | kept for now |
