@@ -63,3 +63,4 @@
 | 12-24 02:48 | rooms | "Keep up" 9 restarts at the last jump: a nearer door ledge, floor grows back in 1.5 s instead of 2.5, dots show where | 23 calls, clarity 6 | see round 7 | kept for now |
 | 12-24 02:48 | words | "stuck?" comes once a room, not every 20 seconds | named by 1 player | - | kept |
 | 12-24 02:49 | rooms | new "Side by side": two lanes, each opens the other's doors, one long lesson and you walk in step | - | machine 100, works first time; see round 8 | kept for now |
+| 12-24 02:50 | rooms | new "Not yet": the button that opens the door blows the wind in your way, so the first plan fails (players asked for one such room on floor 4) | - | machine 85, 96% first time; see round 8 | kept for now |
