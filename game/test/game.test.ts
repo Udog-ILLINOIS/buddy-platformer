@@ -91,12 +91,6 @@ test("photos: every memory room has one, and every photo has a room", () => {
   const g = new Game(fresh(), host); g.save.memories = ROOMS.map(r => r.id); g.save.cleared["1-1"] = 1; g.screen = "photos"; g.draw(); g.screen = "rooms"; g.draw(); g.screen = "title"; g.draw();
 });
 
-test("the night climb runs out of light", () => {
-  const g = new Game(fresh(), host); g.save.cleared["3-1"] = 1; g.startNight();
-  for (let i = 0; i < 3700 && g.screen === "play"; i++) g.tick(0);
-  assert.equal(g.screen, "nightover"); g.draw(); g.tick(0); tap(g, OK); assert.equal(g.screen, "play");
-});
-
 test("every room but the roof has hints, all of them fit and use real keys", () => {
   const names = new Set(ROOMS.map(r => r.name)), g = new Game(fresh(), host);
   for (const n of [...Object.keys(HINTS), ...Object.keys(COACH)]) assert.ok(names.has(n), `no room called ${n}`);

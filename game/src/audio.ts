@@ -49,10 +49,13 @@ export const SFX: Record<string, () => Float32Array> = {
   rewind: () => { let l = 0; return render(0.07, t => { l += (noise() - l) * 0.3; return (l * 0.6 + sine(t * (900 - t * 6000)) * 0.4) * Math.exp(-t * 40); }); },
   star: () => notes([[0, 1047], [0.07, 1319], [0.14, 1568]], tri, 8, 0.7),
   wave: () => notes([[0, 880], [0.12, 880]], sine, 16, 0.3),
+  low: () => notes([[0, 196], [0.14, 175]], sine, 9, 0.5),   // the lamp is nearly out
+  match: () => { let l = 0; return render(0.5, t => { l += (noise() - l) * 0.45; return l * Math.min(1, t * 30) * Math.exp(-t * 8) + sine(t * 660) * 0.2 * Math.exp(-t * 6); }); },
+  lampout: () => notes([[0, 523], [0.28, 392], [0.56, 330], [0.9, 262]], sine, 3, 2),   // quiet, not a punishment
   menu: () => notes([[0, 660]], tri, 30, 0.1), pick: () => notes([[0, 660], [0.06, 990]], tri, 18, 0.2),
   reveal: () => notes([[0, 1175]], sine, 16, 0.2), no: () => notes([[0, 247]], tri, 14, 0.2),
 };
-const GAIN: Record<string, number> = { step: 0.12, land: 0.35, jump: 0.2, jump1: 0.16, wind: 0.9, press: 0.42, release: 0.45, die: 0.4, memory: 0.24, menu: 0.2, rewind: 0.16, star: 0.22 };
+const GAIN: Record<string, number> = { step: 0.12, land: 0.35, jump: 0.2, jump1: 0.16, wind: 0.9, press: 0.42, release: 0.45, die: 0.4, memory: 0.24, menu: 0.2, rewind: 0.16, star: 0.22, low: 0.3, match: 0.3, lampout: 0.26 };
 
 // per zone: beat length, key, chords (scale steps from the key) and the phrase he plays: [beat, step]
 interface Song { bpm: number; key: number; scale: number[]; chords: number[]; phrases: [number, number][][]; tick: number }

@@ -1,10 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { floor, makePattern, patternCount } from "../src/endless.ts";
-import { Player } from "./solver.ts";
-for (let i = 0; i < patternCount; i++) test(`night pattern ${i} ${makePattern(i, 1).name}: 25 variations all solve`, () => {
-  const bad: string[] = [], maps = new Set<string>();
-  for (let s = 1; s <= 25; s++) { const r = makePattern(i, s * 977); const id = r.map.join(); if (maps.has(id)) continue; maps.add(id); try { const p = new Player(r).play(r.solution); if (!p.w.done) bad.push("not out"); } catch (e) { bad.push(`${(e as Error).message}\n${r.solution}\n${r.map.join("\n")}`); } }
-  assert.equal(bad.length, 0, `${bad.length}/${maps.size} fail\n${bad[0]}`);
-});
-test("a climb is the same for the same seed", () => { for (let n = 0; n < 40; n++) assert.deepEqual(floor(5, n), floor(5, n)); });
+import { floor, STRETCH } from "../src/endless.ts";
+import { kinds } from "./endless-kinds.ts";
+
+kinds(0, 3);
+test("a climb is the same for the same seed, in any order", () => { const a = Array.from({ length: 40 }, (_, n) => floor(5, n)); for (let n = 39; n >= 0; n--) assert.deepEqual(floor(5, n), a[n]); });
+test("no floor comes back within a stretch", () => { for (let s = 1; s < 40; s++) for (let n = STRETCH; n < 40; n++) for (let j = 1; j < STRETCH; j++) { const a = floor(s, n), b = floor(s, n - j); if (!a.follow) assert.notEqual(a.name, b.name, `seed ${s} floor ${n}`); } });

@@ -1,0 +1,15 @@
+# What the research changed in the night climb
+
+Kept only what decides something. "Weak" = a small study, a second-hand source, or taken from memory.
+
+| finding | source | decision |
+|---|---|---|
+| Judge a generator by the *spread* of what it makes, not by its best example; choose measures that fit the game (Smith's own warning about linearity and leniency) | [Smith & Whitehead 2010](https://www.pcgworkshop.com/archive/smith2010analyzing.pdf), [comparison of generators with 9 measures, 200 levels each](https://mdpi.com/1999-4893/17/7/307) | `tools/measure/night.ts` counts filled boxes in (height climbed, share built, kinds of thing, seconds) |
+| Different maps that *look* the same don't count as variety | common knowledge in the field ("10,000 bowls of oatmeal", K. Compton; from memory, page not checked) | near-copies among the last ten floors are measured on the picture, mirrored and shifted copies count as the same |
+| Spelunky's rooms are made by hand and only put together by chance | [GMTK transcript](https://amara.org/subtitles/p6MHlmreohsY/en-gb/1/download/How%20and%20Why%20Spelunky%20Makes%20its%20Own%20Levels%20%20Game%20Makers%20Toolkit.en-gb.txt) | ideas are hand-made pieces that carry their solution; chance chains them, never single tiles |
+| Its ghost turns every coin into a question: is there time? You can win without gold | [Edge](https://gb.readly.com/magazines/edge/2024-05-16/66434f107e4e23ea7bc1fb3d), [analysis](https://www.gamedeveloper.com/design/a-spelunky-game-design-analysis-pt-2) | one firefly off the way on some floors: light, if you are quick enough to be worth it |
+| Random rooms mean you learn the rules, not the route | same analysis | "any night"; but the same night for everybody ("tonight") so routes can be compared and learned too |
+| Every choice has to cost something; a path is chosen for what you are good at now | [Slay the Spire, interview](https://www.gamedeveloper.com/disciplines/road-to-the-igf-mega-crit-games-i-slay-the-spire-i-) | two doors at each landing, one keepsake each; simulation must show no keepsake wins for everyone |
+| One upgrade of a few random ones between stretches; it wears thin when they only add numbers | [Downwell reviews](https://www.destructoid.com/review-downwell/) | keepsakes change *how you play* (light rests while they copy, while you think...), not only how much you have |
+| Close contests are enjoyed more than easy wins, through suspense, even though easy wins feel more competent (2 small studies) | [Abuhamdeh et al. 2015](https://scholar.usuhs.edu/en/publications/enjoying-the-possibility-of-defeat-outcome-uncertainty-suspense-a/) | target: lamp under a quarter 15 to 35% of the time at every strength; nobody climbs forever |
+| Near-misses raise the urge to go on *and* frustration, and keep people longer than they meant to | [Candy Crush study](https://www.ncbi.nlm.nih.gov/pmc/articles/PMC5445157/), [mixed result](https://link.springer.com/article/10.1007/s11469-019-00070-9) | **not used**: the summary never says "so close"; it says what you did and explains the floor that stopped you |

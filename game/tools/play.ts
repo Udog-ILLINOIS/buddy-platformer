@@ -7,7 +7,6 @@
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { Game, UP, OK, RESTART, PAUSE, HINT, UNDO, type Host } from "../src/game.ts";
 import { ROOMS } from "../src/levels.ts";
-import { floor, NIGHT } from "../src/endless.ts";
 import { fresh } from "../src/save.ts";
 import { Fb } from "../src/gfx.ts";
 import { LEFT, RIGHT, JUMP, DOWN, USE, WATCH, GO } from "../src/sim.ts";
@@ -28,7 +27,7 @@ function parse(s: string): [number, number][] {
 }
 function start(s: string): Game {
   const save = fresh(), g = new Game(save, host);
-  if (s.startsWith("night:")) { g.night = { seed: +s.slice(6), n: 0, light: NIGHT.full, cells: 0 }; g.enter(floor(+s.slice(6), 0)); }
+  if (s.startsWith("night:")) { g.startNight("", +s.slice(6)); }
   else if (s !== "title") { const r = ROOMS.find(r => r.id === s); if (!r) throw new Error(`no room ${s}`); for (const q of ROOMS) { if (q === r) break; save.cleared[q.id] = 1; } g.enter(r); }
   return g;
 }
