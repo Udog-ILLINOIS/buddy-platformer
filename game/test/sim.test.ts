@@ -71,7 +71,7 @@ test("a copy of the world has everything the world has", () => {
 });
 
 test("where your twin leads, the way they show really works", () => {
-  for (const r of ROOMS.filter(q => q.lead)) {
+  for (const r of ROOMS.filter(q => q.lead && /[ij]/.test(q.map.join("")))) {
     const w = new World(r); for (let i = 0; i < 20; i++) w.step(0); w.step(GO);
     const hidden = r.map.join("").match(/[ij]/g)!.length;
     for (let i = 0; i < 1500 && w.mode === "go"; i++) { w.step(0); assert.equal(w.budDead, 0, `${r.name}: they fall at ${w.bud.x},${w.bud.y}`); }

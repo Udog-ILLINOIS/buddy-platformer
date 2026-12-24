@@ -15,7 +15,7 @@ export const LOOKS: Look[] = [
   { sky: [0x2b1526, 0x4a1f30], wall: 0x33192b, wallHi: 0x45233a, wallSh: 0x231020, lip: 0xc05a58, lipHi: 0xf08a72, wood: 0xc98a58, far: 0x5c2436, far2: 0x74303c, dark: 0.3, tint: 0xffd8d0, lamp: 0xffb080, mote: 0xffc0a0, kind: "dust" },
   { sky: [0x12292e, 0x1f4644], wall: 0x17303a, wallHi: 0x21424b, wallSh: 0x0f222b, lip: 0x4fa08a, lipHi: 0x8fdcb0, wood: 0xb8965a, far: 0x24504e, far2: 0x2e625a, dark: 0.28, tint: 0xd0ffe8, lamp: 0xa0ffd0, mote: 0xffd080, kind: "ember" },
   { sky: [0x4a7fa6, 0xf0c8a0], wall: 0x4a3f5c, wallHi: 0x5d506e, wallSh: 0x382f49, lip: 0x7bbf6a, lipHi: 0xc4ea88, wood: 0xb07848, far: 0x7fa8bc, far2: 0xa8bfc0, dark: 0.06, tint: 0xffffff, lamp: 0xfff0c0, mote: 0xffffff, kind: "leaf" },
-  { sky: [0x1d1838, 0x3c2f63], wall: 0x2a2350, wallHi: 0x3a3168, wallSh: 0x1c173a, lip: 0x9a86e0, lipHi: 0xd8ccff, wood: 0x8f7cc0, far: 0x40356e, far2: 0x54488a, dark: 0.28, tint: 0xe0d8ff, lamp: 0xc8b8ff, mote: 0xd8ccff, kind: "spark" },
+  { sky: [0x1d1838, 0x3c2f63], wall: 0x2a2350, wallHi: 0x3a3168, wallSh: 0x1c173a, lip: 0x9a86e0, lipHi: 0xd8ccff, wood: 0xb08a90, far: 0x40356e, far2: 0x54488a, dark: 0.28, tint: 0xe0d8ff, lamp: 0xc8b8ff, mote: 0xd8ccff, kind: "spark" },
   { sky: [0x0d1030, 0xd87a70], wall: 0x231f42, wallHi: 0x332c58, wallSh: 0x171431, lip: 0xc8a0b8, lipHi: 0xffe0d0, wood: 0x8a6a80, far: 0x3a2c56, far2: 0x563a62, dark: 0.12, tint: 0xffe8e8, lamp: 0xffd0a0, mote: 0xffffff, kind: "star" },
 ];
 export const AMBER = 0xffa040, BLUE = 0x6ab8ff;
@@ -172,7 +172,8 @@ export class Scene {
         }
       } else if (ch === "a" || ch === "b" || ch === "d") {
         const on = w.pressed({ x: c, y: r }), col = SIG[ch], h = on ? 2 : 5;
-        fb.rect(x + 1, y + T - 2, 14, 2, INK); fb.rect(x + 3, y + T - h, 10, h - 1, on ? mix(col, 0xffffff, 0.35) : col); fb.rect(x + 3, y + T - h, 10, 1, mix(col, 0xffffff, 0.5)); if (!on) pips(fb, x + 8, y + T - 4, ch);
+        if (w.cell(c - 1, r) === ch) continue; let n = 1, down = on; while (w.cell(c + n, r) === ch) { down ||= w.pressed({ x: c + n, y: r }); n++; }   // buttons side by side are one wide button
+        const ww = n * T - 6, hh = down ? 2 : h; fb.rect(x + 1, y + T - 2, ww + 4, 2, INK); fb.rect(x + 3, y + T - hh, ww, hh - 1, down ? mix(col, 0xffffff, 0.35) : col); fb.rect(x + 3, y + T - hh, ww, 1, mix(col, 0xffffff, 0.5)); if (!down) pips(fb, x + 3 + ww / 2, y + T - 4, ch);
       } else if (ch === "o" || ch === "=" || ch === "u") {
         const col = ch === "u" ? BLUE : AMBER, h = ch === "=" ? 5 : T;
         const near = ch === "u" ? w.man : w.bud, d = Math.hypot(near.x + 5 - x - 8, near.y + 7 - (y + OY) - 8), g = Math.max(0, 1 - d / 60);

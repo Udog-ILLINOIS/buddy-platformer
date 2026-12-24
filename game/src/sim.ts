@@ -67,6 +67,7 @@ export class World {
   pos = 0;                    // where he is in the tape
   flip = false;               // he started in front of a mirror: left is right
   loops = 0;
+  homeX = 0; homeY = 0;       // where the room put him
   startX = 0; startY = 0;     // where his performance began (he re-forms there if he bursts)
   plats: PlatState[] = [];
   sig: Record<string, number> = { a: 0, b: 0, d: 0 };  // frames of signal left (>0 = on)
@@ -95,7 +96,7 @@ export class World {
     }
     if (bx >= 0) this.place(this.bud, bx, by);
     else { this.bud.x = this.man.x - 14; this.bud.y = this.man.y; if (this.hits(this.bud, this.bud.x, this.bud.y)) this.bud.x = this.man.x + (level.follow ? 14 : 0); }
-    this.startX = this.bud.x; this.startY = this.bud.y;
+    this.homeX = this.startX = this.bud.x; this.homeY = this.startY = this.bud.y;
     this.bud.safeX = this.bud.x; this.bud.safeY = this.bud.y;
     for (const p of level.plats ?? []) this.plats.push({ ...p, px: p.x * T, py: p.y * T, ox: 0, oy: 0, t: 0 });
     this.tape = tape.slice();
@@ -111,7 +112,7 @@ export class World {
     w.level = this.level; w.rows = this.rows; w.cols = this.cols; w.grid = this.grid;
     w.man = { ...this.man }; w.bud = { ...this.bud };
     w.mode = this.mode; w.tape = this.tape; w.rec = this.rec.length ? this.rec.slice() : [];
-    w.pos = this.pos; w.flip = this.flip; w.loops = this.loops; w.startX = this.startX; w.startY = this.startY;
+    w.pos = this.pos; w.flip = this.flip; w.loops = this.loops; w.homeX = this.homeX; w.homeY = this.homeY; w.startX = this.startX; w.startY = this.startY;
     w.plats = this.plats.length ? this.plats.map(p => ({ ...p })) : this.plats;
     w.sig = { a: this.sig.a, b: this.sig.b, d: this.sig.d };
     w.crumble = new Map(this.crumble); w.seen = new Set(this.seen);
@@ -339,6 +340,9 @@ export class World {
   private start() {
     if (!this.tape.length) { this.emit("shrug", this.bud.x + 5, this.bud.y); return; }
     this.mode = "go"; this.pos = 0; this.loops++;
+    if (this.level.lead) {   // a way they remember always starts where they first stood
+      const b = this.bud; if (Math.abs(b.x - this.homeX) > 1 || b.y !== this.homeY) { this.emit("poof", b.x + 5, b.y + 8, 1); b.x = this.homeX; b.y = this.homeY; b.vx = b.vy = 0; b.ground = true; b.on = -1; b.face = 1; }
+    }
     this.startX = this.bud.x; this.startY = this.bud.y;
     this.bud.prev = 0;
     this.flip = this.atMirror(this.bud);
@@ -367,8 +371,7 @@ export class World {
     const man = this.man, bud = this.bud;
 
     for (const p of this.plats) {
-      const run = !p.sig || this.on(p.sig);
-      if (run) p.t++;
+      if (!p.sig) p.t++; else p.t = Math.max(0, Math.min(p.period / 2, p.t + (this.on(p.sig) ? 1 : -1)));   // a lift with a button goes there while it is held, and comes home when it isn't
       // smooth back and forth, snapped to 1/64 so replays stay exact
       const k = (1 - Math.cos((p.t / p.period) * Math.PI * 2)) / 2;
       const nx = Math.round((p.x + p.dx * k) * T * 64) / 64, ny = Math.round((p.y + p.dy * k) * T * 64) / 64;

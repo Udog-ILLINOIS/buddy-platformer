@@ -79,7 +79,8 @@ export class Game {
     s.cleared[id] = Math.min(s.cleared[id] ?? Infinity, this.roomTime);
     if (this.room.needsBuddy !== false) {
       const star = this.lessons <= 1, had = s.few[id] !== undefined && s.few[id] <= 1; s.few[id] = Math.min(s.few[id] ?? Infinity, this.lessons);
-      this.toast = { t: 170, star, s: star ? (had ? "last room: one lesson" : "last room: one lesson was enough!") : `last room: ${this.lessons} lessons. one can do it` };
+      const stars = Object.values(s.few).filter(n => n <= 1).length;   // the words three times, then just the star; more than one lesson: say nothing, players read it as telling off
+      if (star) this.toast = { t: stars > 3 ? 90 : 170, star, s: stars > 3 ? "" : had ? "one lesson" : "last room: one lesson was enough!" };
       if (star) this.host.sfx("star");
     }
     if (this.w.got && !s.memories.includes(id)) s.memories.push(id);

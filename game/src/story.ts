@@ -13,6 +13,7 @@ export const TALK: Record<string, Line[]> = {
   "The other way round": [[1, "which one is me?"], [0, "the one who's about to laugh."]],
   "There and back": [[1, "what if i forget again?"], [0, "then i'll show you again."]],
   "They go first": [[1, "wait. i know this way."]],
+  "It used to be here": [[1, "there was a floor here."], [0, "there will be. go on."]],
   "Keep up": [[1, "keep up!"]],
 };
 /** On the roof, after you wave back: frame, line. */
