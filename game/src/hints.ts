@@ -117,6 +117,22 @@ const everHits = (w: World) => {
   }
   return hit;
 };
+/** Right on time: called to the top left, is there a moment at which what they know ends on the button? Tried out once per lesson. */
+let rideKey = "", rideOk = false;
+const rides = (w: World) => {
+  const key = String(w.tape); if (key === rideKey) return rideOk; rideKey = key; rideOk = false;
+  for (const x of [67, 41]) { if (rideOk) break; const v = w.clone(); v.budDead = 0; v.mode = "wait"; v.bud.x = x; v.bud.y = 6 * 16 + 1; v.man.x = 40; v.man.y = 12 * 16 + 1; v.bud.vx = v.bud.vy = v.man.vx = v.man.vy = 0; for (let i = 0; i < 8; i++) v.step(0); rideOk = everHits(v); }
+  return rideOk;
+};
+/** Break a leg: called to the glass, does what they know break the boards? Tried out once per lesson. */
+let breakKey = "", broke = false;
+const breaks = (w: World) => {
+  const key = String(w.tape); if (key === breakKey) return broke; breakKey = key; broke = false;
+  const v = w.clone(); v.crumble = new Map(); v.budDead = 0; v.mode = "wait"; v.bud.x = 102; v.bud.y = 7 * 16 + 1; v.man.x = 9 * 16; v.man.y = 12 * 16 + 1; v.bud.vx = v.bud.vy = v.man.vx = v.man.vy = 0;
+  for (let i = 0; i < 8; i++) v.step(0); v.step(GO);
+  for (let i = 0; i < w.tape.length + 40 && !broke; i++) { v.step(0); broke = [...v.crumble.values()].some(k => k < 0); }
+  return broke;
+};
 /** Onto their head: called twins stand where you stand, so it is a jump straight up. Whoever held right as well fell off the edge behind them. */
 const mount = (w: World, pre: string) => pre + (Math.abs(w.man.x - w.bud.x) < 8 ? "now jump straight up: you land on their head." : "stand where they stand. then jump straight up, onto their head.");
 const CAME = "they came, and still know it. press [watch] again.";
@@ -185,8 +201,9 @@ export const COACH: Record<string, (w: World) => string | null> = {
     const ready = w.tape.length >= 60 && w.bud.y < 110 && w.bud.x < 5 * 16 && everHits(w);
     if (ready) return "they know the ride, and they are in the right place. wait until they say 'now!', then press [go].";
     if (w.man.y < 110 && w.man.x > 12 * 16 && w.man.x < 15 * 16) return "the blue glass stops only you. show them this ride: from the top left, press [watch], ride again, and keep holding right against the glass.";
-    if (w.tape.length < 60) return w.man.y < 180 ? "they have to see a ride. first go down to the floor on the left, to the edge of the pit." : w.man.x > 13 * 16 - 8 ? "you know the ride now, they don't. go back over the pit, and show them." : w.man.x > 5.9 * 16 ? "don't show them yet: the lesson has to begin on the left, on firm ground. ride back there." : w.man.x > 4 * 16 ? "right here: press [watch], and wait for the platform. ride it over the pit, walk on to the red gate, and press [watch] again." : "they have to see a ride. go right, to the edge of the pit.";
-    return w.bud.y > 110 || w.bud.x > 5 * 16 ? `they know the ride. ${w.man.x > 13 * 16 && w.man.y > 110 ? "go back over the pit, and climb up" : "first go up"} to the top left, then press [watch] twice there.` : !everHits(w) ? "their ride is too short: up there it stops before the button. show them again, down here: ride over the pit, and hold right against the red gate for a second." : "wait until they say 'now!', then press [go]. the platform has to be as close as yours was at your first step.";
+    const no = w.tape.length < 60 ? "they have to see a ride. " : "what they know doesn't end on the button up there. ";
+    if (w.tape.length < 60 || !rides(w)) return w.man.y < 180 ? no + "first go down to the floor on the left, to the edge of the pit." : w.man.x > 13 * 16 - 8 ? "you know the ride now, they don't. go back over the pit, and show them." : w.man.x > 5.9 * 16 ? "don't show them yet: the lesson has to begin on the left, on firm ground. ride back there." : w.man.x > 4 * 16 ? "right here: press [watch], and wait for the platform. ride it over the pit, walk on to the red gate, and press [watch] again." : no + "go right, to the edge of the pit.";
+    return w.bud.y > 110 || w.bud.x > 5 * 16 ? `they know the ride. ${w.man.x > 13 * 16 && w.man.y > 110 ? "go back over the pit, and climb up" : "first go up"} to the top left: jump straight up through the wooden steps. press [watch] twice up there.` : !everHits(w) ? "their ride is too short: up there it stops before the button. show them again, down here: ride over the pit, and hold right against the red gate for a second." : "wait until they say 'now!', then press [go]. the platform has to be as close as yours was at your first step.";
   },
   "The cookie jar": w => {
     if (stuck(w) && w.on("a") && w.bud.ground && w.mode === "wait") return "they are up on the button, and the red door is open. go through it.";
@@ -340,11 +357,13 @@ export const COACH: Record<string, (w: World) => string | null> = {
     if ([...w.crumble.values()].some(k => k > 0)) return null;   // breaking at this very moment: nothing to add
     const under = w.man.y > 128 && w.man.y < 150 && w.man.x > 236 && w.man.x < 282;
     if (stuck(w) && w.mode !== "go") {
-      if (called(w) && w.tape.length >= 95) return CAME;
+      const walk = w.tape.length >= 95 && breaks(w);   // tried out: does it take them over the boards?
+      if (called(w) && walk) return CAME;
+      if (w.mode === "watch" && w.rec.length && w.bud.y < 128 && w.bud.x > 5.5 * 16 && (w.man.y > 128 || w.man.x < 5 * 16)) return "they are still watching, and learn the way down too. hold [undo] until you are back at the glass, and press [watch] there.";
       if (w.mode === "watch") return w.man.y < 128 ? "hold right against the blue glass for two seconds, then press [watch]." : null;
       if (w.tape.length > 24 && w.bud.y < 128 && w.bud.x > 17.5 * 16) return w.man.y < 128 && w.man.x < 7 * 16 ? "right here: press [watch] twice. they come back, and still know the walk." : "they are past the boards already. climb up to the blue glass again, and press [watch] twice there.";
       if (w.tape.length > 24 && w.bud.y < 128 && w.bud.x > 8 * 16) return under ? "you are right under the boards. press [go] until they break." : "they are up there, on their way. now go down yourself, and climb onto the ledge under the boards.";
-      if (w.tape.length < 95) return w.man.y < 128 && w.man.x > 4 * 16 && w.man.x < 7 * 16 ? "right here: press [watch], hold right for two seconds though the glass stops you, press [watch]." : w.man.x > 6 * 16 && w.man.y > 128 ? "you can't break the boards from below. go back to the far left, and climb the planks." : "climb the planks on the left, up to the blue glass. press [watch] there and hold right: the glass stops you, not them.";
+      if (!walk) return w.man.y < 128 && w.man.x > 4 * 16 && w.man.x < 7 * 16 ? "right here: press [watch], hold right for two seconds though the glass stops you, press [watch]." : w.man.x > 6 * 16 && w.man.y > 128 ? "you can't break the boards from below. go back to the far left, and climb the planks." : (w.tape.length >= 95 ? "what they know doesn't take them over the boards. " : "") + "climb the planks on the left, up to the blue glass. press [watch] there and hold right: the glass stops you, not them.";
       if (w.bud.y > 128) return "they know the walk. first climb up to the blue glass, then press [watch] twice there.";
       return under ? "you are right under the boards. press [go]." : "they are in place. don't press [go] yet: go down yourself, and climb onto the ledge under the boards.";
     }

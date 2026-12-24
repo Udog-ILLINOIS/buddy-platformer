@@ -224,3 +224,11 @@ test("Break a leg: up through the hole the way the help says, from anywhere unde
     for (let i = 0; i < 60; i++) { const s = COACH["Break a leg"](v) ?? ""; if (/step to the left/.test(s)) v.step(LEFT); else if (/step to the right/.test(s)) v.step(RIGHT); else break; } for (let i = 0; i < 25; i++) v.step(0);
     assert.match(COACH["Break a leg"](v) ?? "", /hold .jump. and right together: up/, `${x}`); for (let i = 0; i < 60; i++) v.step(RIGHT | (i < jump ? JUMP : 0)); assert.ok(v.man.y < 116, `from ${x}, jump held ${jump}`); }
 });
+
+test("Break a leg: a lesson that only shows the way down is not called a walk", () => {
+  for (const [end, good] of [["R150 w", true], ["L30 R20 L100 w", false]] as [string, boolean][]) { const w = after("Break a leg", `2,10 1,8 4,7 w ${end} 2,12`); w.slow = true; w.step(0); assert.equal(/they know the walk|they are in place/.test(COACH["Break a leg"](w) ?? ""), good, `${end}: ${COACH["Break a leg"](w)}`); }
+});
+
+test("Right on time: a lesson from the wrong place is not called a ride", () => {
+  for (const [script, good] of [["4,12 d0 w R22 t105 R110 w", true], ["2,12 w R40 t20 L40 w", false], ["2,12 w R30 J20 t40 w", false]] as [string, boolean][]) { const w = after("Right on time", script); w.slow = true; w.step(0); assert.equal(/they know the ride/.test(COACH["Right on time"](w) ?? ""), good, `${script}: ${COACH["Right on time"](w)}`); }
+});
