@@ -9,14 +9,13 @@ import { Player } from "./solver.ts";
 const after = (name: string, script: string): World => { const p = new Player(ROOMS.find(r => r.name === name)!); for (const t of script.split(" ")) p.play(t); return p.w; };
 const go = (w: World, wait: number) => { const v = w.clone(); v.step(0); v.step(GO); for (let i = 0; i < wait; i++) v.step(0); return v; };
 
-test("Ferry: at the blue block, jump and hold right", () => {
-  for (const at of ["8,12", "9,12"]) {
-    const w = after("Ferry", `1,12 w ${at} w w t5 w J12 t30`);
-    for (const wait of [150, 170, 190, 220]) for (const hold of [8, 16, 24]) {
-      const v = go(w, wait), falls = v.deaths;
-      for (let i = 0; i < 200 && !v.done && v.deaths === falls; i++) v.step(RIGHT | (i < hold ? JUMP : 0));
-      assert.ok(v.done, `called at ${at}, ${wait} frames after go, jump held ${hold}`);
-    }
+test("Ferry: at the blue block, jump and hold right, wherever you called them and however long you wait", () => {
+  for (const at of [8, 8.5, 9, 9.5, 9.8]) for (const lesson of [60, 75, 90]) for (const wait of [170, 220, 400]) for (const hold of [8, 24]) {
+    const w = after("Ferry", "t5"); w.tape = Array(lesson).fill(RIGHT); w.bud.x = w.man.x = at * 16; w.man.y = w.bud.y - 13; w.man.vy = 0;
+    for (let i = 0; i < 8; i++) w.step(0);
+    const v = go(w, wait), falls = v.deaths;
+    for (let i = 0; i < 200 && !v.done && v.deaths === falls; i++) v.step(RIGHT | (i < hold ? JUMP : 0));
+    assert.ok(v.done, `called at ${at}, lesson ${lesson}, ${wait} frames after go, jump held ${hold}`);
   }
 });
 
