@@ -1,7 +1,7 @@
 // The words that explain things. [watch], [go]... become the player's own keys.
 //   COACH  what to press next, shown until the idea has landed (the first rooms of each new thing)
 //   HINTS  asked for with the hint key, one at a time: first what stops you, last how to do it
-import type { World } from "./sim.ts";
+import { JUMP, type World } from "./sim.ts";
 
 export const HOW = [
   "your twin lost their memory. what you show them comes back.",
@@ -15,6 +15,8 @@ export const HOW = [
   "stuck? [hint] gives a hint. [restart] resets the room.",
 ];
 
+/** How often you jumped in the lesson they know. */
+const jumps = (w: World) => w.tape.filter((k, i) => k & JUMP && !(w.tape[i - 1] & JUMP)).length;
 const onButton = (w: World, c: string) => w.buttons.some(b => b.c === c && w.bud.x + 10 > b.x * 16 && w.bud.x < b.x * 16 + 16 && Math.abs(w.bud.y + 14 - (b.y + 1) * 16) < 3);
 
 /** One line about what to do right now, or null. Keyed by the room's name, so renumbering is safe. */
@@ -32,12 +34,22 @@ export const COACH: Record<string, (w: World) => string | null> = {
     if (w.frame < 1200 || w.man.y < 110) return null;
     if (w.mode === "watch") return "one high jump: hold [jump]. when you have landed, press [watch].";
     if (!w.tape.length) return "their head isn't high enough. unless they jump too. show them: stand by the wall and press [watch].";
-    return w.man.on === 1 ? w.mode === "go" ? "now, at the top: jump!" : "press [go]. at the top of their jump, jump too." : "now stand on their head. press [watch] twice if you need them at the wall.";
+    return w.man.on === 1 ? w.mode === "go" ? "now, at the top: jump, and hold right!" : "press [go]. at the top of their jump, jump too and hold right." : "now stand on their head. press [watch] twice if you need them at the wall.";
   },
-  "Amber": w => w.deaths ? "you fall through amber glass, your twin doesn't. show them the same walk where you can walk it." : "only your twin can stand on amber glass. you fall through it.",
-  "Understudy": w => w.bud.on === 0 ? "you stood in their way. call them again, then step aside before you press [go]." : null,
+  "Amber": w => w.frame > 1500 && w.tape.length > 25 && w.mode === "wait" && w.bud.on !== 0 ? "stand at the edge of the amber and press [watch] twice: they come, and still know the walk. then press [go]." : w.deaths ? "you fall through amber glass, your twin doesn't. show them the same walk where you can walk it." : "only your twin can stand on amber glass. you fall through it.",
+  "Understudy": w => {
+    if (w.bud.on === 0) return "you stood in their way. call them again, then step aside before you press [go].";
+    if (w.frame < 1500 || w.mode === "go" || w.on("a")) return null;
+    if (w.mode === "watch") return "they are watching: climb both wooden steps. on top, press [watch].";
+    return jumps(w) < 2 ? "they have to see the climb: press [watch] in front of the wooden steps, then climb both." : "stand as far in front of the amber steps and press [watch] twice: they come, and still know the climb. then press [go].";
+  },
   "Break a leg": w => [...w.crumble.values()].some(k => k < 0) ? "the hole closes again after a few seconds." : null,
-  "Ferry": () => "blue glass is the opposite of amber: it holds you, but not your twin.",
+  "Ferry": w => {
+    if (w.frame < 1500) return w.frame < 900 ? "blue glass is the opposite of amber: it holds you, but not your twin." : null;
+    if (w.mode === "watch") return "they are watching: one long walk right, up to the amber. then press [watch].";
+    if (w.tape.length < 50) return "show them a long walk: press [watch] far on the left, walk right up to the amber.";
+    return w.man.on === 1 ? w.mode === "go" ? "stand still. at the blue block: jump, and hold right." : "you are on their head. press [go], and stand still." : "at the edge of the amber press [watch] twice: they come, and still know the walk. then jump on their head.";
+  },
   "Let go": w => w.man.y < 150 ? null : "wind lifts you and holds you up. this one blows only while someone stands on the button.",
   "Headwind": () => "a lesson starts with your first step. waiting after that counts too.",
   "It used to be here": () => "they know the way, but the tower has changed. help them through.",
@@ -47,7 +59,7 @@ export const COACH: Record<string, (w: World) => string | null> = {
 };
 
 /** Rooms whose line follows what you do. The others are gone after a few seconds. */
-export const STAY = new Set(["The top shelf", "Break a leg", "Understudy", "Amber", "The other way round", "Watch me", "Leg up", "Keep up"]);
+export const STAY = new Set(["The top shelf", "Ferry", "Break a leg", "Understudy", "Amber", "The other way round", "Watch me", "Leg up", "Keep up"]);
 
 export const HINTS: Record<string, string[]> = {
   "Come in": ["hold [move] to run and [jump] to jump. up the steps, to the doorway on the right."],
@@ -55,7 +67,7 @@ export const HINTS: Record<string, string[]> = {
   "Leg up": ["your twin's head is a step.", "stand next to the wall. press [watch] twice without moving. step away, jump on their head, then jump up."],
   "Up and over": ["your twin can make the whole trip if you show them the whole trip.", "start at the far left: press [watch], cross the spikes, stop on the button, press [watch] again.", "drop off the right side of the ledge, stand at the red gate and press [go]."],
   "Come up here": ["the red door is held open from the button up there. you can't do both.", "you can't lift them up. but call, and they come, however high you are.", "climb first: their head is your step. stand on the button, press [watch] twice, and walk to the door."],
-  "The top shelf": ["one jump from their head is not enough. what if they jump too?", "next to the wall, show them one high jump: [watch], hold [jump], land, [watch].", "stand on their head and press [go]. jump again at the top of their jump."],
+  "The top shelf": ["one jump from their head is not enough. what if they jump too?", "next to the wall, show them one high jump: [watch], hold [jump], land, [watch].", "stand on their head and press [go]. at the top of their jump, jump again and hold right."],
   "Amber": ["the button is across the amber, so you can't show them there. show them the same walk somewhere else.", "stand by the door on the left. press [watch], walk right to the edge of the amber, press [watch].", "now, still at the edge, press [watch] twice to call them. press [go]: they walk just as far again, onto the button."],
   "Understudy": ["the amber steps have the same shape as the wooden ones.", "press [watch] a little before the wooden steps, climb both, press [watch] on top.", "stand the same distance before the amber steps, press [watch] twice, then [go]. use the dotted line to check."],
   "Ferry": ["your twin can cross the amber. you can stand on your twin. the blue block stops only you.", "show them a long walk to the right on the left side, up to the edge. at the edge press [watch] twice.", "jump on their head and press [go]. stand still while they carry you. at the blue block, jump and hold right: they walk on under it."],

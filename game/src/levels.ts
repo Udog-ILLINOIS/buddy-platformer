@@ -266,7 +266,7 @@ const Z3: Room[] = [
       "#dd.P.....a......b######",
       "########################",
     ] },
-  { id: "swing", name: "Right on time", zone: 2, plats: [{ x: 6, y: 13, w: 2, dx: 5, dy: 0, period: 240 }, { x: 11, y: 7, w: 2, dx: -5, dy: 0, period: 240 }],
+  { id: "swing", name: "Right on time", zone: 2, plats: [{ x: 6, y: 13, w: 3, dx: 4, dy: 0, period: 240 }, { x: 10, y: 7, w: 3, dx: -4, dy: 0, period: 240 }],
     solution: "4,12 d0 w R22 t105 R110 w 4,10 2,8 4,6 w t5 w v1 g t30 5,12 d0 p0 v0 x",
     map: [
       "########################",
