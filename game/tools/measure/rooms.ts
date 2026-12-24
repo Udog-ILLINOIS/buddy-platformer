@@ -33,7 +33,13 @@ class Clumsy extends Player {
     }
     throw new Error(`can't get to ${c},${r}`);
   }
-  override exit() { super.exit(30000); }
+  /** First what anybody tries: just hold towards the door. Only then look for a way (the search gives up early on long flights). */
+  override exit() {
+    let ex = 0; this.w.level.map.forEach(row => { const c = row.indexOf("E"); if (c >= 0) ex = c * T; });
+    const k = ex > this.w.man.x ? RIGHT : LEFT, w = this.w.clone(); let n = 0; while (n < 700 && !w.done && !w.dead) { w.step(k); n++; }
+    if (w.done) { for (let i = 0; i < n; i++) this.press(k); return; }
+    super.exit(30000);
+  }
   override run(k: number, n: number) { super.run(k, Math.max(4, n + this.jig(Math.min(8, n * 0.25)))); }
   override tap(k: number) { this.idle(Math.floor(this.r() * 12)); super.tap(k); }
 }

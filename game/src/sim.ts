@@ -24,6 +24,7 @@ export interface Level {
   plats?: Plat[]; signs?: Sign[];
   follow?: boolean;   // a walking room: Buddy trails after you, copying a beat late
   gap?: number;   // frames until broken boards grow back, where the way round is long
+  linger?: number;   // frames a button goes on working after the foot has left it
   glass?: boolean;    // with follow: at the same moment and turned around, like a reflection
   lead?: string;      // the last zone: Buddy goes first. Moves he makes on his own, e.g. "R40 RJ20 .10"
 }
@@ -447,7 +448,7 @@ export class World {
     for (const c of ["a", "b", "d"]) {
       const was = this.on(c);
       if (this.sig[c]) this.sig[c]--;
-      for (const bt of this.buttons) if (bt.c === c && this.pressed(bt)) { this.sig[c] = PH.gateHold; break; }
+      for (const bt of this.buttons) if (bt.c === c && this.pressed(bt)) { this.sig[c] = this.level.linger ?? PH.gateHold; break; }
       if (!this.sig[c] && was && this.someoneIn(c)) this.sig[c] = 1;   // never close on someone
       if (this.on(c) !== was) this.emit(this.on(c) ? "press" : "release", 0, 0, undefined, c);
     }

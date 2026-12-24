@@ -2,7 +2,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { ROOMS } from "../src/levels.ts";
-import { GO, JUMP, RIGHT, type World } from "../src/sim.ts";
+import { GO, JUMP, LEFT, RIGHT, WATCH, World } from "../src/sim.ts";
 import { COACH } from "../src/hints.ts";
 import { Player } from "./solver.ts";
 
@@ -112,4 +112,34 @@ test("Kite: the planks on the left are climbed by jumping straight up", () => {
     for (let n = 0; n < 3; n++) { for (let i = 0; i < 24; i++) w.step(JUMP); for (let i = 0; i < 40; i++) w.step(0); }
     assert.ok(w.man.y < 7 * 16, `from ${x}, got to ${(w.man.y / 16).toFixed(1)}`);
   }
+});
+
+/** Somebody who does exactly what the help says, and needs `slow` frames to read each new line. `act`: line -> keys, one per frame. */
+function obey(name: string, slow: number, act: (s: string, w: World) => number[] | null, frames = 5000, air: (s: string, w: World) => number = () => 0): World {
+  const w = new World(ROOMS.find(r => r.name === name)!); for (let i = 0; i < 20; i++) w.step(0); w.slow = true; let was = "", wait = 0, keys: number[] = [];
+  for (let i = 0; i < frames && !w.done; i++) {
+    const s = COACH[name](w) ?? ""; if (s !== was) { was = s; if (!keys.length) wait = slow; }
+    if (keys.length) { w.step(keys.shift()!); continue; }
+    if (!w.man.ground) { w.step(air(s, w)); continue; }
+    if (wait-- > 0) { w.step(0); continue; }
+    keys = s ? [...act(s, w) ?? []] : []; w.step(keys.shift() ?? 0);
+  }
+  return w;
+}
+const hold = (k: number, n: number): number[] => Array(n).fill(k), CALL = [WATCH, 0, 0, WATCH, 0, 0, 0, 0];
+
+test("Come up here: doing what the help says opens the door", () => {
+  for (const slow of [0, 15, 40]) for (const back of [10, 16, 24]) for (const jump of [10, 20, 30]) assert.ok(obey("Come up here", slow, s =>
+    /right here: press .watch. twice/.test(s) ? CALL : /a step to the left/.test(s) ? [...hold(LEFT, back), 0, 0, 0, ...hold(RIGHT | JUMP, jump), ...hold(RIGHT, 8)] : /now jump from/.test(s) ? [...hold(RIGHT | JUMP, jump), ...hold(RIGHT, 10)] : /go through|right up to|stand on the red/.test(s) ? [RIGHT] : null).done, `${slow} ${back} ${jump}`);
+});
+
+test("Gusts: doing what the help says, up to three quarters of a second late, reaches the door", () => {
+  for (const slow of [0, 10, 20, 30, 45]) assert.ok(obey("Gusts", slow, s =>
+    /right here: press .watch., .*hold right/.test(s) ? [WATCH, 0, ...hold(RIGHT, 235), 0, WATCH, 0] : /hold left and jump/.test(s) ? [0, ...hold(LEFT | JUMP, 22)] : /hold right and jump/.test(s) ? [0, ...hold(RIGHT | JUMP, 25)] : /^press .go/.test(s) ? [GO, 0] : /^now: hold right/.test(s) ? hold(RIGHT, 700) : null).done, `${slow} frames late`);
+});
+
+test("Headwind: doing what the help says reaches the door, also when you stop on the button a little late", () => {
+  for (const late of [0, 3, 6, 9]) for (const slow of [0, 20, 45]) assert.ok(obey("Headwind", slow, (s, w) =>
+    /to the wall on the far left/.test(s) ? hold(LEFT, 150) : /right here: press .watch., walk/.test(s) ? [WATCH, 0] : /now walk right, onto|almost to the wind|step into it, on the right/.test(s) ? [RIGHT] : /you are on the button/.test(s) ? [...hold(RIGHT, late), 0, WATCH, 0, 0]
+    : /right here: press .watch. twice/.test(s) ? CALL : /press .go/.test(s) ? [GO, ...hold(0, 30)] : /to the left, until the red door|go left, through it/.test(s) ? [LEFT] : null, 5000, (s, w) => /at the top hold left/.test(s) && w.man.y < 90 ? LEFT : 0).done, `${late} ${slow}`);
 });
