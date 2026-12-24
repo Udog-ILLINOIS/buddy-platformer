@@ -104,6 +104,7 @@ export class Game {
     this.save.finished = true; this.save.at = "1-1"; this.host.save(this.save);
     this.play("ending", () => { this.screen = "end"; this.endT = 0; this.zone = 5; });
   }
+  flare = 0;   // a match is struck
   /** The next floor of this tower. Once seen, the next tower keeps away from its kind. */
   private climbTo(n: Night, slide = false) { const f = floor(n.seed, n.n, n.known); this.save.solved = [...this.save.solved.filter(k => k !== f.kind), f.kind].slice(-MEMORY); this.enter(f, slide); }
   /** A tower nobody has seen, that begins in another part of the building than the last one began or ended in. */
@@ -203,7 +204,7 @@ export class Game {
     if (press & PAUSE) { this.screen = "pause"; this.sel = 0; this.host.sfx("menu"); return; }
     if ((press & RESTART) && !this.night) { this.restart(); return; }
     if ((press & RESTART) && this.night) { this.restart(); }
-    if (press & HINT && this.night) { const n = this.night; if (!n.offer) { if (!n.hinted) { n.hinted = true; n.light = Math.max(S1, n.light - NIGHT.hint); this.note().hints++; } this.hint = this.hint ? 0 : 1; this.host.sfx("menu"); } }
+    if (press & HINT && this.night) { const n = this.night; if (!n.offer) { if (!n.hinted) { n.hinted = true; n.light = Math.max(S1, n.light - NIGHT.hint); this.note().hints++; } this.hint = this.hint ? 0 : 120 + 5 * (this.room as Floor).hint.length; this.host.sfx("menu"); } }   // it closes by itself once read: it lay over the room. opening it again is free
     if (press & HINT && !this.night) { this.hint = (this.hint + 1) % ((HINTS[this.room.name]?.length ?? 0) + 1); if (this.hint) this.note().hints++; this.host.sfx("menu"); }
     if (this.talk && !this.zoneCard && !(keys & UNDO)) { const l = this.lines; if (++this.talk.t > 60 + l[this.talk.n][1].length * 4) { this.talk.t = -14; if (++this.talk.n >= l.length) this.talk = null; } }
     if (this.toast.t) this.toast.t--; if (this.shot.t) this.shot.t--;
@@ -228,13 +229,13 @@ export class Game {
     for (const e of w.ev) if (e.t !== "press" && e.t !== "release" || this.roomTime > 2) this.host.sfx(e.t, e.who, (e.x / VW) * 1.2 - 0.6);
     if (w.man.ground && Math.abs(w.man.vx) > 1 && this.roomTime % 14 === 0) this.host.sfx("step");
     if (this.night && !this.night.offer) {
-      const n = this.night, was = n.kept.length; if (w.ev.some(e => e.t === "shrug")) this.toast = { t: 150, s: "you have not shown them anything on this floor yet", star: false };
+      const n = this.night, was = n.kept.length; if (this.hint) this.hint--; if (this.flare) this.flare--; if (w.ev.some(e => e.t === "shrug")) this.toast = { t: 150, s: "you have not shown them anything on this floor yet", star: false };
       const at = (b: { x: number; y: number }) => w.level.map[(b.y + 7) >> 4]?.[(b.x + 5) >> 4];
       if (w.mode === "wait" && !this.toast.t && w.bud.ground && at(w.bud) === "E" && at(w.man) !== "E") this.toast = { t: 150, s: "they wait at the door. it opens when you get there", star: false };
       for (const e of w.ev) if (e.t === "light" && !n.lit) { n.lit = true; firefly(n, (this.room as Floor).swarm); const more = NIGHT.three - n.caught; if (n.caught - ((this.room as Floor).swarm ? 3 : 1) < NIGHT.three) this.toast = { t: 150, s: more <= 0 ? "three fireflies: more gifts at the next landing" : `a firefly. ${more === 1 ? "one" : "two"} more, and there are more gifts at the next landing`, star: true }; this.host.sfx("star"); s.burst(e.x, e.y, 14, 0xffe08a, 1.4, -0.01, 34); }
       if (!w.done && !this.slide) {
         if (!burn(n, w, keys & 127)) { this.screen = "nightover"; this.sel = 0; this.overT = 0; this.host.sfx("lampout"); this.host.save(this.save); return; }
-        if (n.kept.length < was) this.host.sfx("match"); else if (n.light < NIGHT.full / 4 && n.time % (n.light < NIGHT.full / 8 ? 40 : 60) === 0) this.host.sfx("low");
+        if (n.kept.length < was) { this.host.sfx("match"); this.toast = { t: 200, s: "the lamp went out. you light it with the last match", star: false }; this.flare = 40; } else if (n.light < NIGHT.full / 4 && n.time % (n.light < NIGHT.full / 8 ? 40 : 60) === 0) this.host.sfx("low");
       }
     }
     if (w.done) { if (this.night) { this.outLen = this.out = Math.hypot(w.man.x - w.bud.x, w.man.y - w.bud.y) < 28 ? 30 : 40; if (this.out > 30) this.host.sfx("here"); this.talk = null; } else {   // nobody goes through alone: your twin comes to you first, from wherever they are
@@ -305,9 +306,9 @@ export class Game {
     if (this.night) {
       const n = this.night, landing = !!n.offer; if (!landing && !n.lit) drawFirefly(fb, this.w, this.t, (this.room as Floor).swarm);
       drawHud(fb, n, this.w, this.t, landing, landing || this.out > 0 ? 0 : speed(n, this.w.mode), !landing && !n.lit && (this.room as Floor).bright ? glow(n, (this.room as Floor).swarm) : 0);
-      if (!landing && !this.out) stripWord(fb, this.w);
+      if (!landing && !this.out) stripWord(fb, this.w); if (this.flare) fb.rect(0, 0, VW, VH, 0xffd890, this.flare / 120);
       if (landing) drawLanding(fb, n, this.w, this.t, this.scene.keys);
-      else if (this.hint) { const ls = wrap((this.room as Floor).hint, 270, this.scene.keys), h = ls.length * 13 + 6, y = this.w.man.y < 96 ? VH - 14 - h : 30; fb.rect(50, y, VW - 100, h, INK, 0.88); ls.forEach((l, i) => rich(fb, l, 58, y + 5 + i * 13, this.scene.keys)); }
+      else if (this.hint) { const k = this.scene.keys, ls = wrap((this.room as Floor).hint, 270, k), h = ls.length * 13 + 6, y = this.w.man.y < 96 ? VH - 14 - h : 30, wd = Math.max(...ls.map(l => richW(l, k))) + 16, x = Math.round((VW - wd) / 2); fb.rect(x, y, wd, h, INK, 0.88); ls.forEach((l, i) => rich(fb, l, x + 8, y + 5 + i * 13, k)); }
       else if (n.n === 0 && this.best < STRETCH && !this.toast.t) { const l = "three fireflies bring gifts, every fifth floor. [hint] helps, for a little light."; const wd = richW(l, this.scene.keys) + 12, x = Math.round((VW - wd) / 2); fb.rect(x, 26, wd, 15, INK, 0.85); rich(fb, l, x + 6, 30, this.scene.keys); }
     } else if (this.zoneCard) {
       const a = Math.min(1, this.zoneCard / 30, (290 - this.zoneCard) / 20), z = ZONES[this.room.zone];

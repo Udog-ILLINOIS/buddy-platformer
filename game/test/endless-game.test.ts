@@ -68,3 +68,8 @@ test("your twin alone at the door: they wait, and the game says so", () => {
   const g = night(); for (let i = 0; i < 60; i++) g.tick(0); const w = g.w, r = w.level.map.findIndex(m => m.includes("E")), c = w.level.map[r].indexOf("E"); w.bud.x = c * 16 + 3; w.bud.y = r * 16 + 2; g.toast.t = 0;
   for (let i = 0; i < 20 && !g.toast.t; i++) g.tick(0); assert.match(g.toast.s, /wait at the door/); assert.equal(w.done, false);
 });
+test("a match is struck where you can see it, and a hint closes once it is read", () => {
+  const g = night(); for (let i = 0; i < 40; i++) g.tick(0); const n = g.night!; n.kept = ["matches"]; n.light = 3; for (let i = 0; i < 6; i++) g.tick(0);
+  assert.match(g.toast.s, /last match/); assert.ok(g.flare > 0 && n.light > 100 && !n.kept.length); g.draw();
+  g.tick(HINT); g.tick(0); assert.ok(g.hint > 0); const light = n.light; for (let i = 0; i < 900 && g.hint; i++) g.tick(0); assert.equal(g.hint, 0); assert.ok(light > n.light);
+});

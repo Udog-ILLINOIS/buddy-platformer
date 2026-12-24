@@ -3,7 +3,7 @@ import { Fb, mix, bayer, hash, text, textC, textW, type Col } from "./gfx.ts";
 import { hero, HX, HY, type Pose } from "./hero.ts";
 import { LOOKS, OY, VW, VH, paintBack, wrap, rich, type HudKeys } from "./scene.ts";
 import { STRETCH, zoneAt, type Floor } from "./endless.ts";
-import { KEEPSAKES, NIGHT, both, cap, type Keep, type Night } from "./night.ts";
+import { KEEPSAKES, NIGHT, both, cap, starts, type Keep, type Night } from "./night.ts";
 import type { World } from "./sim.ts";
 
 const INK = 0x1a1220, PAPER = 0xfff0d8, DIM = 0x9a8898, GOLD = 0xffc860;
@@ -63,7 +63,8 @@ export function upSigns(fb: Fb, w: World, t: number) {
   g.forEach((m, r) => [...m].forEach((ch, c) => {
     const x = c * 16 + 8, y = r * 16 - OY;
     if (ch === "S") { fb.disc(x, y + 11, 12, 0xffd860, 0.12); fb.rect(x - 7, y + 9, 14, 2, 0xffe8a0); fb.rect(x - 7, y + 11, 14, 1, 0xc86a48); for (let i = 0; i < 2; i++) { const k = ((t / 40 + i / 2) % 1); mark(x, y + 3 - Math.round(k * 12), 0xffe8a0, 0.9 * (1 - k)); } }
-    if ("wxy".includes(ch) && !"wxy".includes(m[c - 1]) && g[r + 1]?.[c] === "#") { const wide = m[c + 1] === ch ? 8 : 0; for (let i = 0; i < 3; i++) { const k = ((t / 90 + i / 3) % 1); mark(x + wide, y + 6 - Math.round(k * 26), 0xbfe8f0, 0.5 * Math.min(1, 3 * k) * (1 - k)); } }
+    if ("wxy".includes(ch) && !"wxy".includes(m[c - 1]) && g[r + 1]?.[c] === "#") { const wide = m[c + 1] === ch ? 8 : 0, on = w.blows(ch), R = wide ? 11 : 6, turn = on ? Math.abs(Math.cos(t / 5)) : 1, k = on ? 0xe8fbff : 0x8fa4b4;   // a rotor: it stands still, or it turns
+      fb.rect(x + wide - 1, y + 7, 2, 7, INK); for (const s of [-1, 1]) { const l = Math.max(2, Math.round(R * turn)); fb.rect(s < 0 ? x + wide - l : x + wide, y + 7 + (s < 0 ? 0 : 1), l, 2, k); fb.rect(s < 0 ? x + wide - l : x + wide, y + 9 + (s < 0 ? 0 : 1), l, 1, INK, 0.6); } fb.rect(x + wide - 1, y + 7, 2, 3, 0xffe8a0); for (let i = 0; i < 3; i++) { const k = ((t / 90 + i / 3) % 1); mark(x + wide, y + 6 - Math.round(k * 26), 0xbfe8f0, 0.5 * Math.min(1, 3 * k) * (1 - k)); } }
   }));
 }
 /** The lamp, what you carry, and how high you are. */
@@ -101,7 +102,8 @@ export function drawOver(fb: Fb, n: Night, f: Floor, best: number, was: number, 
   paintBack(fb, 5, LOOKS[5], 11); fb.rect(0, 0, VW, VH, 0x0c0a20, 0.55); for (let i = 0; i < 24; i++) if ((t + i * 41) % 190 < 40) fb.blend(Math.floor(hash(i, 3) * VW), Math.floor(hash(i, 4) * 90), 0xffffff, 0.8);
   fb.rect(0, 198, VW, 18, 0x171431); fb.rect(0, 198, VW, 1, 0x6a5a90); figure(fb, 0, 232, 198, t); figure(fb, 1, 250, 198, t, {}, true); fb.rect(212, 190, 5, 7, 0x4a3a50); fb.rect(213, 189, 3, 1, 0x8a5a40); fb.rect(212, 197, 5, 1, 0x8a5a40);
   text(fb, `${n.n} floor${n.n === 1 ? "" : "s"}`, 20, 14, PAPER, 3, INK);
-  text(fb, n.n > was && n.n > 0 ? "higher than ever before" : n.n >= NIGHT.morning ? "you saw the morning" : `your highest is ${best}`, 20, 36, n.n > was ? GOLD : DIM);
+  const k = starts(best).length, fresh = k > starts(was).length, next = fresh ? `. you may begin on floor ${(k - 1) * STRETCH + 1} now` : k < 4 ? `. at ${(k + 1) * STRETCH} you may begin on floor ${k * STRETCH + 1}` : "";   // what a climb leaves behind
+  text(fb, (n.n > was && n.n > 0 ? "higher than ever before" : n.n >= NIGHT.morning ? "you saw the morning" : `your highest is ${best}`) + next, 20, 36, n.n > was ? GOLD : DIM);
   const m = Math.floor(n.time / 3600), s = Math.floor(n.time / 60) % 60; text(fb, `${m}:${String(s).padStart(2, "0")} of lamplight   ${n.flies} firefl${n.flies === 1 ? "y" : "ies"}`, 20, 50, PAPER);
   n.kept.forEach((k, i) => icon(fb, k, 20 + i * 14, 62));
   const y = n.kept.length ? 80 : 68, ls = wrap(f.hint, 250, keys); text(fb, `the lamp went out at: ${f.name.toLowerCase()}`, 20, y, 0xffb070); ls.forEach((l, i) => rich(fb, l, 20, y + 12 + i * 12, keys, 0xc8b8c0));

@@ -84,3 +84,9 @@
 | 12-24 06:06 | night | the 3: 13 falls in Stepping stone on floor 1, "I knew the answer, missed the last jump" | last jump from their head: 76 of 96 tries land | gap a tile shorter: 96 of 96; and not before floor 3 of a later climb | kept |
 | 12-24 06:06 | night | landing line "a gift is yours, whichever door" ("one or both?", 4 players) | - | "both gifts now, or one gift and the wind" | kept |
 | 12-24 06:06 | night | "a short showing counts as a call" (2 more), "the showing hit a length limit" | replayed in the merged physics too: neither happened, key presses miscounted | - | nothing changed |
+| 12-24 06:35 | night | last version against the best one so far (N), same towers, same brief, new agents | new: 8 to 7, 6 to 5 (third climb mean 6.0) | N: 7 to 5 | the usage limit ended the other three, no results; N was luck, not better: kept the new one |
+| 12-24 06:35 | night | the same place twice within five floors ("floor 6 is floor 2 again") | N: 18% of floors in a second climb, 34% in a third; before this 4%, 13% | 1%, 12% (price 18; at 45 whole rooms came back, 18% of a third climb) | kept |
+| 12-24 06:35 | night | matches burnt unnoticed | an icon went | a line and a warm flash, tested | kept |
+| 12-24 06:35 | night | "a sleeping fan looks like an open gate" | a grate | a rotor that stands still or turns | kept |
+| 12-24 06:35 | night | the hint lay over the room for the rest of the floor | until closed | closes once read, as wide as its text, opening again is free | kept |
+| 12-24 06:35 | night | "keep something between climbs" | it was there: from 10 floors on you may begin on floor 6. Nobody knew | the end screen says so, no new thing added | kept |
