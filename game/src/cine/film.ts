@@ -96,7 +96,7 @@ export class Film {
   draw(): Fb {
     const s = this.shot, half = Math.floor(this.t / 2), t = half * 2 / 60, fb = this.fb; if (half === this.drawn) return fb; this.drawn = half; s.sky(fb, t);
     if (!s.flat) {
-      if (this.locked) { this.r.again(); if (typeof s.look === "function") this.r.look = s.look(t); } else this.ground(t);   // lamps may change over a kept room, the sun may not
+      if (this.locked) { this.r.again(); if (typeof s.look === "function") this.r.look = s.look(Math.round(t * 10) / 10); } else this.ground(t);   // lamps may change over a kept room (ten steps a second: nobody sees more), the sun may not
       s.live?.(this.r, t, this); for (const a of this.actors) a.draw(this.r); this.r.shade(fb, INK);
       (s.cast ?? []).forEach((c, i) => { const now = poseAt(c, t), a = this.actors[i], keep = a.pose; a.pose = { ...keep, open: now.open, lx: now.lx, ly: now.ly, brow: now.brow, mouth: now.mouth }; a.face(this.r, fb); a.pose = keep; });
     }
