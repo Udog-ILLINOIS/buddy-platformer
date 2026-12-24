@@ -439,3 +439,6 @@ Counted from the recorded sessions (weak agents only; rooms cleared / rooms play
 
 Floors 5 and 6 were not played by weak players in the last rounds. Strong players cleared every room of the tower in every round.
 | 24 Dec 08:47 | saves | rooms were replaced, so an old save's "3-4" was another room: old saves now go on at the first room of their floor, lower floors open, finished stays finished | wrong room | tested for 7 kinds of old save | kept |
+| 24 Dec 08:52 | films | 12th comparison, old (before the finger) against new, two judges in opposite orders | 5.5, 5 | 6, 5.5: both prefer the new one, for "me? you?" | kept |
+| 24 Dec 08:52 | films | what both judges named: scarves read as "7" from behind (a second, short end), blank domes before the house (raised, hood tips show), a bare pole through a close-up (out), the photo like a chart (four people with faces), chin inside the hood (smaller nod), blue's empty hands left in the air (down at once) | 6 mistakes | 0 of them left in the pictures, 0 faults by machine | not judged again yet |
+| 24 Dec 08:52 | films | kite leaves through the top of the picture | called a mistake by one judge | the next shot follows it up | left |

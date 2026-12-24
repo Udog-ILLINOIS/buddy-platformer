@@ -92,6 +92,7 @@ export class Actor {
     // scarf
     r.lathe({ ...C, o: at(C, [0, 0.335 * stretch, 0]) }, [[0.10, -0.055], [0.185, -0.045], [0.205, 0], [0.18, 0.045], [0.10, 0.055]], s.scarf, 14, 1, 0.95);
     let q = at(C, [-0.13, SH * this.tk - 0.02, -0.13]); this.tail.forEach((t, i) => { r.limb(q, t, 0.045 + i * 0.004, 0.049 + i * 0.004, s.scarf, 7); q = t; });
+    r.limb(at(C, [-0.10, SH * this.tk - 0.02, -0.14]), at(C, [0.0, SH * this.tk - 0.15, -0.2]), 0.04, 0.046, s.scarf, 7);   // the short end of the knot: with one end only it read as a 7
     // head: hood, rim, face, fringe
     r.ball(mul(H, move([0, 0.02, -0.03])), [0.315, 0.305, 0.30], s.hood, 18);
     r.lathe(mul(H, mul(move([0, -0.015, 0.165]), turn(0, Math.PI / 2))), [[0.215, 0.03], [0.262, 0.015], [0.272, -0.03], [0.255, -0.08], [0.22, -0.09]], s.rim, 18, 1, 0.92);

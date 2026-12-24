@@ -21,7 +21,8 @@ function roof(r: R3, vane = true) {
   for (let x = -6.3; x < 7; x += 1.05) r.box(move([x, 0.24, -1.72]), [0.38, 0.46, 0.16], wall); r.box(move([0, 0.1, -1.72]), [7, 0.24, 0.13], wall);
   // the little house over the stairs
   r.box(move([-3.6, 1.05, -0.9]), [0.95, 1.05, 0.75], wall); r.box(move([-3.6, 2.16, -0.9]), [1.08, 0.08, 0.88], { c: 0xa8604c, group: 72 }); r.box(move([-2.64, 0.82, -0.8]), [0.02, 0.82, 0.42], { c: 0x1c1626, group: 73 }); r.box(move([-2.63, 1.7, -0.8]), [0.04, 0.06, 0.5], { c: 0xa88858, group: 73, part: 2 });
-  const iron: Mat = { c: 0x4a4458, group: 74 }, [x, , z] = VANE; r.limb([x, 0, z], [x, 2.25, z], 0.045, 0.03, iron, 7); if (!vane) return;   // close up, only the pole: the tip of the arrow was a brown scrap in the corner
+  if (!vane) return;   // close up it was a bare pole that cut the picture in two
+  const iron: Mat = { c: 0x4a4458, group: 74 }, [x, , z] = VANE; r.limb([x, 0, z], [x, 2.25, z], 0.045, 0.03, iron, 7);
   const gold: Mat = { c: 0xe0b058, group: 74, part: 3 }; r.limb([x - 0.34, 2.02, z + 0.02], [x + 0.36, 1.90, z - 0.02], 0.02, 0.02, iron, 6); r.limb([x + 0.36, 1.90, z], [x + 0.56, 1.866, z], 0.085, 0.004, gold, 6); r.quad([x - 0.52, 2.2, z], [x - 0.52, 1.93, z], [x - 0.26, 1.90, z], [x - 0.34, 2.14, z], { c: 0x8c9cb0, group: 74, part: 4 }); r.ball(move([x, 2.3, z]), [0.07, 0.07, 0.07], { c: 0xe0b058, group: 74, part: 2 }, 9); r.box(move([x, 0.08, z]), [0.18, 0.09, 0.18], wall);
 }
 /** The kite: a diamond with a tail, tugging at its string. */
