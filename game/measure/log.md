@@ -87,3 +87,8 @@
 | 12-24 03:07 | rooms | new "Out of step": you both move at once, and a door you came through is the wall that brings them closer | - | machine 78; see round 10 | kept for now |
 | 12-24 03:10 | rooms | round 9, floors 1 to 3 as one sitting (1 new player, agent): all 16 cleared, no hints, 1 fall | "Break a leg" new; "Side by side" clarity 6; floor 1 mean 3.8 | 7 of 10, "best of the sitting"; clarity 8, but 6 of 10, "played itself"; floor 1 mean 4.8 | kept |
 | 12-24 03:10 | rooms | "Break a leg": the hole stays open 4.5 s, not 3.5, and the game says that it closes | 13 calls | see a later round | kept for now |
+| 12-24 03:16 | rooms | round 10, floors 4 to 6 as one sitting (1 new player, agent): all cleared, no hints, no falls | "Out of step" new; "There and back" 7 | 8, "best thinking so far"; 8 of 10; floor 4 is the weak one ("blurs into wind, button, record a walk") | kept |
+| 12-24 03:16 | rooms | "Lift off" (3, 4, 6, 4, 3, 3) needs no twin; "Let go" shows wind too, and got its photo of the kite | "4-2 could absorb it" | see round 11 | cut |
+| 12-24 03:16 | rooms | "Headwind" rebuilt (6, then 4): on to rise, off to pass, on for the door, with one short walk used three times | machine first draft 46% first time | 83% with a wider second button; see round 11 | kept for now |
+| 12-24 03:16 | rooms | "Out of step": a wider button, it opened with 2 px to spare | clarity 7 | see round 11 | kept for now |
+| 12-24 03:16 | test | the "left behind" check no longer counts glass rooms, where a wall keeps you apart on purpose | - | - | kept |
