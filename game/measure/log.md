@@ -105,3 +105,6 @@
 | 12-24 03:32 | rooms | "Side by side" cut: its doors keep you in step whatever you do, so it plays itself | 7, 6, 5 of 10 from 3 players | floor 3 has 3 rooms; still wants a new idea of its own | cut |
 | 12-24 03:32 | pictures | photo card slid through the top bar and left a bare key behind: the bar is away while the card is up, the key goes first | named by 1 player | 4 frames looked at | kept |
 | 12-24 03:32 | rooms | round 12, floors 4 to 6 (1 new strong player, agent): all 14 cleared, no hints | Let go 5, Headwind 7, Tailwind 3 ("cut"), Kite 8 (but 10 calls lost on one plank), Up you go 5, The other way round 7, The copying game 7 | Mirror stair 9, Out of step 8, There and back 6, It used to be here 7, After you 7, One more thing 6, Keep up 6 | see next lines |
+| 12-24 03:33 | rooms | "Tailwind" cut: one held key, answer in the picture, nothing that Let go and the glass don't teach | 6, 6, 4, 5, 5, 3 of 10 | floor 4 is Let go, Headwind, Kite, Up you go | cut |
+| 12-24 03:33 | rooms | "Kite": head room over the planks (a player lost 10 calls there and would have stopped) | machine 82, 88% first time | machine 86, 92% | kept |
+| 12-24 03:33 | words | when they fall on the last floor it looked like a restart: now "they fell, and you carried them back" | named by 1 player | needs new players | kept for now |
