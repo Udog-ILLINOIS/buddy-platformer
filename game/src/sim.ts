@@ -77,6 +77,7 @@ export class World {
   got = false;                // the memory in this room
   done = false;
   frame = 0;
+  slow = false;   // 15 seconds in and nothing shown yet: the help has started, and goes on until the door
   before = 0;   // time spent in this room before it was restarted: who restarts still wants the help
   trail: number[] = [];       // follow mode: your recent keys
   dead = 0; budDead = 0; stray = 0;   // stray: how long your follower has been far from you
@@ -114,7 +115,7 @@ export class World {
     w.level = this.level; w.rows = this.rows; w.cols = this.cols; w.grid = this.grid;
     w.man = { ...this.man }; w.bud = { ...this.bud };
     w.mode = this.mode; w.tape = this.tape; w.rec = this.rec.length ? this.rec.slice() : [];
-    w.before = this.before; w.pos = this.pos; w.flip = this.flip; w.loops = this.loops; w.firm = this.firm; w.homeX = this.homeX; w.homeY = this.homeY; w.startX = this.startX; w.startY = this.startY;
+    w.before = this.before; w.slow = this.slow; w.pos = this.pos; w.flip = this.flip; w.loops = this.loops; w.firm = this.firm; w.homeX = this.homeX; w.homeY = this.homeY; w.startX = this.startX; w.startY = this.startY;
     w.plats = this.plats.length ? this.plats.map(p => ({ ...p })) : this.plats;
     w.sig = { a: this.sig.a, b: this.sig.b, d: this.sig.d };
     w.crumble = new Map(this.crumble); w.seen = new Set(this.seen);
@@ -375,7 +376,7 @@ export class World {
   step(input: number) {
     this.ev = [];
     if (this.done) return;
-    this.frame++;
+    this.frame++; if (this.frame + this.before > 900 && !this.tape.length) this.slow = true;
     const man = this.man, bud = this.bud;
 
     for (const p of this.plats) {

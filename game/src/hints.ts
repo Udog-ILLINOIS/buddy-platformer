@@ -17,9 +17,9 @@ export const HOW = [
 
 /** How often you jumped in the lesson they know. */
 const jumps = (w: World) => w.tape.filter((k, i) => k & JUMP && !(w.tape[i - 1] & JUMP)).length;
-/** Five tries, three falls, 35 seconds, or 15 without having shown anything: time to say more. Set on recorded sessions: of those who solve the room one in ten sees it, of those who are stuck three in four. */
+/** Five tries, three falls, 35 seconds, or 15 without having shown anything (and then it goes on until the door): time to say more. Set on recorded sessions: of those who solve the room one in ten sees it, of those who are stuck three in four. */
 const time = (w: World) => w.frame + w.before;
-const stuck = (w: World) => time(w) > 2100 || w.loops > 4 || w.deaths > 2 || time(w) > 900 && !w.tape.length;
+const stuck = (w: World) => time(w) > 2100 || w.loops > 4 || w.deaths > 2 || w.slow || time(w) > 900 && !w.tape.length;
 /** Only called over, nothing shown yet, and they know the right thing already. */
 const called = (w: World) => w.mode === "watch" && !w.rec.some(k => k);
 /** Where the dotted line ends, worked out only when something moved. */
@@ -99,11 +99,11 @@ export const COACH: Record<string, (w: World) => string | null> = {
     if (!stuck(w) && time(w) < 900) return w.deaths ? "you fall through amber glass, your twin doesn't. show them the same walk where you can walk it." : "only your twin can stand on amber glass. you fall through it.";
     if (w.mode === "go") return null;
     if (w.on("a") && w.mode === "wait") return "they are on the button, and the door is open. go left, through it.";
-    if (w.mode === "watch") return called(w) && w.tape.length > 25 ? CAME : w.bud.x > 10.5 * 16 ? "not from here: press [watch], and go back to the door on the left first." : "they are watching: one walk to the right, up to the edge of the amber. then press [watch].";
-    if (w.tape.length < 26) return w.man.x > 9.5 * 16 ? "they need a longer walk. first go back to the door on the left." : "right here: press [watch], walk right up to the amber, press [watch].";
+    if (w.mode === "watch") return called(w) && w.tape.length > 25 ? CAME : w.bud.x > 10.5 * 16 ? "not from here: press [watch], and go back left to the red door first." : "they are watching: one walk to the right, up to the edge of the amber. then press [watch].";
+    if (w.tape.length < 26) return w.man.x > 9.5 * 16 ? "they need a longer walk. first go back left, to the red door." : "right here: press [watch], walk right up to the amber, press [watch].";
     const e = endOf(w), edge = (x: number) => x > 12.8 * 16 && x < 14.9 * 16;
     if (e && w.cell(Math.floor(e.x / 16), Math.floor(e.y / 16)) === "a") return "the dotted line ends on the button. press [go].";
-    if (edge(w.bud.x)) return "the dotted line misses the button. go back to the door on the left, and show them one long walk to the right.";
+    if (edge(w.bud.x)) return "the dotted line misses the button. go back left to the red door, and show them one long walk to the right.";
     return edge(w.man.x) ? "right here: press [watch] twice. they come, and still know the walk." : "they know the walk. stand at the edge of the amber, and press [watch] twice there.";
   },
   "Understudy": w => {
@@ -194,7 +194,7 @@ export const COACH: Record<string, (w: World) => string | null> = {
       if (w.tape.length > 24 && w.bud.y < 128 && w.bud.x > 8 * 16) return under ? "you are right under the boards. press [go] until they break." : "they are up there, on their way. now go down yourself, and climb onto the ledge under the boards.";
       if (w.tape.length < 100) return w.man.y < 128 && w.man.x > 4 * 16 && w.man.x < 7 * 16 ? "right here: press [watch], hold right for two seconds though the glass stops you, press [watch]." : w.man.x > 6 * 16 && w.man.y > 128 ? "you can't break the boards from below. go back to the far left, and climb the planks." : "climb the planks on the left, up to the blue glass. press [watch] there and hold right: the glass stops you, not them.";
       if (w.bud.y > 128) return "they know the walk. first climb up to the blue glass, then press [watch] twice there.";
-      return under ? "you are right under the boards. press [go]." : "they are in place. now go down yourself, and climb onto the ledge under the boards.";
+      return under ? "you are right under the boards. press [go]." : "they are in place. don't press [go] yet: go down yourself, and climb onto the ledge under the boards.";
     }
     return w.frame > 300 && w.mode !== "go" && w.man.y > 128 && w.man.y < 150 && w.man.x > 14 * 16 && w.man.x < 18 * 16 ? "the boards only give way under someone's feet, up there." : null;
   },
@@ -254,7 +254,7 @@ export const HINTS: Record<string, string[]> = {
   "Up and over": ["your twin can make the whole trip if you show them the whole trip.", "start at the far left: press [watch], cross the spikes, stop on the button, press [watch] again.", "drop off the right side of the ledge, stand at the red gate and press [go]."],
   "Come up here": ["the red door is held open from the button up there. you can't do both.", "you can't lift them up. but call, and they come, however high you are.", "climb first: their head is your step. stand on the button, press [watch] twice, and walk to the door."],
   "The top shelf": ["one jump from their head is not enough. what if they jump too?", "next to the wall, show them one high jump: [watch], hold [jump], land, [watch].", "stand on their head and press [go]: they jump, with you on top. up there jump again, and hold right."],
-  "Amber": ["the button is across the amber, so you can't show them there. show them the same walk somewhere else.", "stand by the door on the left. press [watch], walk right to the edge of the amber, press [watch].", "now, still at the edge, press [watch] twice to call them. press [go]: they walk just as far again, onto the button."],
+  "Amber": ["the button is across the amber, so you can't show them there. show them the same walk somewhere else.", "stand by the red door on the left. press [watch], walk right to the edge of the amber, press [watch].", "now, still at the edge, press [watch] twice to call them. press [go]: they walk just as far again, onto the button."],
   "Understudy": ["the amber steps have the same shape as the wooden ones.", "press [watch] a little before the wooden steps, climb both, press [watch] on top.", "stand the same distance before the amber steps, press [watch] twice, then [go]. use the dotted line to check."],
   "Ferry": ["your twin can cross the amber. you can stand on your twin.", "show them a long walk to the right on the left side, up to the edge. at the edge press [watch] twice.", "jump on their head and press [go]. stand still while they carry you. where the glass stops you both, jump and hold right."],
   "Stage door": ["they copy the keys you press, even if you were walking into a closed door.", "bottom left: press [watch], hold right against the door for about three seconds, press [watch].", "climb up to the button with two dots. it opens their door. now press [go] and they walk all the way."],

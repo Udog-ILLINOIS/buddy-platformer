@@ -68,7 +68,7 @@ export class Game {
     const n = this.save.notes, rows = ROOMS.filter(r => n[r.id]).map(r => { const x = n[r.id], c = this.save.cleared[r.id]; return `${r.id} ${r.name}: ${c ? "done" : x.skips ? "SKIPPED" : "NOT DONE"}, ${Math.round(x.t / 60)}s, falls ${x.falls}, lessons ${x.lessons}, hints ${x.hints}, resets ${x.resets}, rewinds ${x.undos}`; });
     return `Twins play notes\n${rows.join("\n")}\nnight best ${this.save.best}, pats ${this.save.pats}`;
   }
-  restart() { if (this.past.length) this.note().resets++; const tape = this.w.level.lead ? [] : this.w.tape, before = this.w.before + this.w.frame + 240; this.w = new World(this.room, tape); this.w.before = before; const t = this.scene; t.enter(this.w); this.host.sfx("back"); }   // the past stays: a reset can be rewound too
+  restart() { if (this.past.length) this.note().resets++; const tape = this.w.level.lead ? [] : this.w.tape, before = this.w.before + this.w.frame + 240, slow = this.w.slow; this.w = new World(this.room, tape); this.w.before = before; this.w.slow = slow; const t = this.scene; t.enter(this.w); this.host.sfx("back"); }   // the past stays: a reset can be rewound too
   private leave() {
     if (this.night) {
       const n = this.night; n.n++; n.light = Math.min(NIGHT.full, n.light + NIGHT.refill(n.n));
