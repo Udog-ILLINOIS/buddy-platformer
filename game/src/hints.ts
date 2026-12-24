@@ -138,7 +138,7 @@ export const COACH: Record<string, (w: World) => string | null> = {
     if (!stuck(w) || w.mode === "go") return null;
     if (w.mode === "watch") return w.man.y > 150 ? "stand still, and press [watch] again." : "press [watch] again: now they are up here too.";
     if (!w.man.ground && w.man.x > 6.6 * 16 && w.man.x < 8 * 16 && w.man.y < 179) return "hold right: onto the ledge.";
-    if (w.man.y < 150) return onButton(w, "a") ? "your twin is holding the door open. go through!" : w.on("a") ? "right here: press [watch] twice. they come up, and hold the button for you." : "go and stand on the red button.";
+    if (w.man.y < 150) return onButton(w, "a") ? "your twin is holding the door open. go through, and leave them there!" : w.on("a") && w.man.x > 10.8 * 16 && w.man.x < 12.6 * 16 ? "right here: press [watch] twice. they come up, and hold the button for you." : w.on("a") ? `a little to the ${w.man.x < 11.5 * 16 ? "right" : "left"}...` : "go and stand on the red button.";
     if (w.man.on === 1) return w.man.x > 6.6 * 16 ? "now jump from their head, and hold right: onto the ledge." : "too far from the wall. go right up to it, and press [watch] twice there.";
     if (w.man.y - w.bud.y > 8 && Math.abs(w.man.x - w.bud.x) < 12) return "they are standing on your head. press [watch] twice, and they are beside you.";
     if (w.bud.x > 6.6 * 16 && w.bud.y > 150) return mount(w, "they are at the wall, and that is all they have to do. ");
@@ -186,7 +186,7 @@ export const COACH: Record<string, (w: World) => string | null> = {
     if (ready) return "they know the ride, and they are in the right place. wait until they say 'now!', then press [go].";
     if (w.man.y < 110 && w.man.x > 12 * 16 && w.man.x < 15 * 16) return "the blue glass stops only you. show them this ride: from the top left, press [watch], ride again, and keep holding right against the glass.";
     if (w.tape.length < 60) return w.man.y < 180 ? "they have to see a ride. first go down to the floor on the left, to the edge of the pit." : w.man.x > 13 * 16 ? "you know the ride now, they don't. go back over the pit, and show them." : w.man.x > 4 * 16 ? "right here: press [watch], and ride the platform over the pit, to the red gate. then press [watch]." : "they have to see a ride. go right, to the edge of the pit.";
-    return w.bud.y > 110 || w.bud.x > 5 * 16 ? "they know the ride. first go up to the top left, then press [watch] twice there." : !everHits(w) ? "their ride is too short: it stops before the red button, whenever they start. show them again, and keep holding right until the red gate." : "wait until they say 'now!', then press [go]. the platform has to be as close as yours was at your first step.";
+    return w.bud.y > 110 || w.bud.x > 5 * 16 ? `they know the ride. ${w.man.x > 13 * 16 && w.man.y > 110 ? "go back over the pit, and climb up" : "first go up"} to the top left, then press [watch] twice there.` : !everHits(w) ? "their ride is too short: up there it stops before the button. show them again, down here: ride over the pit, and hold right against the red gate for a second." : "wait until they say 'now!', then press [go]. the platform has to be as close as yours was at your first step.";
   },
   "The cookie jar": w => {
     if (stuck(w) && w.on("a") && w.bud.ground && w.mode === "wait") return "they are up on the button, and the red door is open. go through it.";
@@ -336,9 +336,9 @@ export const COACH: Record<string, (w: World) => string | null> = {
     return w.on("a") && w.man.x < 5.5 * 16 ? "they hold the red door open. go through, and wait at the green one." : w.man.x < 9.5 * 16 ? "press [go], and go through each door as it opens." : null;
   },
   "Break a leg": w => {
-    if ([...w.crumble.values()].some(k => k < 0)) return "the hole is open for a few seconds only. " + (w.man.y < 128 && w.man.x < 7 * 16 ? "quick: go down, and climb onto the ledge under it." : "get onto the ledge right under it, and jump up through it.");
+    if ([...w.crumble.values()].some(k => k < 0)) return "the hole is open for a few seconds only. " + (w.man.y < 128 && w.man.x < 7 * 16 ? "quick: go down, and climb onto the ledge under it." : w.man.y > 128 && w.man.y < 150 && w.man.x > 13 * 16 && w.man.x < 20 * 16 ? w.man.x > 275 ? "a step to the left, then jump up through it." : w.man.x < 242 ? "a step to the right, then jump up through it." : "hold [jump]: up through the hole!" : "get onto the ledge right under it, and jump up through it.");
     if ([...w.crumble.values()].some(k => k > 0)) return null;   // breaking at this very moment: nothing to add
-    const under = w.man.y > 128 && w.man.y < 150 && w.man.x > 14 * 16 && w.man.x < 19 * 16;
+    const under = w.man.y > 128 && w.man.y < 150 && w.man.x > 236 && w.man.x < 282;
     if (stuck(w) && w.mode !== "go") {
       if (called(w) && w.tape.length >= 95) return CAME;
       if (w.mode === "watch") return w.man.y < 128 ? "hold right against the blue glass for two seconds, then press [watch]." : null;
@@ -352,10 +352,12 @@ export const COACH: Record<string, (w: World) => string | null> = {
   },
   "Stage door": w => {
     if (w.man.y > 160 && w.bud.y > 160 && w.man.x > 8 * 16 && w.bud.x > 8 * 16 && w.mode === "wait") return Math.abs(w.bud.x - 163) < 14 ? "they hold the green door open. walk out on the left." : "you are both shut in. stand on the green button down here and press [watch] twice: they come, and hold the door for you.";
+    if (stuck(w) && w.mode === "wait" && w.on("a") && w.man.y > 160 && w.man.x > 11 * 16 && w.bud.y < 160) return "the wrong way round: they have to stand down here, and you up there. hold [undo] until you are back up.";
     if (!stuck(w) || w.mode === "go" || w.on("a")) return null;
-    if (called(w) && w.tape.length >= 95) return CAME;
+    const long = w.tape.length >= 95 && spot(w, "stage", [32], (v, x) => { v.bud.x = x; v.bud.y = 12 * 16 + 1; v.man.x = 8 * 16 + 3; v.man.y = 8 * 16 + 1; }, e => cellAt(w, e) === "a") !== null;   // tried out: with their door open, does it end on their button?
+    if (called(w) && long) return CAME;
     if (w.mode === "watch") return w.man.y > 160 ? "hold right for three seconds, into the green door too. then press [watch]." : null;
-    if (w.tape.length < 95) return "bottom left: press [watch] and hold right for three seconds, even against the green door.";
+    if (!long) return (w.tape.length >= 95 ? "what they know doesn't end on their button. " : "") + "bottom left: press [watch] and hold right for three seconds, even against the green door.";
     if (w.bud.y < 160) return w.man.y > 160 && w.man.x < 64 ? "right here: press [watch] twice. they come, and still know the walk." : "their button is at the bottom. first go down through the thin floor on the left, then press [watch] twice there.";
     return w.on("b") ? "you hold their door open. press [go]." : "climb up and stand on the green button up there: it opens their door. then press [go].";
   },

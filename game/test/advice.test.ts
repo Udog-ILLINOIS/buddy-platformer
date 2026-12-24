@@ -130,7 +130,7 @@ const hold = (k: number, n: number): number[] => Array(n).fill(k), CALL = [WATCH
 
 test("Come up here: doing what the help says opens the door", () => {
   for (const slow of [0, 15, 40]) for (const back of [10, 16, 24]) for (const jump of [10, 20, 30]) assert.ok(obey("Come up here", slow, s =>
-    /right here: press .watch. twice/.test(s) ? CALL : /jump straight up/.test(s) ? [...hold(back === 24 ? RIGHT | JUMP : JUMP, jump), ...hold(0, 40)] : /now jump from/.test(s) ? [...hold(RIGHT | JUMP, jump), ...hold(RIGHT, 10)] : /go through|right up to|stand on the red/.test(s) ? [RIGHT] : null).done, `${slow} ${back} ${jump}`);
+    /right here: press .watch. twice/.test(s) ? CALL : /jump straight up/.test(s) ? [...hold(back === 24 ? RIGHT | JUMP : JUMP, jump), ...hold(0, 40)] : /now jump from/.test(s) ? [...hold(RIGHT | JUMP, jump), ...hold(RIGHT, 10)] : /a little to the left/.test(s) ? [LEFT] : /go through|right up to|stand on the red|a little to the right/.test(s) ? [RIGHT] : null).done, `${slow} ${back} ${jump}`);
 });
 
 test("Gusts: doing what the help says, up to three quarters of a second late, reaches the door", () => {
@@ -199,4 +199,8 @@ test("a walk that is long enough is never called too short", () => {
 
 test("Kite: the words stay the same while you hop about on the planks", () => {
   const w = after("Kite", "5,12 w R30 w 4,10"); w.slow = true; const seen = new Set<string>(); for (let i = 0; i < 160; i++) { w.step(i % 50 < 6 ? JUMP : 0); seen.add(COACH.Kite(w) ?? ""); } assert.equal(seen.size, 1, [...seen].join(" / "));
+});
+
+test("Stage door: a long lesson that doesn't end on their button is not called good", () => {
+  for (const [lesson, good] of [["w R170 w", true], ["w 1,8 R120 w", false], ["w L60 R40 L60 w", false]] as [string, boolean][]) { const w = after("Stage door", `2,12 ${lesson}`); w.slow = true; w.step(0); assert.equal(/hold right for three seconds/.test(COACH["Stage door"](w) ?? "") || /thin/.test(COACH["Stage door"](w) ?? "") && !good, !good, `${lesson}: ${COACH["Stage door"](w)}`); }
 });
