@@ -21,11 +21,11 @@ const onButton = (w: World, c: string) => w.buttons.some(b => b.c === c && w.bud
 export const COACH: Record<string, (w: World) => string | null> = {
   "Come in": () => "get to the lit doorway. it is the way up in every room.",
   "Watch me": w => {
-    if (w.mode === "watch") return w.on("a") ? "you are on the button. press [watch] to stop." : "they are watching. now walk onto the button.";
+    if (w.mode === "watch") return w.on("a") ? "you are on the button. press [watch] to stop." : "they are watching. now walk onto the red button on the floor.";
     if (w.mode === "go") return "your twin is doing what you did.";
     if (onButton(w, "a")) return "your twin is holding the door open. go through!";
     if (!w.tape.length) return "press [watch]. your twin comes to you and watches what you do.";
-    return w.loops ? "your twin missed the button. show them again: start left of it, end on it." : w.on("a") ? "now they know that walk. go and stand at the red gate, then press [go]." : "press [go]. they walk as you did.";
+    return w.loops ? "your twin missed the red button on the floor. show them again: start left of it, walk onto it, stop there." : w.on("a") ? "now they know that walk. go and stand at the red gate, then press [go]." : "press [go]. they walk as you did.";
   },
   "Leg up": w => w.mode === "watch" ? "stand still and press [watch] again." : w.bud.x > 180 && w.bud.x > 0 ? "now jump on their head, and from there up the wall." : "too high for one jump. stand by the wall and press [watch] twice to call your twin.",
   "The top shelf": w => {   // only for whoever is still down there after 20 seconds

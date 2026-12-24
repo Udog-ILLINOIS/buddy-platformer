@@ -2,7 +2,7 @@
 //   node tools/play.ts <session.json> new <room id | night:<seed> | title>
 //   node tools/play.ts <session.json> "R40 RJ12 .10 W G"
 // Hold keys for frames (60 = 1 second): L R J D, "." = nothing, together: RJ20.
-// Taps: W show/stop (J key)  G go (K key)  H hint  X reset  V wave  O choose  E pause.  U30 = hold rewind.
+// Taps: W show/stop  G go  H hint  X reset  V wave  O choose  E pause.  U30 = hold rewind.
 // Writes <session>.png: the game as it looks now, below a strip of six pictures from the last move.
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { Game, UP, OK, RESTART, PAUSE, HINT, UNDO, type Host } from "../src/game.ts";
@@ -16,14 +16,14 @@ import { png } from "./png.ts";
 process.on("uncaughtException", e => { console.log("error:", e.message); process.exit(1); });   // a player must not see the source in an error
 const [file, ...rest] = process.argv.slice(2), arg = rest.join(" ");
 interface Session { start: string; log: [number, number][]; calls: number; since: number; cleared: string[] }
-const KEYS: Record<string, string> = { left: "A", right: "D", down: "S", jump: "space", watch: "J", go: "K", use: "L", restart: "R", hint: "H", undo: "U", pause: "esc" };
+const KEYS: Record<string, string> = { left: "L", right: "R", down: "D", jump: "J", watch: "W", go: "G", use: "V", restart: "X", hint: "H", undo: "U", pause: "E" };
 const host: Host = { save() {}, sfx() {}, volumes() {}, keyName: a => KEYS[a] ?? "?", rebind() {}, fullscreen() {}, copy: async () => false, cutscene: (_n, done) => done() };
 const HOLD: Record<string, number> = { L: LEFT, R: RIGHT, J: JUMP, D: DOWN, ".": 0, U: UNDO, Y: UP };
 const TAP: Record<string, number> = { W: WATCH, G: GO, H: HINT, X: RESTART, V: USE, O: OK, E: PAUSE };
 function parse(s: string): [number, number][] {
   return s.trim().split(/\s+/).flatMap((w): [number, number][] => {
     if (TAP[w] !== undefined) return [[0, 1], [TAP[w], 2], [0, 1]];
-    const m = w.match(/^([LRJDUY.]+)(\d+)$/); if (!m) throw new Error(`don't know "${w}"`);
+    const m = (/\d$/.test(w) ? w : w + "6").match(/^([LRJDUY.]+)(\d+)$/); if (!m) throw new Error(`don't know "${w}"`);
     return [[[...m[1]].reduce((a, c) => a | HOLD[c], 0), Math.min(900, +m[2])]];
   });
 }
