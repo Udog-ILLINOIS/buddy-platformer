@@ -58,10 +58,13 @@ export const SFX: Record<string, () => Float32Array> = {
   rain: () => { let l = 0, h = 0; return render(5, () => { const n = noise(); l += (n - l) * 0.35; h += (l - h) * 0.03; return (l - h) * 0.55 + (Math.random() < 0.0012 ? noise() * 0.5 : 0); }); },
   gust: () => { let l = 0, m = 0; return render(6, t => { const c = 0.02 + 0.025 * (1 + Math.sin(t * 6.2832 / 3)) + 0.012 * Math.sin(t * 6.2832 / 1.2); l += (noise() - l) * c; m += (l - m) * 0.5; return m * 3.2 * (0.55 + 0.45 * Math.sin(t * 6.2832 / 3)); }); },
   breeze: () => { let l = 0; return render(6, t => { l += (noise() - l) * 0.02; return l * 2.6 * (0.6 + 0.4 * Math.sin(t * 6.2832 / 6)); }); },
+  low: () => notes([[0, 196], [0.14, 175]], sine, 9, 0.5),   // the lamp is nearly out
+  match: () => { let l = 0; return render(0.5, t => { l += (noise() - l) * 0.45; return l * Math.min(1, t * 30) * Math.exp(-t * 8) + sine(t * 660) * 0.2 * Math.exp(-t * 6); }); },
+  lampout: () => notes([[0, 523], [0.28, 392], [0.56, 330], [0.9, 262]], sine, 3, 2),   // quiet, not a punishment
   menu: () => notes([[0, 660]], tri, 30, 0.1), pick: () => notes([[0, 660], [0.06, 990]], tri, 18, 0.2),
   reveal: () => notes([[0, 1175]], sine, 16, 0.2), no: () => notes([[0, 247]], tri, 14, 0.2),
 };
-const GAIN: Record<string, number> = { step: 0.12, land: 0.35, jump: 0.2, jump1: 0.16, wind: 0.9, press: 0.42, release: 0.45, die: 0.4, memory: 0.24, menu: 0.2, rewind: 0.16, star: 0.22, paper: 0.35, door: 0.5, flap: 0.4, pencil: 0.35, laugh: 0.2, laugh2: 0.2 };
+const GAIN: Record<string, number> = { step: 0.12, land: 0.35, jump: 0.2, jump1: 0.16, wind: 0.9, press: 0.42, release: 0.45, die: 0.4, memory: 0.24, menu: 0.2, rewind: 0.16, star: 0.22, paper: 0.35, door: 0.5, flap: 0.4, pencil: 0.35, laugh: 0.2, laugh2: 0.2, low: 0.3, match: 0.3, lampout: 0.26 };
 const AIR: Record<string, number> = { rain: 0.16, gust: 0.3, breeze: 0.22 };   // these go on until the next one
 
 // per zone: beat length, key, chords (scale steps from the key) and the phrase he plays: [beat, step]

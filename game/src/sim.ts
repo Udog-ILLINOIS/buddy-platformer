@@ -435,6 +435,7 @@ export class World {
       for (let r = r0; r <= r1; r++) for (let c = c0; c <= c1; c++) {
         const ch = this.cell(c, r);
         if (ch === "*" && !this.got) { this.got = true; this.emit("memory", c * T + 8, r * T + 8, b.id); }
+        if (ch === "f" && !this.got) { this.got = true; this.emit("light", c * T + 8, r * T + 8, b.id); }   // a firefly, on the night climb
         if (ch === "E" && b.id === 0 && b.ground) { this.done = true; this.emit("exit", c * T + 8, r * T + 8); }
       }
     }
