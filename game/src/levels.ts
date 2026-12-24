@@ -325,16 +325,16 @@ const Z3: Room[] = [
 
 const Z4: Room[] = [
   { id: "letgo", name: "Let go", zone: 3,
-    solution: "3,12 w 6,12 w 9,12 g t130 R70 g t150 x",
+    solution: "3,12 w 6,12 w 9,12 g t80 R70 g t90 x",
     map: [
+      "########################",
+      "########################",
+      "########################",
+      "########################",
       "########################",
       "#......................#",
       "#........xx.xxxxxxxxxxx#",
       "#........xx.xxxxxxxxxxx#",
-      "#........xx#xxxxxxxxxxx#",
-      "#........xx#xxxxxxxxxxx#",
-      "#........xx#xxxxxxxxxxx#",
-      "#........xx#xxxxxxxxxxx#",
       "#........xx#xxxxxxxxxxx#",
       "#........xx#xxxxxxxxxxx#",
       "#........xx#xxxxxxxxxxx#",
