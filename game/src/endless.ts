@@ -131,8 +131,8 @@ function dance(n: Rand, hops: number, o: { times?: number; mirror?: boolean; rid
 WHOLE.fly = { name: "They fly", from: 4, hint: "you hold the wind for them. show a long walk first, call them to the wind, then stand on the button and press [go].", make: n => {
   const v = n(15, 16), h = n(3, 5), k = n(8, 9), b = new Grid(n).fill(0, 10, 4, 10, "#").fill(4, 11, 4, 12, "B").row(2, 12, "E").row(6, 12, "P").row(k, 12, "a").fill(v, 12 - h, v + 1, 12, "x").fill(v + 2, 13 - h, 22, 12, "#").row(v + 2, 13 - h, "ooo").row(v + 2, 12 - h, "bbb").fill(v + 5, 1, 22, 12 - h, "#");
   return { b, solution: `6,12 w ${v - 1},12 w w t5 w ${k},12 g . x` }; } };
-WHOLE.stone = { name: "Stepping stone", from: 3, hint: "too far for one jump, but your twin can stand on the amber. show them the jump over the first gap, call them to the next edge, and use their head as a stone.", make: n => {
-  const y = n(8, 11), a = n(3, 4), c = a + 4, d = c + n(3, 4), m = d + 3, z = m + 6, b = new Grid(n).fill(1, y + 1, 22, 13, "#");   // the amber gap is a little easier than the one you show: they never start on the very same pixel
+WHOLE.stone = { name: "Stepping stone", from: 5, hint: "too far for one jump, but your twin can stand on the amber. show them the jump over the first gap, call them to the next edge, and use their head as a stone.", make: n => {
+  const y = n(8, 11), a = n(3, 4), c = a + 4, d = c + n(3, 4), m = d + 3, z = m + 5, b = new Grid(n).fill(1, y + 1, 22, 13, "#");   // the amber gap is a little easier than the one you show: they never start on the very same pixel
   for (const [x0, x1] of [[a + 1, a + 3], [d + 1, z - 1]]) b.fill(x0, y + 1, x1, 13, "."); b.fill(m, y + 1, m + 2, y + 1, "o").row(2, y, "P").row(Math.min(22, z + 1), y, "E");
   return { b, solution: `${a},${y} w ^${c},${y} w ${d},${y} w t5 w g . x` }; } };
 WHOLE.carried = { name: "Carried up", from: 6, hint: "they can walk on the amber, and you can stand on them. show a long walk, call them to the amber's edge, hop on, and stay on when the spring throws you.", make: n => {

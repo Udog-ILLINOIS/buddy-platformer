@@ -80,3 +80,7 @@
 | 12-24 05:58 | night | same change, side effect | second climb: 31% of floors need a leg up, 17% only known places | 21%, 15% | kept |
 | 12-24 05:58 | night | "orange stood in the lit door and nothing happened" | silent | "they wait at the door. it opens when you get there" | kept |
 | 12-24 05:58 | night | "a short lesson counts as a call" | replayed: any movement counts as a lesson | - | nothing changed |
+| 12-24 06:06 | night | blind round with one idea to open with; three new agents, new towers | first climb 7, 7, 7; third climb wished 5, 5, 3 (mean 4.3) | 4.3 the round before, 6.0 and 5.7 before that: NO gain, fourth round | next: the last version against the best one, same towers |
+| 12-24 06:06 | night | the 3: 13 falls in Stepping stone on floor 1, "I knew the answer, missed the last jump" | last jump from their head: 76 of 96 tries land | gap a tile shorter: 96 of 96; and not before floor 3 of a later climb | kept |
+| 12-24 06:06 | night | landing line "a gift is yours, whichever door" ("one or both?", 4 players) | - | "both gifts now, or one gift and the wind" | kept |
+| 12-24 06:06 | night | "a short showing counts as a call" (2 more), "the showing hit a length limit" | replayed in the merged physics too: neither happened, key presses miscounted | - | nothing changed |
