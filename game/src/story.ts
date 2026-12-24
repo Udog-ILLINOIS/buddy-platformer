@@ -12,6 +12,7 @@ export const TALK: Record<string, Line[]> = {
   "Right on time": [[1, "now?"], [0, "wait for it."]],
   "Up the clock": [[1, "she gave me the bigger slice."], [0, "...she did."]],
   "Wait for me": [[1, "did you ever leave without me?"], [0, "i counted to three. always."]],
+  "Gusts": [[1, "are you up there?"], [0, "right above you."]],
   "Kite": [[1, "higher!"], [0, "hold on, i have the string."]],
   "Let go": [[1, "i let go first. didn't i?"], [0, "you remember that?"]],
   "The other way round": [[1, "which one is me?"], [0, "the one who's about to laugh."]],
