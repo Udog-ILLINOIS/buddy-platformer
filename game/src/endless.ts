@@ -188,7 +188,7 @@ const LAST = KINDS.map(k => k.includes("relay") || k[0] === "again" || BIG.has(k
 export const STRETCH = 5;
 const PLAN = [[1, 1, 1, 2, 2], [2, 1, 3, 2, 3], [2, 3, 1, 3, 3], [3, 2, 3, 3, 3]];
 /** What a player would call the idea of a floor: where the button is, or the trick itself. Not the leg up, that has its own price. */
-const IDEA = KINDS.map(k => new Set(k.filter(x => x !== "/" && x !== "step" && x !== "tall").map(x => DANCE.has(x) && x !== "lift" ? "dance" : x.split("-")[0]))), AGAIN = 10, PLACE = 12;
+const IDEA = KINDS.map(k => new Set(k.filter(x => x !== "/" && x !== "step" && x !== "tall").map(x => DANCE.has(x) && x !== "lift" ? "dance" : x.split("-")[0]))), AGAIN = 18, PLACE = 12;
 const ideasOf = (q: number) => KINDS[q].filter(x => x !== "/").join();
 const plans = new Map<string, number[]>();
 /** A floor's kind, as it is written into the save. */
