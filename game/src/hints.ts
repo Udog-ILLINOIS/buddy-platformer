@@ -43,7 +43,7 @@ export const COACH: Record<string, (w: World) => string | null> = {
     if (w.mode === "watch") return "they are watching: climb both wooden steps. on top, press [watch].";
     return jumps(w) < 2 ? "they have to see the climb: press [watch] in front of the wooden steps, then climb both." : "stand as far in front of the amber steps and press [watch] twice: they come, and still know the climb. then press [go].";
   },
-  "Break a leg": w => [...w.crumble.values()].some(k => k < 0) ? "the hole closes again after a few seconds." : null,
+  "Break a leg": w => [...w.crumble.values()].some(k => k < 0) ? "the hole closes again after a few seconds." : w.frame > 300 && w.mode !== "go" && w.man.y > 128 && w.man.y < 150 && w.man.x > 14 * 16 && w.man.x < 18 * 16 ? "the boards only give way under someone's feet, up there." : null,
   "Ferry": w => {
     if (w.frame < 1500) return w.frame < 900 ? "blue glass is the opposite of amber: it holds you, but not your twin." : null;
     if (w.mode === "watch") return "they are watching: one long walk right, up to the amber. then press [watch].";
