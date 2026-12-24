@@ -17,7 +17,7 @@ export interface Walk { t0: number; t1: number; from: V; to: V; step?: number }
 export interface Hop { t: number; h: number; dx?: number }          // t: the moment the feet leave the ground
 export interface Part { who: 0 | 1; mem?: number; grown?: boolean; small?: boolean; at: V; yaw: number; keys: Key[]; walks?: Walk[]; hops?: Hop[]; blinks?: number[]; wind?: V | ((t: number) => V); breath?: number; still?: boolean; hang?: boolean }   // hang: feet over an edge
 export interface Say { t: number; d: number; who: 0 | 1; s: string; x?: number; y?: number }
-export interface Shot {
+export interface Shot { /** Seen from the other side: left and right change places. */ reverse?: boolean;
   name: string; why: string; dur: number; cam: Cam | ((t: number) => Cam); look: Look3 | ((t: number) => Look3); around?: [V, number];
   sky: (fb: Fb, t: number) => void; set: (r: R3) => void; live?: (r: R3, t: number, f: Film) => void; cast?: Part[]; over?: (fb: Fb, t: number, r: R3, f: Film) => void;
   say?: Say[]; snd?: [number, string, number?][]; from?: "cut" | "fade"; flat?: boolean;

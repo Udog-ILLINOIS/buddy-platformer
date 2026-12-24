@@ -14,7 +14,7 @@ for (const name of names.length ? names : Object.keys(FILMS) as (keyof typeof FI
     const s = film.shot, t = film.t / 60;
     if (film.i !== lastShot) { prev = prev2 = null; hist = {}; frozen = 0; flash = []; dirn = 0;
       if (s.dur < 1.6 || s.dur > 10) bad(s, 0, "length", `${s.dur}s: outside 1.6 to 10`);
-      const cast = s.cast ?? [], a = cast.findIndex(c => c.who === 0), b = cast.findIndex(c => c.who === 1); if (a >= 0 && b >= 0 && !s.flat) { const x = film.r.project(film.actors[a].head.o)[0] < film.r.project(film.actors[b].head.o)[0] ? "blue left" : "blue right"; side.push(`${s.name}: ${x}`); }
+      const cast = s.cast ?? [], a = cast.findIndex(c => c.who === 0 && !c.grown), b = cast.findIndex(c => c.who === 1 && !c.grown); if (a >= 0 && b >= 0 && !s.flat) { const x = (film.r.project(film.actors[a].head.o)[0] < film.r.project(film.actors[b].head.o)[0]) !== !!s.reverse ? "blue left" : "blue right"; side.push(`${s.name}: ${x}`); }
       for (const q of s.say ?? []) { const cps = q.s.length / q.d; if (cps > 12) bad(s, q.t, "text", `"${q.s}" ${cps.toFixed(0)} letters a second (12 at most)`); if (q.d < 1.5) bad(s, q.t, "text", `"${q.s}" up for only ${q.d}s`); if (q.t + q.d > s.dur - 0.06) bad(s, q.t, "text", `"${q.s}" runs into the cut`); }
       cast.forEach((c, i) => { for (const [k, w] of (c.walks ?? []).entries()) { if (w.t1 < s.dur && w.t1 > 0 && k === 0 && c.keys.length < 1) bad(s, w.t1, "stop", "walk just ends"); } void i; });
       lastShot = film.i; }
