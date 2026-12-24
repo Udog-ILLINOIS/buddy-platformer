@@ -6,27 +6,35 @@ import { C, CLIMB_TALK, TELL, type Climb } from "./climb.ts";
 import { T, type Body } from "./sim.ts";
 import { SIG } from "./scene.ts";
 
+const FLOOR = ["wood", "iron"];
 const INK = 0x1a1220, PAPER = 0xfff0d8, TALL = VH + 70;
 interface Bit { x: number; y: number; vx: number; vy: number; life: number; max: number; c: number; big: boolean }
 
 export class ClimbLook {
   fb = new Fb(VW, VH, 0); private backs = new Map<number, Fb>(); private zone = 0; private old = 0; private turn = 99; cam = 0;
-  private bits: Bit[] = []; private squash = [0, 0]; private walk = [0, 0]; private was = [0, 0]; private said = { n: 0, t: 0 }; private best = false; private t = 0; private pop = 0; private no = 0; private hurt = 0; private shake = 0; private tell = { s: "", t: 0 }; private told = new Set<string>(); private gate: Record<string, number> = { a: 0, b: 0, d: 0 };
+  private bits: Bit[] = []; private squash = [0, 0]; private go = [0, 1].map(() => ({ x: 0, y: 0, vx: 0, face: 1, walk: 0, foot: 0, flow: 0, fv: 0, rise: 0, rv: 0, turn: 0, brake: 0, low: 0, ground: true })); private give = [0, 0]; steps: { who: number; x: number; k: string; vol: number; rate: number }[] = []; private said = { n: 0, t: 0 }; private best = false; private t = 0; private pop = 0; private no = 0; private hurt = 0; private shake = 0; private tell = { s: "", t: 0 }; private told = new Set<string>(); private gate: Record<string, number> = { a: 0, b: 0, d: 0 };
   private back(z: number) { let b = this.backs.get(z); if (!b) { b = new Fb(VW, TALL, 0); paintBack(b, z, LOOKS[z], 11 + z); if (LOOKS[z].dark > 0.1) for (let i = 0; i < b.p.length; i++) b.p[i] = mix(b.p[i], 0x000000, 0.16); this.backs.set(z, b); } return b; }
   private spray(x: number, y: number, n: number, c: number, v = 1, big = false) { for (let i = 0; i < n; i++) { const a = Math.random() * 6.283, s = v * (0.3 + Math.random() * 0.7), l = 16 + Math.random() * 16; this.bits.push({ x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, life: l, max: l, c, big }); } }
 
   /** One frame of what moves by itself. `best`: your highest before this climb, in steps. `hinted`: which parts were explained before. */
   tick(c: Climb, best: number, hinted: string[] = []) {
     this.t++; const L = LOOKS[this.zone]; if (this.turn < 99) this.turn++; for (const k of ["pop", "no", "hurt", "shake"] as const) if (this[k]) this[k]--;
-    if (c.shifted) { this.cam += c.shifted; for (const b of this.bits) b.y += c.shifted; c.shifted = 0; }
+    if (c.shifted) { this.cam += c.shifted; for (const b of this.bits) b.y += c.shifted; for (const m of this.go) m.y += c.shifted; c.shifted = 0; }
     if (this.t === 1) this.cam = c.man.y - 150; const want = c.man.y - (c.man.vy < 0 ? 128 : 118); this.cam += (want - this.cam) * (want < this.cam ? 0.09 : 0.06); this.cam = Math.min(this.cam, c.mist + 26 - VH, c.rows * T - VH + 6);
     for (const e of c.ev) { const w = e.who ?? 0;
-      if (e.t === "jump") { this.squash[w] = 0.24; this.spray(e.x, e.y, 3, L.lipHi, 0.7); } if (e.t === "land") { this.squash[w] = e.s === "hard" ? -0.36 : -0.2; this.spray(e.x, e.y, 4, mix(L.lipHi, 0xffffff, 0.3), 0.8); }
-      if (e.t === "spring") { this.squash[w] = 0.4; this.spray(e.x, e.y, 10, 0xffffff, 1.6); } if (e.t === "crumble") this.spray(e.x, e.y, 5, L.wood, 1.1, true);
+      if (e.t === "jump") { this.give[w] = 0.09; this.spray(e.x, e.y, 3, L.lipHi, 0.7); } if (e.t === "land") { this.give[w] = e.s === "hard" ? -0.17 : -0.1; this.go[w].low = 5; this.spray(e.x, e.y, 4, mix(L.lipHi, 0xffffff, 0.3), 0.8); }
+      if (e.t === "spring") { this.give[w] = 0.14; this.spray(e.x, e.y, 10, 0xffffff, 1.6); } if (e.t === "crumble") this.spray(e.x, e.y, 5, L.wood, 1.1, true);
       if (e.t === "here" || e.t === "caught") this.spray(e.x, e.y + 6, 14, AMBER, 1.6, true); if (e.t === "back") this.spray(e.x, e.y, 12, BLUE, 1.4, true); if (e.t === "mirror") this.spray(e.x, e.y, 16, 0xe8e0ff, 1.8);
       if (e.t === "fly") { this.spray(e.x, e.y, 8, 0xfff0a0, 1.1); this.pop = 12; } if (e.t === "ready") this.pop = 40; if (e.t === "no") this.no = 60; if (e.t === "caught") this.hurt = 30; if (e.t === "press") this.shake = 3;
     }
-    [c.man, c.bud].forEach((b, i) => { if (b.ground) this.walk[i] += Math.min(4, Math.abs(b.x - this.was[i])); this.was[i] = b.x; }); this.squash = this.squash.map(q => Math.abs(q) < 0.02 ? 0 : q * 0.82);
+    this.steps = [];
+    [c.man, c.bud].forEach((b, i) => {   // the same body as in the rooms: feet, turning, stopping, scarf (Scene.follow)
+      const m = this.go[i]; let dx = b.x - m.x, dy = b.y - m.y; if (Math.abs(dx) > 12 || Math.abs(dy) > 12) dx = dy = 0;
+      if (b.ground && Math.abs(b.vx) > 0.2) { if (Math.abs(m.vx) < 0.1) { m.walk = 15; m.foot = 0; } m.walk += Math.abs(b.vx); const f = Math.floor(m.walk / 20); if (f !== m.foot) { m.foot = f; if (Math.abs(b.vx) > 0.9) this.steps.push({ who: i, x: b.x + 5, k: FLOOR[c.on1(b)], vol: (f % 2 ? 0.42 : 0.5) * (i ? 0.45 : 1), rate: f % 2 ? 1.08 : 0.96 }); } }
+      if (b.ground && m.ground && b.face !== m.face && m.vx * b.face < -0.7) m.turn = 5; else if (m.turn) m.turn--; m.brake = b.ground && m.brake > 0 ? m.brake - 1 : 0; if (b.ground && m.ground && !m.turn && Math.abs(b.vx) < Math.abs(m.vx) - 0.2 && Math.abs(b.vx) > 0.05) m.brake = 3; if (m.low) m.low--;
+      m.fv = (m.fv + (Math.max(-3, Math.min(3, dx * 1.72)) - m.flow) * 0.09) * 0.8; m.flow += m.fv; m.rv = (m.rv + ((b.air ? 2.6 : Math.max(-1, Math.min(3, dy * 0.7))) - m.rise) * 0.14) * 0.72; m.rise += m.rv; m.x = b.x; m.y = b.y; m.vx = b.vx; m.face = b.face; m.ground = b.ground;
+      this.give[i] = this.give[i] * 0.62 - this.squash[i] * 0.28; this.squash[i] += this.give[i];
+    });
     for (const s of ["a", "b", "d"]) this.gate[s] += ((c.on(s) ? 1 : 0) - this.gate[s]) * 0.25;
     if (c.state === "coming") this.bits.push({ x: c.bud.x + 5, y: c.bud.y + 8, vx: 0, vy: 0.1, life: 18, max: 18, c: AMBER, big: true });
     this.bits = this.bits.filter(b => { b.x += b.vx; b.y += b.vy; b.vy += 0.04; return --b.life > 0; });
@@ -63,9 +71,9 @@ export class ClimbLook {
     }
   }
   private body(c: Climb, b: Body, i: 0 | 1, cam: number) {
-    const sit = i === 1 && c.state === "lost" && b.ground, s = hero({ who: i, move: sit ? "sit" : !b.ground ? (b.vy < 0 ? "up" : "down") : Math.abs(b.vx) > 0.2 ? "walk" : "stand", step: Math.floor(this.walk[i] / 5) % 6, arm: i && c.state === "lost" && this.t % 80 < 40 ? "wave" : "none", wig: Math.floor(this.t / 7) % 2, blink: (this.t + i * 70) % 190 < 6, look: 0, breath: Math.floor((this.t + i * 20) / 34) % 2, glad: c.state === "coming" && i === 1, mem: i ? this.zone / 5 : 0 }), k = this.squash[i];
+    const m = this.go[i], flow = Math.max(-2, Math.min(3, Math.round(m.flow * b.face))), rise = Math.max(-1, Math.min(3, Math.round(m.rise))), sit = i === 1 && c.state === "lost" && b.ground, s = hero({ who: i, move: sit ? "sit" : !b.ground ? (b.vy < -1.2 ? "up" : b.vy < 1.2 ? "top" : "down") : m.turn ? "turn" : m.brake ? "brake" : Math.abs(b.vx) > 0.2 ? "walk" : m.low ? "crouch" : "stand", sq: Math.max(-4, Math.min(3, Math.round(this.squash[i] * 22))), flow, rise, flap: Math.abs(flow) + Math.abs(rise) > 1 ? Math.floor(this.t / 4) % 4 : 0, step: Math.floor(m.walk / 5) % 8, arm: i && c.state === "lost" && this.t % 80 < 40 ? "wave" : "none", wig: Math.floor(this.t / 7) % 2, blink: (this.t + i * 70) % 190 < 6, look: 0, breath: Math.floor((this.t + i * 20) / 34) % 2, glad: c.state === "coming" && i === 1, mem: i ? this.zone / 5 : 0 });
     const lean = i && b.ground && c.state === "with" && Math.abs(b.y - c.man.y) < 8 ? Math.max(0, 1 - Math.abs(b.x - c.man.x) / 9) * 7 * c.man.face : 0;   // standing exactly behind you: lean out
-    this.fb.blit(s, Math.round(b.x - lean) - HX, Math.round(b.y - cam) - HY, { flip: b.face < 0, sx: 1 - k * 0.7, sy: 1 + k });
+    this.fb.blit(s, Math.round(b.x - lean) - HX, Math.round(b.y - cam) - HY, { flip: b.face < 0 });
   }
   draw(c: Climb, best: number, keys: HudKeys): Fb {
     const fb = this.fb, L = LOOKS[this.zone], cam = Math.round(this.cam), up = c.base * T - cam, b = c.bud, m = c.man, ao = Math.round((TALL - VH) * (1 - (c.steps % C.zone) / C.zone));

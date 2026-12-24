@@ -135,7 +135,7 @@ startClimb(seed = Math.floor(Math.random() * 1e9)) { this.night = null; this.cli
     c.step(keys & 127); this.look.tick(c, this.high, this.save.told); this.zone = c.zone; this.save.time++;
     const SOUND: Record<string, string> = { fly: "reveal", ready: "star", over: "lampout" };
     for (const e of c.ev) this.host.sfx(SOUND[e.t] ?? e.t, e.who, (e.x / VW) * 1.2 - 0.6);
-    if (c.man.ground && Math.abs(c.man.vx) > 1 && c.frame % 14 === 0) this.host.sfx("step");
+    for (const h of this.look.steps) this.host.sfx(h.k, h.who, (h.x / VW) * 1.2 - 0.6, h.vol, h.rate);
     if (this.high && c.steps > this.high && this.save.high === this.high) this.host.sfx("memory");
     this.save.high = Math.max(this.save.high, c.steps);
     if (c.over) { this.screen = "climbover"; this.sel = 0; this.overT = 0; this.host.save(this.save); }

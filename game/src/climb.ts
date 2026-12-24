@@ -156,6 +156,8 @@ export class Climb extends World {
   private signs: { at: number; name: string }[] = [];   // where each part begins, counted from the ground
   /** The first part whose top half has come into view above you. */
   nextPart(top: number, feet: number): string { const s = this.signs.find(q => { const floor = this.base + this.ground0 - q.at; return floor <= feet + 1 && floor - 2 >= top; }); return s?.name ?? ""; }
+  /** What a body stands on: 0 wood, 1 stone or a gate. */
+  on1(b: Body) { const ch = this.cell(Math.floor((b.x + 5) / T), Math.floor((b.y + b.h + 2) / T)); return ch === "#" || "ABD".includes(ch) ? 1 : 0; }
   /** Near enough to come by themselves: further away it takes a light. */
   get near() { return Math.hypot(this.bud.x - this.man.x, this.bud.y - this.man.y) <= C.reach; }
   private call(free = this.near) {
