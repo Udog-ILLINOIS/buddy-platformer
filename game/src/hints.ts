@@ -122,6 +122,7 @@ export const COACH: Record<string, (w: World) => string | null> = {
     if (!stuck(w)) return w.frame < 900 ? "blue glass is the opposite of amber: it holds you, but not your twin." : null;
     if (called(w) && w.tape.length >= 50) return CAME;
     if (w.mode === "watch") return w.bud.x > 4 * 16 ? "not from here: press [watch], and go back to the far left first." : "they are watching: one long walk right, up to the amber. then press [watch].";
+    if (w.tape.length < 50 && w.man.on === 1) return w.mode === "go" ? "at the blue block: jump, and hold right." : null;   // a short walk and a long jump can do it too
     if (w.tape.length < 50) return (w.man.x > 4 * 16 ? "they need a longer walk. first go back to the far left." : "right here: press [watch], walk right up to the amber, press [watch].");
     return w.man.on === 1 ? w.mode === "go" ? "at the blue block: jump, and hold right." : "press [go] and stand still. when you reach the blue block: jump, and hold right." : "at the edge of the amber press [watch] twice: they come, and still know the walk. then jump on their head.";
   },
@@ -182,7 +183,7 @@ export const HINTS: Record<string, string[]> = {
 /** What the keys do at this moment, for the line along the top. */
 export function cue(w: World, roof: boolean): string {
   if (roof || w.dead) return "";
-  if (w.level.glass) return "you move, your twin moves";
+  if (w.level.glass) return "your twin moves with you, the other way round";
   if (w.mode === "follow") return "your twin just follows you here";
   if (w.level.lead) return w.mode === "go" ? "your twin is showing the way" : "[go] your twin shows the way";
   if (w.mode === "watch") return w.rec.some(k => k) ? "showing them...   [watch] stop   [go] stop, and they start" : "showing them: now move   or [watch] again: just come here";

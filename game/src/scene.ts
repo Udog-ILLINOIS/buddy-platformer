@@ -93,7 +93,9 @@ export class Scene {
     if (w.mode === "go" && this.t % 5 === 0) this.ghosts.push({ p: this.pose(w.bud, 1), x: w.bud.x, y: w.bud.y, f: w.bud.face < 0, t: 24 });
     this.ghosts = this.ghosts.filter(g => --g.t > 0);
     // the path he would take now, worked out again only when something could have changed it
-    if (w.mode === "wait" && !w.budDead && w.bud.ground) { if (this.pathT-- <= 0) { this.path = w.preview(); this.pathT = w.plats.length ? 6 : 12; } }
+    if (w.mode === "wait" && !w.budDead && w.bud.ground) { if (this.pathT-- <= 0) { this.path = w.preview(); this.pathT = w.plats.length ? 6 : 12;
+      const e = this.path[this.path.length - 1], c = e && w.cell(Math.floor(e.x / T), Math.floor(e.y / T));   // where platforms swing, they can tell when a go would end on a button
+      if (c && "abd".includes(c) && w.plats.some(p => !p.sig) && !w.on(c)) this.bubble = { t: 14, s: "now!" }; } }
     else { this.path = []; this.pathT = 4; }
     // motes in the air
     if (this.t % 9 === 0) {
