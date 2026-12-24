@@ -63,3 +63,4 @@ test("three fireflies between two landings: two gifts, or one and the wind; and 
   const q = newNight(7); firefly(q, true); assert.equal(lit(q), true);
 });
 test("another tower begins in another part of the building", () => { const g = night(); for (let i = 0; i < 40; i++) { const n = g.night!; n.n = i % 12; const was = [zoneAt(n.seed, n.from), zoneAt(n.seed, n.n)]; g.startNight(); assert.ok(!was.includes(g.room.zone)); } });
+test("[go] with nothing shown yet says so in words", () => { const g = night(); for (let i = 0; i < 40; i++) g.tick(0); g.tick(64); g.tick(0); assert.match(g.toast.s, /not shown/); });

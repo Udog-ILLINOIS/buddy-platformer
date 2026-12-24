@@ -17,3 +17,7 @@ test("a tower keeps away from what was solved, and stays the same tower for the 
 test("no kind of floor comes twice in twelve floors, in a first climb or a later one", () => {
   for (let s = 1; s < 25; s++) { const K: string[] = []; for (let c = 0; c < 4; c++) { const known = [...K], F = Array.from({ length: 12 }, (_, n) => floor(s * 4 + c, n, known).kind); assert.equal(new Set(F).size, 12, `climb ${c + 1} of ${s}: ${F}`); K.push(...F); } }
 });
+test("whatever you know already, nothing big comes in the first three floors", () => {
+  const big = /^(turns|order|pass|lift|three|twice|turned|ride|carried)$|\//;
+  for (let s = 0; s < 40; s++) { const known: string[] = []; for (let c = 0; c < 3; c++) { const now = known.slice(); for (let i = 0; i < 9; i++) { const f = floor(s * 97 + c * 1009 + 5, i, now); if (i < 3) assert.ok(!big.test(f.kind), `${s} climb ${c + 1} floor ${i + 1}: ${f.kind}`); known.push(f.kind); } } }
+});

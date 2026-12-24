@@ -15,7 +15,7 @@ import { NIGHT, speed } from "../src/night.ts";
 import { png } from "./png.ts";
 
 const [file, ...rest] = process.argv.slice(2), arg = rest.join(" ");
-interface Session { start: string; log: [number, number][]; calls: number; since: number; cleared: string[]; solved?: string[]; before?: string[] }   // solved: kinds of night floors solved so far; before: those of earlier climbs
+interface Session { start: string; log: [number, number][]; calls: number; since: number; cleared: string[]; solved?: string[]; before?: string[]; best?: number }   // solved: kinds of night floors solved so far; before: those of earlier climbs
 const KEYS: Record<string, string> = { left: "A", right: "D", down: "S", jump: "space", watch: "J", go: "K", use: "L", restart: "R", hint: "H", undo: "U", pause: "esc" };
 const host: Host = { save() {}, sfx() {}, volumes() {}, keyName: a => KEYS[a] ?? "?", rebind() {}, fullscreen() {}, copy: async () => false, cutscene: (_n, done) => done() };
 const HOLD: Record<string, number> = { L: LEFT, R: RIGHT, J: JUMP, D: DOWN, ".": 0, U: UNDO, Y: UP };
@@ -27,17 +27,17 @@ function parse(s: string): [number, number][] {
     return [[[...m[1]].reduce((a, c) => a | HOLD[c], 0), Math.min(900, +m[2])]];
   });
 }
-function start(s: string, before: string[] = []): Game {
-  const save = { ...fresh(), solved: before }, g = new Game(save, host);
+function start(s: string, before: string[] = [], best = 0): Game {
+  const save = { ...fresh(), solved: before, best }, g = new Game(save, host);
   if (s.startsWith("night:")) { const [, seed, , from] = s.split(":"); g.startNight("", +seed, +(from ?? 0)); }
   else if (s !== "title") { const r = ROOMS.find(r => r.id === s); if (!r) throw new Error(`no room ${s}`); for (const q of ROOMS) { if (q === r) break; save.cleared[q.id] = 1; } g.enter(r); }
   return g;
 }
 let s: Session;
-if (rest[0] === "new") s = { start: rest[1], log: [], calls: 0, since: 0, cleared: [], before: rest[1].split(":")[4] ? (JSON.parse(readFileSync(rest[1].split(":")[4], "utf8")) as Session).solved : [] };
+if (rest[0] === "new") s = { start: rest[1], log: [], calls: 0, since: 0, cleared: [], before: rest[1].split(":")[4] ? (JSON.parse(readFileSync(rest[1].split(":")[4], "utf8")) as Session).solved : [], best: rest[1].split(":")[4] ? (JSON.parse(readFileSync(rest[1].split(":")[4], "utf8")) as Session).cleared.length : 0 };
 else { if (!existsSync(file)) throw new Error("start with: new <room>"); s = JSON.parse(readFileSync(file, "utf8")) as Session; s.log.push([-1, 0], ...parse(arg)); s.calls++; }
 
-const g = start(s.start, s.before), total = s.log.reduce((a, [, n]) => a + n, 0), from = rest[0] === "new" ? 0 : s.since, strip: Fb[] = [];
+const g = start(s.start, s.before, s.best), total = s.log.reduce((a, [, n]) => a + n, 0), from = rest[0] === "new" ? 0 : s.since, strip: Fb[] = [];
 if (s.start !== "title") for (let i = 0; i < 330; i++) g.tick(0);   // past the name card
 const at = new Set([0, 1, 2, 3, 4, 5].map(i => from + Math.max(1, Math.round((total - from) * (i + 1) / 6)))), done: string[] = [];
 let t = 0, was = g.room.id;

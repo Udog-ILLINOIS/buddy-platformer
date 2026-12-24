@@ -33,7 +33,7 @@ class Build {
 interface Piece { name: string; w: number; from: number; sig?: number; first?: boolean; ok?: (b: Build) => boolean; hint: string; make: (b: Build) => void }
 // Someone has to stay on a button. You could call your twin onto any button you can reach yourself, and nobody would learn anything:
 // so every button here is where only they can go, and only by doing what you did. (test/endless-kinds.ts proves it.)
-/** Four places for a button. Each returns the first column where something can be opened by it. */
+/** Five places for a button. Each returns the first column where something can be opened by it. */
 const HOW: Record<string, { name: string; w: number; from: number; first?: boolean; ok?: (b: Build) => boolean; hint: string; make: (b: Build, letter: string) => number }> = {
   under: { name: "Under the floor", w: 8, from: 0, ok: b => b.y <= 9 && b.base === 13, hint: "blue glass holds you, not your twin. start showing on the glass, and walk until you stand above the button.", make: (b, i) => {
     const x = b.u + 1 + b.take(2), k = x + 4 + b.take(3); b.box(x, b.y + 1, x + 2, b.y + 1, "u"); b.box(x - 1, b.y + 2, k + 1, b.y + 3, "."); b.box(k, b.y + 3, k + 1, b.y + 3, i);
@@ -41,6 +41,9 @@ const HOW: Record<string, { name: string; w: number; from: number; first?: boole
   flap: { name: "Cat flap", w: 10, from: 0, first: true, hint: "blue glass stops you, not your twin. show a walk of the same length, then call them to the glass.", make: (b, i) => {
     const w = 5 + b.take(2); b.box(1, b.y - 3, w, b.y - 3, "#"); b.box(w, b.y - 2, w, b.y, "u"); b.box(1, b.y, 2, b.y, i);
     b.say(b.at(w * 2), "w", b.at(w + 1), "w", "w", "t5", "w", "g", "."); return w * 2 + 2; } },
+  mirror: { name: "Wrong way round", w: 13, from: 3, first: true, hint: "in front of the mirror, your twin goes the other way. show a walk away from the amber, then call them to the mirror.", make: (b, i) => {
+    b.hole(3, 7, "o"); b.box(1, b.y - 3, 7, b.y - 3, "#"); b.box(1, b.y, 2, b.y, i); b.box(8, b.y, 10, b.y, "m"); b.put(12, b.y, "P");   // too short a floor to show the walk the plain way round
+    b.say(b.at(8), "w", b.at(14), "w", b.at(8), "w", "t5", "w", "g", "."); return 15; } },
   spring: { name: "Same walk, other floor", w: 14, from: 3, ok: b => b.y - 7 >= b.top, hint: "the same steps on another floor go somewhere else. show a long walk on flat ground, then call them to stand before the spring.", make: (b, i) => {
     const s = b.u + 8 + b.take(2), h = 3 + b.n(0, 1); b.put(s, b.y, "S"); b.box(s + 1, b.y - h, s + 4, b.y - h, "="); b.box(s + 2, b.y - h - 1, s + 4, b.y - h - 1, i); b.box(s + 5, b.y - h - 3, s + 5, b.y - h, "#");
     b.say(b.at(b.u), "w", b.at(s - 1), "w", b.at(s - 3), "w", "t5", "w", "g", "."); return s + 6; } },
@@ -177,7 +180,7 @@ for (const a of ["shelf-gate", "flap-gate", "relay"]) for (const b of main) if (
 const fits = (k: string[]) => { const s = k.indexOf("/"); if (k.some((x, i) => i > 0 && P[x]?.first) || (s < 0 ? wide(k) > 20 : P[k[0]].w > 16 || wide(k.slice(s + 1)) > 19)) return false; return [fromOf(k), 40].every(n0 => { let ok = 0; for (let i = 1; i < 21; i++) try { build(k, between(rng(i * 71)), n0); ok++; } catch { /* measured too wide */ } return ok >= 5; }); };
 export const KINDS: string[][] = [...tries.filter(fits), ...Object.keys(WHOLE).map(k => [k])];
 export const FROM = KINDS.map(fromOf);
-const DANCE = new Set(["again", "lift", "two", "three", "twice", "turned", "ride"]), BIG = new Set(["turns", "order", "pass", "lift", "three", "twice", "turned", "ride"]), size = (k: string[]) => k.includes("/") || BIG.has(k[0]) ? 3 : k.length, parts = (q: number) => new Set(KINDS[q].flatMap(x => x === "step" || x === "tall" ? [x, "boost"] : DANCE.has(x) ? [x, "dance"] : x.split("-")));
+const DANCE = new Set(["again", "lift", "two", "three", "twice", "turned", "ride"]), BIG = new Set(["turns", "order", "pass", "lift", "three", "twice", "turned", "ride", "carried"]), size = (k: string[]) => k.includes("/") || BIG.has(k[0]) ? 3 : k.length, parts = (q: number) => new Set(KINDS[q].flatMap(x => x === "step" || x === "tall" ? [x, "boost"] : DANCE.has(x) ? [x, "dance"] : x.split("-")));
 
 /** The last floor before a landing: one lesson that has to do for two things. */
 const LAST = KINDS.map(k => k.includes("relay") || k[0] === "again" || BIG.has(k[0]));
@@ -203,10 +206,11 @@ function kinds(seed: number, n: number, known: string[] = []): number[] {
   if (plans.size > 200) plans.clear();
   const key = `${seed}:${known.join()}`, know = memory(known), list = plans.get(key) ?? plans.set(key, []).get(key)!, r = rng(seed * 31 + 17); for (let i = 0; i < list.length; i++) r();
   for (let i = list.length; i <= n; i++) {
-    const want = PLAN[Math.min(PLAN.length - 1, Math.floor((i + know.lift) / STRETCH))][i % STRETCH], c = rng(Math.floor(r() * 1e9)); let best = 0, low = Infinity;
+    // whatever you know already: nothing big before the first landing, a run should not end on its third floor
+    const plan = PLAN[Math.min(PLAN.length - 1, Math.floor((i + know.lift) / STRETCH))][i % STRETCH], want = i < STRETCH ? Math.min(2, plan) : plan, c = rng(Math.floor(r() * 1e9)); let best = 0, low = Infinity;
     KINDS.forEach((k, q) => {
       const last = i % STRETCH === STRETCH - 1; if (FROM[q] > i + know.lift || (last ? !LAST[q] || (i >= STRETCH && size(k) < 2) : size(k) !== want)) return;
-      let cost = c() * 14 + know.cost(q) + (i >= STRETCH && WHOLE[k[0]] ? -5 : 0) + (parts(q).has("boost") ? 5 : 0) + (k.includes("/") ? 3 : 0) + (parts(q).has("dance") ? 5 : 0) + (!last && LAST[q] ? 6 : 0); list.forEach((o, j) => { if (o === q) cost += 20 + Math.max(0, 100 - 5 * (i - j)); if (o !== q && ideasOf(o) === ideasOf(q)) cost += 10; if (i - j < 10) for (const x of IDEA[q]) if (IDEA[o].has(x)) cost += x === "dance" ? 90 : AGAIN; if (i - j <= 3) for (const x of parts(q)) if (x !== "/" && x !== "gate" && parts(o).has(x)) cost += 4 - (i - j); });
+      let cost = c() * 14 + know.cost(q) + (i >= STRETCH && WHOLE[k[0]] ? -5 : 0) + (parts(q).has("boost") ? 9 : 0) + (k.includes("/") ? 3 : 0) + (parts(q).has("dance") ? 5 : 0) + (!last && LAST[q] ? 6 : 0); list.forEach((o, j) => { if (o === q) cost += 20 + Math.max(0, 100 - 5 * (i - j)); if (o !== q && ideasOf(o) === ideasOf(q)) cost += 10; if (i - j < 10) for (const x of IDEA[q]) if (IDEA[o].has(x)) cost += x === "dance" ? 90 : AGAIN; if (i - j <= 3) for (const x of parts(q)) if (x !== "/" && x !== "gate" && parts(o).has(x)) cost += 4 - (i - j); });
       if (cost < low) { low = cost; best = q; }
     });
     list.push(best);
@@ -223,7 +227,7 @@ export function floor(seed: number, n: number, known: string[] = []): Floor {
 }
 
 /** Seconds the shortest way takes, measured with the solver (tools/measure/night.ts checks it). Chained ideas share their walking. */
-const TIME: Record<string, number> = { step: 3.1, tall: 4.6, ferry: 3.9, relay: 7, after: 5, order: 13, pass: 12, two: 6.4, three: 7.7, twice: 8, turned: 7.4, ride: 7.3, "under-gate": 4.1, "under-bridge": 4.2, "under-wind": 5.2, "under-raft": 6, "flap-raft": 7, "shelf-raft": 6.5, "flap-gate": 5, "flap-bridge": 4.8, "flap-wind": 6, "shelf-gate": 4.3, "shelf-bridge": 4.7, "shelf-wind": 5.3, amber: 4.3, again: 4.7, turns: 7.3, lift: 8.8, fly: 5.5, carried: 4.8, stone: 5, "spring-gate": 5.4, "spring-bridge": 6, "spring-wind": 6.5 };
+const TIME: Record<string, number> = { "mirror-gate": 6, "mirror-bridge": 6.3, "mirror-wind": 7.2, step: 3.1, tall: 4.6, ferry: 3.9, relay: 7, after: 5, order: 13, pass: 12, two: 6.4, three: 7.7, twice: 8, turned: 7.4, ride: 7.3, "under-gate": 4.1, "under-bridge": 4.2, "under-wind": 5.2, "under-raft": 6, "flap-raft": 7, "shelf-raft": 6.5, "flap-gate": 5, "flap-bridge": 4.8, "flap-wind": 6, "shelf-gate": 4.3, "shelf-bridge": 4.7, "shelf-wind": 5.3, amber: 4.3, again: 4.7, turns: 7.3, lift: 8.8, fly: 5.5, carried: 4.8, stone: 5, "spring-gate": 5.4, "spring-bridge": 6, "spring-wind": 6.5 };
 const parOf = (k: string[]) => k.reduce((s, x) => s + (TIME[x] ?? 3.8), 0) - 2 * (k.length - 1);   // "/" costs 3.8 and saves two joins
 
 /** Somewhere to hang a firefly: within reach from your twin's head, or higher up, only from a jump off their jump. */
