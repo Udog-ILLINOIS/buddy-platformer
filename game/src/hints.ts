@@ -38,7 +38,12 @@ export const COACH: Record<string, (w: World) => string | null> = {
     if (!jumps(w)) return w.tape.length ? "they know a walk, not a jump. stand by the wall, press [watch], jump once, press [watch]." : "their head isn't high enough. unless they jump too. show them: stand by the wall and press [watch].";
     return w.man.on === 1 ? w.mode === "go" ? "now, at the top: jump, and hold right!" : "press [go]: they jump, with you on their head. at the top jump again, and hold right." : "now stand on their head. press [watch] twice if you need them at the wall.";
   },
-  "Amber": w => stuck(w) && w.tape.length > 25 && w.mode === "wait" && w.bud.on !== 0 ? "stand at the edge of the amber and press [watch] twice: they come, and still know the walk. then press [go]." : w.deaths ? "you fall through amber glass, your twin doesn't. show them the same walk where you can walk it." : "only your twin can stand on amber glass. you fall through it.",
+  "Up and over": w => {
+    if (w.frame < 900 || w.mode === "go" || w.on("a") && w.mode !== "watch") return null;
+    if (w.mode === "watch") return w.on("a") ? "you are on the button. press [watch] to stop." : "they are watching: go all the way up to the red button.";
+    return w.tape.length < 40 ? "calling them is not enough: show them the way. press [watch], go up to the red button, press [watch]." : stuck(w) ? "press [watch] twice where your lesson started, then [go], and wait at the red gate." : null;
+  },
+  "Amber": w => (stuck(w) || w.frame > 900) && w.tape.length < 26 && w.mode === "wait" ? "stand by the door on the left. press [watch], walk right up to the amber, press [watch]." : stuck(w) && w.tape.length > 25 && w.mode === "wait" && w.bud.on !== 0 ? "stand at the edge of the amber and press [watch] twice: they come, and still know the walk. then press [go]." : w.deaths ? "you fall through amber glass, your twin doesn't. show them the same walk where you can walk it." : "only your twin can stand on amber glass. you fall through it.",
   "Understudy": w => {
     if (w.bud.on === 0) return "you stood in their way. call them again, then step aside before you press [go].";
     if (!stuck(w) || w.mode === "go" || w.on("a")) return null;
@@ -84,7 +89,7 @@ export const COACH: Record<string, (w: World) => string | null> = {
 };
 
 /** Rooms whose line follows what you do. The others are gone after a few seconds. */
-export const STAY = new Set(["The top shelf", "Stage door", "Dress rehearsal", "Ferry", "Break a leg", "Understudy", "Amber", "The other way round", "Watch me", "Leg up", "Keep up"]);
+export const STAY = new Set(["Up and over", "The top shelf", "Stage door", "Dress rehearsal", "Ferry", "Break a leg", "Understudy", "Amber", "The other way round", "Watch me", "Leg up", "Keep up"]);
 
 /** Rooms where calling them over is enough: no lesson needed. */
 export const CALLS = new Set(["Leg up", "Come up here"]);

@@ -56,7 +56,7 @@ export class Game {
     const old = slide ? this.snapshot() : null;
     this.room = room; this.w = new World(room); this.scene.enter(this.w);
     this.slide = old ? { old, t: 0 } : null;
-    this.screen = "play"; this.roomTime = 0; this.waved = 0; this.stuck = 0; this.hint = 0; this.past = []; this.rewinding = 0; this.lessons = 0; this.out = 0; this.slip = 0; this.lost = 0; this.fell = 0; this.talk = !this.night && TALK[room.name] && this.save.cleared[room.id] === undefined ? { n: 0, t: -40 } : null; this.shot = { t: 0, room: "" }; this.zone = room.zone; this.card = 150;
+    this.screen = "play"; this.roomTime = 0; this.waved = 0; this.stuck = 0; this.hint = 0; this.past = []; this.rewinding = 0; this.lessons = 0; this.out = 0; this.slip = 0; this.lost = 0; this.fell = 0; this.here = 0; this.talk = !this.night && TALK[room.name] && this.save.cleared[room.id] === undefined ? { n: 0, t: -40 } : null; this.shot = { t: 0, room: "" }; this.zone = room.zone; this.card = 150;
     this.zoneCard = !this.night && room.id.endsWith("-1") && room.zone >= 0 ? 290 : 0;
     if (!this.night) { this.save.at = room.id; this.host.save(this.save); }
     this.syncKeys();
@@ -203,7 +203,7 @@ export class Game {
     if (press & USE && !this.room.roof && w.mode !== "watch" && w.mode !== "go" && !w.dead && !w.budDead && w.man.ground && Math.abs(w.man.x - w.bud.x) < 18 && Math.abs(w.man.y - w.bud.y) < 6) {   // a pat on the hood
       w.man.wave = 0; if (Math.abs(w.man.x - w.bud.x) > 1) w.man.face = w.bud.x < w.man.x ? -1 : 1; w.ev = w.ev.filter(e => e.t !== "wave"); w.ev.push({ t: "pat", x: w.bud.x + 5, y: w.bud.y, who: 1 }); this.save.pats++;
     }
-    for (const e of w.ev) { if (e.t === "learned") { this.lessons++; note.lessons++; } if (e.t === "memory" && !this.night) this.shot.room = this.room.name; }
+    for (const e of w.ev) { if (e.t === "here") this.here++; if (e.t === "learned") { this.lessons++; note.lessons++; } if (e.t === "memory" && !this.night) this.shot.room = this.room.name; }
     if (this.room.roof) this.roof(press);
     s.tick(); if (!this.save.settings.shake) s.shake = 0;
     for (const e of w.ev) if (e.t !== "press" && e.t !== "release" || this.roomTime > 2) this.host.sfx(e.t, e.who, (e.x / VW) * 1.2 - 0.6);
@@ -220,6 +220,7 @@ export class Game {
     const w = this.w; this.outLen = this.out = this.room.follow || Math.hypot(w.man.x - w.bud.x, w.man.y - w.bud.y) < 28 ? 44 : 72; this.toast.t = 0; this.talk = null; if (this.out > 44) this.host.sfx("here");
   }
   fell = 0;   // on the last floor they walk on their own: say so when they fell, it looks like a restart
+  here = 0;   // how often they were called over without being shown anything
   lost = 0;   // you fell while showing: that lesson is gone, and it should say so
   slip = 0; talk: { n: number; t: number } | null = null;
   /** Held: time runs backwards at double speed, for both of you, lesson and all. */
@@ -298,7 +299,7 @@ export class Game {
     if (this.night || this.zoneCard || this.out || (this.shot.t && !this.hint)) return;
     const coach = this.roomTime < 60 * 9 || STAY.has(this.room.name) ? COACH[this.room.name]?.(w) : null, late = w.mode !== "go" && (this.stuck > 60 * 60 && this.stuck < 60 * 66 || w.loops > 5 && !this.note().hints && this.stuck % 1200 < 420);
     if (this.room.roof) { if (!this.waved && this.roomTime > 60 * 7) { const s = "[use]", x = Math.round(w.man.x) + 5 - Math.round(richW(s, keys) / 2); rich(fb, s, x, Math.round(w.man.y) - 30 + Math.round(Math.sin(this.t / 20)), keys); } return; }   // they have waved a few times: here is your hand
-    const body = this.hint ? hints[this.hint - 1] : this.fell && this.save.settings.prompts ? "they fell, and you carried them back. press [go] and try again." : this.lost && this.save.settings.prompts ? "you fell. they learned it up to the edge." : this.slip && !coach && this.save.settings.prompts ? "slipped? hold [undo] to rewind." : coach ?? (this.roomTime > 60 * 30 && !w.tape.length && w.mode === "wait" && !CALLS.has(this.room.name) && this.room.needsBuddy !== false ? "your twin only does what you show them. press [watch], do the moves, press [watch]." : late && hints.length ? "stuck? press [hint] for a hint." : null);
+    const body = this.hint ? hints[this.hint - 1] : this.fell && this.save.settings.prompts ? "they fell, and you carried them back. press [go] and try again." : this.lost && this.save.settings.prompts ? "you fell. they learned it up to the edge." : this.slip && !coach && this.save.settings.prompts ? "slipped? hold [undo] to rewind." : coach ?? ((w.frame > 60 * 20 || this.here > 1 && w.frame > 600 || w.deaths > 2) && !w.tape.length && w.mode === "wait" && !CALLS.has(this.room.name) && this.room.needsBuddy !== false ? "your twin only does what you show them. press [watch], do the moves, press [watch]." : late && hints.length ? "stuck? press [hint] for a hint." : null);
     if (this.room.name === "Watch me" && !w.on("a") && w.mode !== "go") { const b = w.buttons[0], x = b.x * 16 + 8, y = b.y * 16 - 14 + Math.round(Math.sin(this.t / 9) * 2); for (let i = 0; i < 6; i++) { fb.rect(x - 7 + i, y + i, 14 - i * 2, 2, INK); } for (let i = 0; i < 5; i++) fb.rect(x - 5 + i, y + i, 10 - i * 2, 1, 0xff7080); }   // the first button of all: this is it
     if (!body) return;
     const head = this.hint ? `hint ${this.hint} of ${hints.length}` : "", foot = this.hint < hints.length ? "[hint] next hint" : "[hint] close";
