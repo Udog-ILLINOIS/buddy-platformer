@@ -235,7 +235,7 @@ export class Game {
       for (const e of w.ev) if (e.t === "light" && !n.lit) { n.lit = true; firefly(n, (this.room as Floor).swarm); const more = NIGHT.three - n.caught; if (n.caught - ((this.room as Floor).swarm ? 3 : 1) < NIGHT.three) this.toast = { t: 150, s: more <= 0 ? "three fireflies: more gifts at the next landing" : `a firefly. ${more === 1 ? "one" : "two"} more, and there are more gifts at the next landing`, star: true }; this.host.sfx("star"); s.burst(e.x, e.y, 14, 0xffe08a, 1.4, -0.01, 34); }
       if (!w.done && !this.slide) {
         if (!burn(n, w, keys & 127)) { this.screen = "nightover"; this.sel = 0; this.overT = 0; this.host.sfx("lampout"); this.host.save(this.save); return; }
-        if (n.kept.length < was) { this.host.sfx("match"); this.toast = { t: 200, s: "the lamp went out. you light it with the last match", star: false }; this.flare = 40; } else if (n.light < NIGHT.full / 4 && n.time % (n.light < NIGHT.full / 8 ? 40 : 60) === 0) this.host.sfx("low");
+        if (n.kept.length < was) { this.host.sfx("match"); this.toast = { t: 300, s: "the lamp went out. you light it with the last match", star: false }; this.flare = 40; } else if (n.light < NIGHT.full / 4 && n.time % (n.light < NIGHT.full / 8 ? 40 : 60) === 0) this.host.sfx("low");
       }
     }
     if (w.done) { if (this.night) { this.outLen = this.out = Math.hypot(w.man.x - w.bud.x, w.man.y - w.bud.y) < 28 ? 30 : 40; if (this.out > 30) this.host.sfx("here"); this.talk = null; } else {   // nobody goes through alone: your twin comes to you first, from wherever they are
