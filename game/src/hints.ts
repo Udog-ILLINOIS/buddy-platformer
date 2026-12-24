@@ -60,7 +60,7 @@ export const COACH: Record<string, (w: World) => string | null> = {
     if (stuck(w) && w.mode !== "go") {
       if (called(w) && w.tape.length >= 100) return CAME;
       if (w.mode === "watch") return w.man.y < 128 ? "hold right against the blue glass for two seconds, then press [watch]." : null;
-      if (w.tape.length < 100) return "climb the planks on the left, up to the blue glass. press [watch] there and hold right: the glass stops you, not them.";
+      if (w.tape.length < 100) return w.man.x > 6 * 16 && w.man.y > 128 ? "you can't break the boards from below. go back to the far left, and climb the planks." : "climb the planks on the left, up to the blue glass. press [watch] there and hold right: the glass stops you, not them.";
       if (w.bud.y > 128) return "they know the walk. first climb up to the blue glass, then press [watch] twice there.";
       return "they are in place. go down and stand on the ledge under the boards, then press [go].";
     }
