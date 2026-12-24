@@ -128,6 +128,10 @@ function dance(n: Rand, hops: number, o: { times?: number; mirror?: boolean; rid
 WHOLE.fly = { name: "They fly", from: 4, hint: "you hold the wind for them. show a long walk first, call them to the wind, then stand on the button and press [go].", make: n => {
   const v = n(15, 16), h = n(3, 5), k = n(8, 9), b = new Grid(n).fill(0, 10, 4, 10, "#").fill(4, 11, 4, 12, "B").row(2, 12, "E").row(6, 12, "P").row(k, 12, "a").fill(v, 12 - h, v + 1, 12, "x").fill(v + 2, 13 - h, 22, 12, "#").row(v + 2, 13 - h, "ooo").row(v + 2, 12 - h, "bbb").fill(v + 5, 1, 22, 12 - h, "#");
   return { b, solution: `6,12 w ${v - 1},12 w w t5 w ${k},12 g . x` }; } };
+WHOLE.stone = { name: "Stepping stone", from: 3, hint: "too far for one jump, but your twin can stand on the amber. show them the jump over the first gap, call them to the next edge, and use their head as a stone.", make: n => {
+  const y = n(8, 11), a = n(3, 4), c = a + 4, d = c + n(3, 4), m = d + 3, z = m + 6, b = new Grid(n).fill(1, y + 1, 22, 13, "#");   // the amber gap is a little easier than the one you show: they never start on the very same pixel
+  for (const [x0, x1] of [[a + 1, a + 3], [d + 1, z - 1]]) b.fill(x0, y + 1, x1, 13, "."); b.fill(m, y + 1, m + 2, y + 1, "o").row(2, y, "P").row(Math.min(22, z + 1), y, "E");
+  return { b, solution: `${a},${y} w ^${c},${y} w ${d},${y} w t5 w g . x` }; } };
 WHOLE.carried = { name: "Carried up", from: 6, hint: "they can walk on the amber, and you can stand on them. show a long walk, call them to the amber's edge, hop on, and stay on when the spring throws you.", make: n => {
   const e = n(10, 11), len = n(4, 5), s = e + len, h = 4, b = new Grid(n).row(3, 12, "P").fill(e + 1, 13, s, 13, "o").fill(e + 1, 1, s - 2, 10, "#").row(s, 12, "S").fill(s + 1, 13 - h, 22, 13, "#").row(21, 12 - h, "E");
   return { b, solution: `${e - 8},12 w ${e},12 w w t5 w J12 t30 g . x` }; } };
@@ -179,9 +183,9 @@ const DANCE = new Set(["again", "lift", "two", "three", "twice", "turned", "ride
 const LAST = KINDS.map(k => k.includes("relay") || k[0] === "again" || BIG.has(k[0]));
 /** Every fifth floor there is a landing. How many ideas each floor of a stretch has: up, a breath, up, the big one last. */
 export const STRETCH = 5;
-const PLAN = [[1, 2, 1, 2, 2], [2, 1, 3, 2, 3], [2, 3, 1, 3, 3], [3, 2, 3, 3, 3]];
+const PLAN = [[1, 1, 1, 2, 2], [2, 1, 3, 2, 3], [2, 3, 1, 3, 3], [3, 2, 3, 3, 3]];
 /** What a player would call the idea of a floor: where the button is, or the trick itself. Not the leg up, that has its own price. */
-const IDEA = KINDS.map(k => new Set(k.filter(x => x !== "/" && x !== "step" && x !== "tall").map(x => DANCE.has(x) && x !== "lift" ? "dance" : x.split("-")[0]))), AGAIN = 4, PLACE = 12;
+const IDEA = KINDS.map(k => new Set(k.filter(x => x !== "/" && x !== "step" && x !== "tall").map(x => DANCE.has(x) && x !== "lift" ? "dance" : x.split("-")[0]))), AGAIN = 10, PLACE = 12;
 const ideasOf = (q: number) => KINDS[q].filter(x => x !== "/").join();
 const plans = new Map<string, number[]>();
 /** A floor's kind, as it is written into the save. */
@@ -202,7 +206,7 @@ function kinds(seed: number, n: number, known: string[] = []): number[] {
     const want = PLAN[Math.min(PLAN.length - 1, Math.floor((i + know.lift) / STRETCH))][i % STRETCH], c = rng(Math.floor(r() * 1e9)); let best = 0, low = Infinity;
     KINDS.forEach((k, q) => {
       const last = i % STRETCH === STRETCH - 1; if (FROM[q] > i + know.lift || (last ? !LAST[q] || (i >= STRETCH && size(k) < 2) : size(k) !== want)) return;
-      let cost = c() * 14 + know.cost(q) + (i >= STRETCH && WHOLE[k[0]] ? -5 : 0) + (parts(q).has("boost") ? 5 : 0) + (k.includes("/") ? 3 : 0) + (parts(q).has("dance") ? 5 : 0) + (!last && LAST[q] ? 6 : 0); list.forEach((o, j) => { if (o === q) cost += 20 + Math.max(0, 100 - 5 * (i - j)); if (o !== q && ideasOf(o) === ideasOf(q)) cost += 10; if (i - j < 10) for (const x of IDEA[q]) if (IDEA[o].has(x)) cost += x === "dance" ? 12 * AGAIN : AGAIN; if (i - j <= 3) for (const x of parts(q)) if (x !== "/" && x !== "gate" && parts(o).has(x)) cost += 4 - (i - j); });
+      let cost = c() * 14 + know.cost(q) + (i >= STRETCH && WHOLE[k[0]] ? -5 : 0) + (parts(q).has("boost") ? 5 : 0) + (k.includes("/") ? 3 : 0) + (parts(q).has("dance") ? 5 : 0) + (!last && LAST[q] ? 6 : 0); list.forEach((o, j) => { if (o === q) cost += 20 + Math.max(0, 100 - 5 * (i - j)); if (o !== q && ideasOf(o) === ideasOf(q)) cost += 10; if (i - j < 10) for (const x of IDEA[q]) if (IDEA[o].has(x)) cost += x === "dance" ? 90 : AGAIN; if (i - j <= 3) for (const x of parts(q)) if (x !== "/" && x !== "gate" && parts(o).has(x)) cost += 4 - (i - j); });
       if (cost < low) { low = cost; best = q; }
     });
     list.push(best);
@@ -219,7 +223,7 @@ export function floor(seed: number, n: number, known: string[] = []): Floor {
 }
 
 /** Seconds the shortest way takes, measured with the solver (tools/measure/night.ts checks it). Chained ideas share their walking. */
-const TIME: Record<string, number> = { step: 3.1, tall: 4.6, ferry: 3.9, relay: 7, after: 5, order: 13, pass: 12, two: 6.4, three: 7.7, twice: 8, turned: 7.4, ride: 7.3, "under-gate": 4.1, "under-bridge": 4.2, "under-wind": 5.2, "under-raft": 6, "flap-raft": 7, "shelf-raft": 6.5, "flap-gate": 5, "flap-bridge": 4.8, "flap-wind": 6, "shelf-gate": 4.3, "shelf-bridge": 4.7, "shelf-wind": 5.3, amber: 4.3, again: 4.7, turns: 7.3, lift: 8.8, fly: 5.5, carried: 4.8, "spring-gate": 5.4, "spring-bridge": 6, "spring-wind": 6.5 };
+const TIME: Record<string, number> = { step: 3.1, tall: 4.6, ferry: 3.9, relay: 7, after: 5, order: 13, pass: 12, two: 6.4, three: 7.7, twice: 8, turned: 7.4, ride: 7.3, "under-gate": 4.1, "under-bridge": 4.2, "under-wind": 5.2, "under-raft": 6, "flap-raft": 7, "shelf-raft": 6.5, "flap-gate": 5, "flap-bridge": 4.8, "flap-wind": 6, "shelf-gate": 4.3, "shelf-bridge": 4.7, "shelf-wind": 5.3, amber: 4.3, again: 4.7, turns: 7.3, lift: 8.8, fly: 5.5, carried: 4.8, stone: 5, "spring-gate": 5.4, "spring-bridge": 6, "spring-wind": 6.5 };
 const parOf = (k: string[]) => k.reduce((s, x) => s + (TIME[x] ?? 3.8), 0) - 2 * (k.length - 1);   // "/" costs 3.8 and saves two joins
 
 /** Somewhere to hang a firefly: within reach from your twin's head, or higher up, only from a jump off their jump. */

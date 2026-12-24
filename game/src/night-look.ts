@@ -51,6 +51,12 @@ export function amberEdges(fb: Fb, w: World, t: number) {
     for (let q = 1; q < 5; q++) { fb.set(x + 9 - q, y + q, 0xffd890); fb.blend(x + 10 - q, y + q, 0xffd890, 0.5); } for (let q = 6; q < 12; q++) fb.rect(x, y + q, 16, 1, 0xffa040, 0.14 - (q - 6) * 0.02);
     const g = (t * 0.7) % 190 - x % 96; if (g > 0 && g < 15) fb.rect(x + Math.floor(g), y + 1, 2, 4, 0xfff6d8, 0.7); }));
 }
+/** Blocks of glass get a bright rim: against the town at night they were nearly gone. */
+export function glassRims(fb: Fb, w: World) {
+  const g = w.level.map;
+  g.forEach((m, r) => [...m].forEach((ch, c) => { if (ch !== "u" && ch !== "o") return; const x = c * 16, y = r * 16 - OY, k: Col = ch === "u" ? 0x9ad8ff : 0xffd080;
+    if (g[r - 1]?.[c] !== ch) fb.rect(x, y, 16, 1, k, 0.9); if (g[r + 1]?.[c] !== ch && r < g.length - 1) fb.rect(x, y + 15, 16, 1, k, 0.45); if (m[c - 1] !== ch) fb.rect(x, y, 1, 16, k, 0.6); if (m[c + 1] !== ch) fb.rect(x + 15, y, 1, 16, k, 0.6); }));
+}
 /** Where something throws you up: small arrows that climb, so a spring and a sleeping vent say what they do. */
 export function upSigns(fb: Fb, w: World, t: number) {
   const g = w.level.map, mark = (x: number, y: number, c: Col, a: number) => { fb.blend(x, y, c, a); for (let q = 1; q < 3; q++) { fb.blend(x - q, y + q, c, a); fb.blend(x + q, y + q, c, a); } };

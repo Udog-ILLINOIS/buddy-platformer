@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { Game, OK, HINT, RESTART, UNDO, type Host } from "../src/game.ts";
-import { floor, STRETCH, type Floor } from "../src/endless.ts";
+import { floor, zoneAt, STRETCH, type Floor } from "../src/endless.ts";
 import { KEEPSAKES, NIGHT, TALES, lit, firefly, newNight, up as climbUp, offer, choose, burn, cap, seedOf, today, type Keep } from "../src/night.ts";
 import { fresh, read } from "../src/save.ts";
 import { wrap } from "../src/scene.ts";
@@ -62,3 +62,4 @@ test("three fireflies between two landings: two gifts, or one and the wind; and 
   }
   const q = newNight(7); firefly(q, true); assert.equal(lit(q), true);
 });
+test("another tower begins in another part of the building", () => { const g = night(); for (let i = 0; i < 40; i++) { const n = g.night!; n.n = i % 12; const was = [zoneAt(n.seed, n.from), zoneAt(n.seed, n.n)]; g.startNight(); assert.ok(!was.includes(g.room.zone)); } });

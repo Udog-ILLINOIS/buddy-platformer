@@ -63,3 +63,10 @@
 | 12-24 05:01 | night | a floor counts as known once seen, not once left | two of the three began climb 2 in the room climb 1 had stopped in, mirrored | never | kept |
 | 12-24 05:01 | night | fireflies say what they are for on the first floor and the first landing; springs and vents show arrows | two of three skipped nearly all: "value unstated"; spring "a tiny unreadable block" | blind round follows | kept |
 | 12-24 05:01 | night | the leg up costs more once known ("becoming a chore", two of three) | 35% of the floors of a second climb | 25%; in a first climb no price helps (40%) | kept |
+| 12-24 05:34 | night | blind round after "a room once seen stays away", three new agents, four of six towers new to every version | first climb 7, 7, 7; third climb wished 6, 6, 5 | against 6, 6, 7 the round before: NO gain | the fixes stay for their own numbers, next: new rooms |
+| 12-24 05:34 | night | "the recording ends by itself" (4 players) | replayed 22 sessions, about 330 recordings | the limit was reached twice, by one player; the rest were miscounted key presses | nothing changed |
+| 12-24 05:34 | night | the same idea twice in ten floors of a second climb ("hold the door" on floors 1 and 4) | commonest idea 2.6 times | 1.9 | kept |
+| 12-24 05:34 | night | the first stretch begins with three single ideas | 41% of the floors need a leg up | 31% | kept |
+| 12-24 05:34 | night | new: Stepping stone (their head in the middle of a pit); four tries with the solver's own sparing jump | 4 to 25 of 40 sizes failed | a person's run and jump as the lesson: 216 of 216 land, 60 of 60 solve in both physics | kept, blind test follows |
+| 12-24 05:34 | night | rims on blue and amber glass ("nearly vanish into the city backdrop"); another tower begins in another part of the building | - | looked at in six rooms | kept |
+| 12-24 05:34 | night | what the shortcut search does not cover | it only calls the twin while you stand | a call in mid-air puts them on amber you fall through; one player found it, "like inventing something" | left in, on purpose |

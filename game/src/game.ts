@@ -3,9 +3,9 @@
 import { Fb, mix, bayer, hash, text, textC, textW } from "./gfx.ts";
 import { hero, HX, HY, type Pose } from "./hero.ts";
 import { ROOMS, ZONES, type Room } from "./levels.ts";
-import { floor, MEMORY, STRETCH, type Floor } from "./endless.ts";
+import { floor, zoneAt, MEMORY, STRETCH, type Floor } from "./endless.ts";
 import { NIGHT, LANDING, TALES, MORNING, newNight, burn, firefly, glow, up as climb, choose, speed, starts, today, seedOf, type Night } from "./night.ts";
-import { amberEdges, moonlight, drawFirefly, drawHud, drawLanding, drawOver, stripWord, upSigns } from "./night-look.ts";
+import { amberEdges, moonlight, drawFirefly, drawHud, drawLanding, drawOver, stripWord, glassRims, upSigns } from "./night-look.ts";
 import { TALK, ROOF, type Line } from "./story.ts";
 import { HINTS, HOW, COACH, STAY, cue } from "./hints.ts";
 import { Scene, VW, VH, LOOKS, paintBack, rich, richW, wrap } from "./scene.ts";
@@ -106,8 +106,10 @@ export class Game {
     this.save.finished = true; this.save.at = "1-1"; this.host.save(this.save);
     this.play("ending", () => { this.screen = "end"; this.endT = 0; this.zone = 5; });
   }
+  /** A tower nobody has seen, that begins in another part of the building than the last one began or ended in. */
+  private elsewhere() { const n = this.night, been = n ? [zoneAt(n.seed, n.from), zoneAt(n.seed, n.n)] : []; let s = 0; do s = Math.floor(Math.random() * 1e9); while (been.includes(zoneAt(s, this.begin))); return s; }
   /** With a date: the same tower for everybody. With a seed: that tower. With neither: one nobody has seen. */
-  startNight(date = "", seed = date ? seedOf(date) : Math.floor(Math.random() * 1e9), from = this.begin, known = date ? [] : [...this.save.solved]) {
+  startNight(date = "", seed = date ? seedOf(date) : this.elsewhere(), from = this.begin, known = date ? [] : [...this.save.solved]) {
     this.best = this.save.best; this.toast.t = 0; const n = this.night = newNight(seed, date, from, known); if (from) this.landing(n); else this.climbTo(n);
   }
   private landing(n: Night, slide = false) { this.enter(LANDING(n.n, n.seed), slide); this.lines = n.n % NIGHT.morning ? TALES[this.save.tales++ % TALES.length] : MORNING; this.talk = { n: 0, t: -50 }; }
@@ -274,7 +276,7 @@ export class Game {
     return fb;
   }
   /** The room at night, without the lamp and the words. */
-  private nightly() { const f = this.beside(); amberEdges(f, this.w, this.t); moonlight(f, this.w); upSigns(f, this.w, this.t); return f; }
+  private nightly() { const f = this.beside(); amberEdges(f, this.w, this.t); moonlight(f, this.w); glassRims(f, this.w); upSigns(f, this.w, this.t); return f; }
   private peek = 0; private peekAt = 0;
   /** Called over, your twin stands exactly where you stand. While you both rest, draw them half a step aside, so nobody seems lost. */
   private beside(): Fb {
