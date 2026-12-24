@@ -120,7 +120,7 @@ export const COACH: Record<string, (w: World) => string | null> = {
   "Right on time": w => {
     if (stuck(w) && w.mode === "watch" && !called(w) || stuck(w) && w.mode === "watch" && w.tape.length < 60) return w.man.y < 150 ? null : w.man.x < 6 * 16 ? "wait until the platform is right beside you, and walk onto it. they learn from your first step on." : w.man.x < 13 * 16 ? "stand still while it carries you. on the other side walk on, until the red gate." : "walk up to the red gate, then press [watch].";
     if (!stuck(w) || w.mode !== "wait") return null;
-    if (w.on("a")) return w.man.y < 150 ? "the red gate is open. go down to the bottom left." : w.man.x < 7 * 16 ? "the red gate is open. wait until the platform is right beside you, and just walk onto it." : null;
+    if (w.on("a")) return w.man.y < 150 ? "the red gate is open. go down to the bottom left: the platform there takes you across to the door." : w.man.x < 7 * 16 ? "the red gate is open. wait until the platform is right beside you, and just walk onto it." : null;
     const ready = w.tape.length >= 60 && w.bud.y < 110 && w.bud.x < 5 * 16 && everHits(w);
     if (ready) return "they know the ride, and they are in the right place. wait until they say 'now!', then press [go].";
     if (w.man.y < 110 && w.man.x > 12 * 16 && w.man.x < 15 * 16) return "the blue glass stops only you. show them this ride: from the top left, press [watch], ride again, and keep holding right against the glass.";

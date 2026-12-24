@@ -280,3 +280,24 @@
 | 12-24 08:31 | rooms | round 60, floors 1 to 3 in one sitting (1 new strong player, agent; final layout of these floors): 16 of 16, 0 hints. Interest: Come in 3, Watch me 4, Leg up 3, Up and over 6, Come up here 5, The top shelf 7; Amber 5, Understudy 8, Ferry 7, Stage door 6, Break a leg 7, Dress rehearsal 5; Wait for me 9 ("best"), Right on time 8, The cookie jar 7, Up the clock 8 | same floors in round 13: 81 calls, all cleared | floor means 4.7, 6.3, 8.0; about 116 calls | the new help did not get in a strong player's way, except the next line |
 | 12-24 08:31 | Break a leg | help is quiet while the boards are breaking | said "press [go] until they break" as they broke (round 60) | - | kept |
 | 12-24 08:38 | rooms | round 61, floor 4 (1 new weak player, agent): 1 of 4, 1 hint: Let go (12 calls); not Headwind, Gusts (clarity 7: "I understood each step"; ran right a moment before the wind came, on the last calls), Kite | rounds 52, 59: 1 of 4; Gusts clarity 2 and 3 | Gusts is now understood, not yet done; Headwind and Kite not even that | floor 4 stays the weak floor for weak players |
+| 12-24 08:43 | rooms | round 62, floor 3 (1 new weak player, agent): 4 of 4, 1 hint in each room: Wait for me (20 calls), Right on time (21), The cookie jar (15), Up the clock (7, interest 8, "best") | rounds 53, 56, 58: 1, 1, 2 of 4; no weak player had ever cleared Right on time or Up the clock | first weak player through floor 3 | gain; one player proves little |
+| 12-24 08:43 | Right on time | "go down to the bottom left: the platform there takes you across to the door" | "go down to the bottom left" alone "pointed the wrong way" (round 62) | - | kept |
+
+## Weak players, room by room, at the end of the night
+
+Counted from the recorded sessions (weak agents only; rooms cleared / rooms played, within about 25 calls). "Earlier" is rounds 21 to 48 over many builds
+(floor 3 without rounds 35 to 40, when it had another room; rounds 39 and 46 left out), "last" is rounds 49 to 62. This table answers the cells above that still say
+"needs new players": where the last column is good, keep; where it isn't, the change did not do enough.
+
+| room | earlier | last | | room | earlier | last |
+|---|---|---|---|---|---|---|
+| Come in to Come up here | 25 / 25 | 5 / 5 | | Wait for me | 4 / 9 | 2 / 5 |
+| The top shelf | 4 / 5 | 0 / 1 (one step from the door) | | Right on time | 0 / 7 | 1 / 5 |
+| Amber | 11 / 13 | 3 / 3 | | The cookie jar | 2 / 7 | 4 / 5 |
+| Understudy | 5 / 8 | 3 / 3 | | Up the clock | 0 / 5 | 1 / 5 |
+| Ferry | 5 / 11 | 3 / 3 | | Let go | 5 / 7 | 3 / 3 |
+| Stage door | 7 / 10 | 3 / 3 | | Headwind | 1 / 5 | 0 / 3 |
+| Break a leg | 2 / 11 | 1 / 3 (new hole: 1 / 1, on call 26) | | Gusts | 0 / 5 | 0 / 3 |
+| Dress rehearsal | 9 / 11 | 3 / 3 | | Kite | 0 / 4 | 0 / 3 |
+
+Floors 5 and 6 were not played by weak players in the last rounds. Strong players cleared every room of the tower in every round.
