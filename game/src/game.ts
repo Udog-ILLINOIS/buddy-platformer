@@ -73,11 +73,13 @@ export class Game {
     return `Twins play notes\n${rows.join("\n")}\nnight best ${this.save.best}, pats ${this.save.pats}`;
   }
   restart() { if (this.past.length) this.note().resets++; const tape = this.w.level.lead ? [] : this.w.tape; this.w = new World(this.room, tape); const t = this.scene; t.enter(this.w); this.host.sfx("back"); }   // the past stays: a reset can be rewound too
+  /** The next tower keeps away from this kind of floor. */
+  private met() { const k = (this.room as Floor).kind; if (k) this.save.solved = [...this.save.solved, k].slice(-MEMORY); }
   private leave() {
     if (this.night) {
       const n = this.night, s = this.save;
       if (n.offer) { choose(n, this.w.man.x > VW / 2 ? 1 : 0); this.host.sfx("star"); this.enter(floor(n.seed, n.n, n.known), true); return; }
-      this.save.solved = [...this.save.solved, (this.room as Floor).kind].slice(-MEMORY); const landing = climb(n, this.room as Floor, this.roomTime);
+      this.met(); const landing = climb(n, this.room as Floor, this.roomTime);
       if (n.n === s.best + 1 && s.best === this.best && this.best) this.toast = { t: 170, s: "higher than ever before", star: true };
       s.best = Math.max(s.best, n.n); if (n.date) s.tonight = { date: n.date, best: s.tonight.date === n.date ? Math.max(s.tonight.best, n.n) : n.n };
       if (landing) this.landing(n, true); else this.enter(floor(n.seed, n.n, n.known), true);
@@ -224,9 +226,9 @@ export class Game {
     for (const e of w.ev) if (e.t !== "press" && e.t !== "release" || this.roomTime > 2) this.host.sfx(e.t, e.who, (e.x / VW) * 1.2 - 0.6);
     if (w.man.ground && Math.abs(w.man.vx) > 1 && this.roomTime % 14 === 0) this.host.sfx("step");
     if (this.night && !this.night.offer) {
-      const n = this.night, was = n.kept.length; for (const e of w.ev) if (e.t === "light" && !n.lit) { n.lit = true; firefly(n, (this.room as Floor).swarm); const more = NIGHT.three - n.caught; if (n.caught - ((this.room as Floor).swarm ? 3 : 1) < NIGHT.three) this.toast = { t: 150, s: more <= 0 ? "three fireflies: both gifts of the next landing are yours" : `a firefly. ${more === 1 ? "one" : "two"} more, and both gifts of the next landing are yours`, star: true }; this.host.sfx("star"); s.burst(e.x, e.y, 14, 0xffe08a, 1.4, -0.01, 34); }
+      const n = this.night, was = n.kept.length; for (const e of w.ev) if (e.t === "light" && !n.lit) { n.lit = true; firefly(n, (this.room as Floor).swarm); const more = NIGHT.three - n.caught; if (n.caught - ((this.room as Floor).swarm ? 3 : 1) < NIGHT.three) this.toast = { t: 150, s: more <= 0 ? "three fireflies: more gifts at the next landing" : `a firefly. ${more === 1 ? "one" : "two"} more, and there are more gifts at the next landing`, star: true }; this.host.sfx("star"); s.burst(e.x, e.y, 14, 0xffe08a, 1.4, -0.01, 34); }
       if (!w.done && !this.slide) {
-        if (!burn(n, w, keys & 127)) { this.screen = "nightover"; this.sel = 0; this.overT = 0; this.host.sfx("lampout"); this.host.save(this.save); return; }
+        if (!burn(n, w, keys & 127)) { this.met(); this.screen = "nightover"; this.sel = 0; this.overT = 0; this.host.sfx("lampout"); this.host.save(this.save); return; }
         if (n.kept.length < was) this.host.sfx("match"); else if (n.light < NIGHT.full / 4 && n.time % (n.light < NIGHT.full / 8 ? 40 : 60) === 0) this.host.sfx("low");
       }
     }
@@ -273,12 +275,12 @@ export class Game {
   }
   /** The room at night, without the lamp and the words. */
   private nightly() { const f = this.beside(); amberEdges(f, this.w, this.t); moonlight(f, this.w); return f; }
-  private peek = 0;
+  private peek = 0; private peekAt = 0;
   /** Called over, your twin stands exactly where you stand. While you both rest, draw them half a step aside, so nobody seems lost. */
   private beside(): Fb {
     const w = this.w, m = w.man, b = w.bud, open = (d: number) => ".PE-".includes(w.level.map[Math.floor((b.y + 7) / 16)]?.[Math.floor((b.x + 5 + d * 13) / 16)] ?? "#");
     const same = m.ground && b.ground && w.mode !== "go" && !w.budDead && !w.dead && Math.abs(m.y - b.y) < 3 && Math.abs(m.x - b.x) < 6 && Math.abs(m.vx) < 0.4, side = open(-m.face) ? -m.face : open(m.face) ? m.face : 0;
-    const want = same ? side * 8 - (b.x - m.x) : 0; this.peek += Math.sign(want - this.peek) * Math.min(1, Math.abs(want - this.peek));
+    const want = same ? side * 8 - (b.x - m.x) : 0; this.peek += Math.sign(want - this.peek) * Math.min(Math.max(0, this.t - this.peekAt), Math.abs(want - this.peek)); this.peekAt = this.t;   // by time, not by pictures drawn
     const x = b.x; b.x += Math.round(this.peek); try { return this.scene.draw(); } finally { b.x = x; }
   }
   private drawPlay() {

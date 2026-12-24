@@ -14,3 +14,6 @@ test("a tower keeps away from what was solved, and stays the same tower for the 
   }
   const all = Array.from({ length: MEMORY + 30 }, (_, n) => floor(3, n % 45).kind); for (let n = 0; n < 45; n++) assert.ok(floor(4, n, all).solution); assert.ok(floor(4, 0, ["not a kind", ""]).solution);
 });
+test("no kind of floor comes twice in twelve floors, in a first climb or a later one", () => {
+  for (let s = 1; s < 25; s++) { const K: string[] = []; for (let c = 0; c < 4; c++) { const known = [...K], F = Array.from({ length: 12 }, (_, n) => floor(s * 4 + c, n, known).kind); assert.equal(new Set(F).size, 12, `climb ${c + 1} of ${s}: ${F}`); K.push(...F); } }
+});

@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { Game, OK, HINT, RESTART, UNDO, type Host } from "../src/game.ts";
 import { floor, STRETCH, type Floor } from "../src/endless.ts";
-import { KEEPSAKES, NIGHT, TALES, both, firefly, newNight, up as climbUp, offer, choose, burn, cap, seedOf, today, type Keep } from "../src/night.ts";
+import { KEEPSAKES, NIGHT, TALES, lit, firefly, newNight, up as climbUp, offer, choose, burn, cap, seedOf, today, type Keep } from "../src/night.ts";
 import { fresh, read } from "../src/save.ts";
 import { wrap } from "../src/scene.ts";
 import { textW } from "../src/gfx.ts";
@@ -54,8 +54,11 @@ test("solved floors are remembered for the next tower, never for tonight's, and 
   g.startNight("2026-12-24"); assert.deepEqual(g.night!.known, []);
   assert.deepEqual(read('{"best":7}').solved, []); assert.deepEqual(read('{"solved":[1,"amber",null]}').solved, ["amber"]); assert.deepEqual(read('{"solved":"x"}').solved, []);
 });
-test("three fireflies between two landings bring both gifts, and the count begins again", () => {
-  const t = newNight(7); assert.equal(both(t), false); t.n = 4; firefly(t); firefly(t); assert.equal(both(t), false); firefly(t); assert.equal(both(t), true);
-  assert.equal(climbUp(t, floor(7, 4), 600), true); assert.ok(t.offer && !t.offer.includes("dare")); const [a, b] = t.offer!; choose(t, 0); assert.deepEqual([...t.kept].sort(), [a, b].sort()); assert.equal(t.caught, 0); assert.equal(both(t), false);
-  const q = newNight(7); firefly(q, true); assert.equal(both(q), true);
+test("three fireflies between two landings: two gifts, or one and the wind; and the count begins again", () => {
+  for (const wind of [false, true]) {
+    const t = newNight(7); t.n = 4; firefly(t); firefly(t); assert.equal(lit(t), false); firefly(t); assert.equal(lit(t), true);
+    assert.equal(climbUp(t, floor(7, 4), 600), true); const o = t.offer!, x = t.extra!, gift = o.find(k => k !== "dare")!; assert.ok(o.includes("dare") && x && !o.includes(x));
+    choose(t, o.indexOf(wind ? "dare" : gift) as 0 | 1); assert.deepEqual([...t.kept].sort(), (wind ? [gift] : [gift, x]).sort()); assert.equal(t.windy, wind ? STRETCH : 0); assert.equal(t.caught, 0); assert.equal(t.extra, null);
+  }
+  const q = newNight(7); firefly(q, true); assert.equal(lit(q), true);
 });

@@ -202,7 +202,7 @@ function kinds(seed: number, n: number, known: string[] = []): number[] {
     const want = PLAN[Math.min(PLAN.length - 1, Math.floor((i + know.lift) / STRETCH))][i % STRETCH], c = rng(Math.floor(r() * 1e9)); let best = 0, low = Infinity;
     KINDS.forEach((k, q) => {
       const last = i % STRETCH === STRETCH - 1; if (FROM[q] > i + know.lift || (last ? !LAST[q] || (i >= STRETCH && size(k) < 2) : size(k) !== want)) return;
-      let cost = c() * 14 + know.cost(q) + (i >= STRETCH && WHOLE[k[0]] ? -5 : 0) + (parts(q).has("boost") ? 5 : 0) + (k.includes("/") ? 3 : 0) + (parts(q).has("dance") ? 5 : 0) + (!last && LAST[q] ? 6 : 0); list.forEach((o, j) => { if (o === q) cost += DANCE.has(k[0]) && k[0] !== "lift" ? 14 : 20; if (o !== q && ideasOf(o) === ideasOf(q)) cost += 10; if (i - j < 10) for (const x of IDEA[q]) if (IDEA[o].has(x)) cost += x === "dance" ? 12 * AGAIN : AGAIN; if (i - j <= 3) for (const x of parts(q)) if (x !== "/" && x !== "gate" && parts(o).has(x)) cost += 4 - (i - j); });
+      let cost = c() * 14 + know.cost(q) + (i >= STRETCH && WHOLE[k[0]] ? -5 : 0) + (parts(q).has("boost") ? 5 : 0) + (k.includes("/") ? 3 : 0) + (parts(q).has("dance") ? 5 : 0) + (!last && LAST[q] ? 6 : 0); list.forEach((o, j) => { if (o === q) cost += 20 + Math.max(0, 100 - 5 * (i - j)); if (o !== q && ideasOf(o) === ideasOf(q)) cost += 10; if (i - j < 10) for (const x of IDEA[q]) if (IDEA[o].has(x)) cost += x === "dance" ? 12 * AGAIN : AGAIN; if (i - j <= 3) for (const x of parts(q)) if (x !== "/" && x !== "gate" && parts(o).has(x)) cost += 4 - (i - j); });
       if (cost < low) { low = cost; best = q; }
     });
     list.push(best);

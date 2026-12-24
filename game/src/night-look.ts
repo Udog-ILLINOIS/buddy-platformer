@@ -69,11 +69,14 @@ export function drawHud(fb: Fb, n: Night, w: World, t: number, landing: boolean,
 }
 export function drawLanding(fb: Fb, n: Night, w: World, t: number, keys: HudKeys) {
   const s = n.n % NIGHT.morning === 0 ? "morning. you climbed all night." : `${n.n} floors up. ${NIGHT.morning - n.n % NIGHT.morning} more to the morning.`;
-  textC(fb, s, VW / 2, 22, n.n % NIGHT.morning ? PAPER : 0xffe0a0, 1, INK); const all = both(n); textC(fb, n.windy < 0 ? "you braved the wind: both are yours, take either door." : all ? "three fireflies light both doors: both are yours." : n.caught ? `${n.caught === 1 ? "one firefly" : "two fireflies"}. three would light both doors. choose one.` : "the lamp gets some light here. choose a door.", VW / 2, 34, all ? GOLD : DIM, 1, INK);
-  const h = 40 + 10 * Math.max(0, ...(n.offer ?? []).map(k => wrap(KEEPSAKES[k].does, 118, keys).length));
+  textC(fb, s, VW / 2, 22, n.n % NIGHT.morning ? PAPER : 0xffe0a0, 1, INK); const all = both(n); textC(fb, n.windy < 0 ? "you braved the wind: all three are yours, take either door." : n.extra ? "three fireflies: a gift is yours, whichever door you take." : n.caught ? `${n.caught === 1 ? "one firefly" : "two fireflies"}. three bring a gift behind each door. choose one.` : "the lamp gets some light here. choose a door.", VW / 2, 34, all || n.extra ? GOLD : DIM, 1, INK);
+  const gift = n.offer?.find(k => k !== "dare"), says = (k: Keep) => n.extra && gift && k === "dare" ? `${KEEPSAKES[gift].name} now, and a faster lamp. five floors up, three more and a full lamp` : KEEPSAKES[k].does;
+  const two = n.extra && gift ? [gift, n.extra].map(k => ({ k, ls: wrap(KEEPSAKES[k].does, 118, keys) })) : null;   // the calm door, with two gifts behind it
+  const h = Math.max(two ? 8 + two.reduce((a, q) => a + 14 + 9 * q.ls.length, 0) : 0, 40 + 10 * Math.max(0, ...(n.offer ?? []).filter(k => !two || k !== gift).map(k => wrap(says(k), 118, keys).length)));
   n.offer?.forEach((k, i) => {
-    const cx = i ? VW - 76 : 76, near = i ? w.man.x > 280 : w.man.x < 104, o = KEEPSAKES[k], ls = wrap(o.does, 118, keys);
+    const cx = i ? VW - 76 : 76, near = i ? w.man.x > 280 : w.man.x < 104, o = KEEPSAKES[k], ls = wrap(says(k), 118, keys);
     fb.rect(cx - 66, 48, 132, h, INK, 0.86); fb.frame(cx - 65, 49, 130, h - 2, near || all ? GOLD : 0x6f4a46);
+    if (two && k !== "dare" && k === gift) { let y = 53; for (const q of two) { const m = KEEPSAKES[q.k].name; icon(fb, q.k, Math.round(cx - textW(m) / 2) - 8, y, 1); textC(fb, m, cx + 6, y + 1, near ? GOLD : PAPER); q.ls.forEach((l, j) => textC(fb, l, cx, y + 12 + j * 9, 0xc8b8c0)); y += 14 + 9 * q.ls.length; } return; }
     icon(fb, k, cx - 9, 53 + Math.round(Math.sin(t / 20 + i * 2)), 2); textC(fb, o.name, cx, 76, near ? GOLD : PAPER); ls.forEach((l, j) => textC(fb, l, cx, 87 + j * 10, 0xc8b8c0));
   });
 }

@@ -5,7 +5,7 @@ import { readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { Worker, isMainThread, parentPort, workerData } from "node:worker_threads";
 import { floor, KINDS, STRETCH } from "../../src/endless.ts";
-import { NIGHT, KEEPSAKES, newNight, cap, add, glow, offer, choose, type Keep } from "../../src/night.ts";
+import { NIGHT, KEEPSAKES, newNight, cap, add, glow, land, choose, type Keep } from "../../src/night.ts";
 import { World } from "../../src/sim.ts";
 import { soloable } from "../../test/solver.ts";
 import { Climber as Player, lazy } from "../../test/endless-player.ts";
@@ -55,7 +55,7 @@ function climb(c: Climber, F: Facts[], r: () => number, way: Way = { fly: "sensi
     if (burnt >= t.light) { const m = t.kept.indexOf("matches"); if (m >= 0 && burnt < t.light + Q) { t.kept.splice(m, 1); t.light += Q; } else { low += Math.min(t.light, Q); break; } }
     if (!onset && t.light - burnt < cap(t) / 2) onset = t.n + 1; low += Math.max(0, Math.min(burnt, Q - (t.light - burnt))); tense += t.light - burnt < Q ? 1 : 0; t.light -= burnt;
     t.n++; if (t.windy > 0 && !--t.windy) t.windy = -1; add(t, NIGHT.door); if (t.n % STRETCH === 0) add(t, cap(t) * NIGHT.rest); if (has("shoes") && s < f.par * 1.7) add(t, 6 * 60);
-    if (t.n % STRETCH === 0 && t.n < F.length) { t.offer = offer(t); dec++; if (way.keep && (way.low === undefined ? t.n === STRETCH : t.n >= 2 * STRETCH && !did && t.light < cap(t) * 0.75)) { did = true; t.offer = [way.keep, way.keep]; choose(t, 0); } else choose(t, r() < 0.5 ? 0 : 1); time += 6; }
+    if (t.n % STRETCH === 0 && t.n < F.length) { land(t); dec++; if (way.keep && (way.low === undefined ? t.n === STRETCH : t.n >= 2 * STRETCH && !did && t.light < cap(t) * 0.75)) { did = true; t.offer = [way.keep, way.keep]; choose(t, 0); } else { const d = t.offer!.indexOf("dare"); choose(t, d >= 0 ? (t.light > cap(t) * 0.75 ? d : 1 - d) as 0 | 1 : r() < 0.5 ? 0 : 1); } time += 6; }
   }
   return { n: t.n, t: time * 60, low, dec, tense, did, onset: onset || t.n + 1 };
 }
