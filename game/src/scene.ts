@@ -13,7 +13,7 @@ interface Look {
 export const LOOKS: Look[] = [
   { sky: [0x33222f, 0x54363a], wall: 0x3a2530, wallHi: 0x4b303a, wallSh: 0x2a1a25, lip: 0xb87a4a, lipHi: 0xe3a866, wood: 0xc08850, far: 0x5f3e40, far2: 0x6f4a46, dark: 0.3, tint: 0xffe2c0, lamp: 0xffc070, mote: 0xffd9a0, kind: "dust" },
   { sky: [0x2b1526, 0x4a1f30], wall: 0x33192b, wallHi: 0x45233a, wallSh: 0x231020, lip: 0xc05a58, lipHi: 0xf08a72, wood: 0xc98a58, far: 0x5c2436, far2: 0x74303c, dark: 0.3, tint: 0xffd8d0, lamp: 0xffb080, mote: 0xffc0a0, kind: "dust" },
-  { sky: [0x12292e, 0x1f4644], wall: 0x17303a, wallHi: 0x21424b, wallSh: 0x0f222b, lip: 0x4fa08a, lipHi: 0x8fdcb0, wood: 0xb8965a, far: 0x24504e, far2: 0x2e625a, dark: 0.28, tint: 0xd0ffe8, lamp: 0xa0ffd0, mote: 0xffd080, kind: "ember" },
+  { sky: [0x12292e, 0x1f4644], wall: 0x17303a, wallHi: 0x21424b, wallSh: 0x0f222b, lip: 0x4fa08a, lipHi: 0x8fdcb0, wood: 0x93a184, far: 0x24504e, far2: 0x2e625a, dark: 0.28, tint: 0xd0ffe8, lamp: 0xa0ffd0, mote: 0xffd080, kind: "ember" },
   { sky: [0x4a7fa6, 0xf0c8a0], wall: 0x4a3f5c, wallHi: 0x5d506e, wallSh: 0x382f49, lip: 0x7bbf6a, lipHi: 0xc4ea88, wood: 0xb07848, far: 0x7fa8bc, far2: 0xa8bfc0, dark: 0.06, tint: 0xffffff, lamp: 0xfff0c0, mote: 0xffffff, kind: "leaf" },
   { sky: [0x1d1838, 0x3c2f63], wall: 0x2a2350, wallHi: 0x3a3168, wallSh: 0x1c173a, lip: 0x9a86e0, lipHi: 0xd8ccff, wood: 0xb08a90, far: 0x40356e, far2: 0x54488a, dark: 0.28, tint: 0xe0d8ff, lamp: 0xc8b8ff, mote: 0xd8ccff, kind: "spark" },
   { sky: [0x0d1030, 0xd87a70], wall: 0x231f42, wallHi: 0x332c58, wallSh: 0x171431, lip: 0xc8a0b8, lipHi: 0xffe0d0, wood: 0x8a6a80, far: 0x3a2c56, far2: 0x563a62, dark: 0.12, tint: 0xffe8e8, lamp: 0xffd0a0, mote: 0xffffff, kind: "star" },
@@ -197,7 +197,8 @@ export class Scene {
           fb.rect(x, y, T, T, col, 0.2); if (w.cell(c - 1, r) !== ch) fb.rect(x, y, 1, T, col, 0.45); if (w.cell(c + 1, r) !== ch) fb.rect(x + 15, y, 1, T, col, 0.45);
           for (let q = 0; q < 4; q++) { const v = 1.4 + ((c * 7 + q * 5) % 4) * 0.4, sx = x + 2 + q * 4; for (let py = 0; py < T; py++) { const k = ((r * T + py + t * v + hash(c, q) * 48) % 48 + 48) % 48; if (k < 14) fb.blend(sx, y + py, 0xffffff, 0.95 - k * 0.06); } }
         }
-        if (low && w.cell(c, r + 1) === "#") { fb.rect(x + 1, y + 13, 14, 3, INK); for (let q = 0; q < 4; q++) fb.rect(x + 2 + q * 3 + (q > 1 ? 1 : 0), y + 14, 2, 1, on ? col : mix(col, INK, 0.55)); if (ch !== "w") pips(fb, x + 8, y + 10, ch === "x" ? "a" : "b"); }
+        else { if (w.cell(c - 1, r) !== ch) fb.rect(x, y, 1, T, col, 0.22); if (w.cell(c + 1, r) !== ch) fb.rect(x + 15, y, 1, T, col, 0.22); }   // where it would blow, in the colour of its button
+        if (low && w.cell(c, r + 1) === "#") { fb.rect(x + 1, y + 13, 14, 3, INK); for (let q = 0; q < 4; q++) fb.rect(x + 2 + q * 3 + (q > 1 ? 1 : 0), y + 14, 2, 1, on ? col : mix(col, INK, 0.2)); if (ch !== "w") pips(fb, x + 8, y + 10, ch === "x" ? "a" : "b"); }
       } else if (ch === "S") {
         fb.rect(x + 2, y + 13, 12, 3, mix(L.wood, INK, 0.5)); for (let q = 0; q < 3; q++) fb.rect(x + 4, y + 10 + q, 8, 1, q % 2 ? 0x807890 : 0xd0c8e0); fb.rect(x + 2, y + 8, 12, 2, 0xf07068);
       } else if (ch === "^") {

@@ -56,7 +56,7 @@ export class Game {
     const old = slide ? this.snapshot() : null;
     this.room = room; this.w = new World(room); this.scene.enter(this.w);
     this.slide = old ? { old, t: 0 } : null;
-    this.screen = "play"; this.roomTime = 0; this.waved = 0; this.stuck = 0; this.hint = 0; this.past = []; this.rewinding = 0; this.lessons = 0; this.out = 0; this.slip = 0; this.talk = !this.night && TALK[room.name] && this.save.cleared[room.id] === undefined ? { n: 0, t: -40 } : null; this.shot.t = 0; this.zone = room.zone; this.card = 150;
+    this.screen = "play"; this.roomTime = 0; this.waved = 0; this.stuck = 0; this.hint = 0; this.past = []; this.rewinding = 0; this.lessons = 0; this.out = 0; this.slip = 0; this.talk = !this.night && TALK[room.name] && this.save.cleared[room.id] === undefined ? { n: 0, t: -40 } : null; this.shot = { t: 0, room: "" }; this.zone = room.zone; this.card = 150;
     this.zoneCard = !this.night && room.id.endsWith("-1") && room.zone >= 0 ? 290 : 0;
     if (!this.night) { this.save.at = room.id; this.host.save(this.save); }
     this.syncKeys();
@@ -178,12 +178,13 @@ export class Game {
     if (this.out) {   // through the door: he hops, you go in
       this.w.ev = []; this.scene.out = 1 - --this.out / this.outLen; this.scene.tick(); if (!this.out) this.leave(); return;
     }
+    if (this.shot.t) { this.shot.t--; this.scene.tick(); if (this.shot.t < 360 && press & (JUMP | OK) && this.shot.t > 24) this.shot.t = 24; if (!this.shot.t) { this.shot.room = ""; this.depart(); } return; }
     if (press & PAUSE) { this.screen = "pause"; this.sel = 0; this.host.sfx("menu"); return; }
     if ((press & RESTART) && !this.night) { this.restart(); return; }
     if ((press & RESTART) && this.night) { this.restart(); }
     if (press & HINT && !this.night) { this.hint = (this.hint + 1) % ((HINTS[this.room.name]?.length ?? 0) + 1); if (this.hint) this.note().hints++; this.host.sfx("menu"); }
     if (this.talk && !this.zoneCard && !(keys & UNDO)) { const l = TALK[this.room.name]; if (++this.talk.t > 60 + l[this.talk.n][1].length * 4) { this.talk.t = -14; if (++this.talk.n >= l.length) this.talk = null; } }
-    if (this.toast.t) this.toast.t--; if (this.shot.t) this.shot.t = this.w.got ? this.shot.t - 1 : 0;
+    if (this.toast.t) this.toast.t--; if (!this.w.got) this.shot.room = "";
     if (keys & UNDO && !this.room.roof && (!this.waved)) { this.rewind(keys, press); return; }
     if (this.rewinding) { this.rewinding = 0; this.w.man.prev = keys & 127; }
     if (this.roomTime % 2 === 0) { this.past.push({ w: this.w.clone(), lessons: this.lessons }); if (this.past.length > 900) this.past.shift(); }
@@ -199,7 +200,7 @@ export class Game {
     if (press & USE && !this.room.roof && w.mode !== "watch" && w.mode !== "go" && !w.dead && !w.budDead && w.man.ground && Math.abs(w.man.x - w.bud.x) < 18 && Math.abs(w.man.y - w.bud.y) < 6) {   // a pat on the hood
       w.man.wave = 0; if (Math.abs(w.man.x - w.bud.x) > 1) w.man.face = w.bud.x < w.man.x ? -1 : 1; w.ev = w.ev.filter(e => e.t !== "wave"); w.ev.push({ t: "pat", x: w.bud.x + 5, y: w.bud.y, who: 1 }); this.save.pats++;
     }
-    for (const e of w.ev) { if (e.t === "learned") { this.lessons++; note.lessons++; } if (e.t === "memory" && !this.night) this.shot = { t: 320, room: this.room.name }; }
+    for (const e of w.ev) { if (e.t === "learned") { this.lessons++; note.lessons++; } if (e.t === "memory" && !this.night) this.shot.room = this.room.name; }
     if (this.room.roof) this.roof(press);
     s.tick(); if (!this.save.settings.shake) s.shake = 0;
     for (const e of w.ev) if (e.t !== "press" && e.t !== "release" || this.roomTime > 2) this.host.sfx(e.t, e.who, (e.x / VW) * 1.2 - 0.6);
@@ -208,8 +209,12 @@ export class Game {
       this.night.light--;
       if (this.night.light <= 0) { this.screen = "nightover"; this.sel = 0; this.host.sfx("die"); this.host.save(this.save); return; }
     }
-    if (w.done) { if (this.night) this.leave(); else {   // nobody goes through alone: your twin comes to you first, from wherever they are
-      this.outLen = this.out = this.room.follow || Math.hypot(w.man.x - w.bud.x, w.man.y - w.bud.y) < 28 ? 44 : 72; this.toast.t = 0; this.talk = null; if (this.out > 44) this.host.sfx("here"); } }
+    if (w.done && this.shot.room && !this.night) { this.shot.t = 420; return; }   // at the door you look at the photo together, out of the way of the climbing
+    if (w.done) { if (this.night) this.leave(); else this.depart(); }
+  }
+  /** Nobody goes through alone: your twin comes to you first, from wherever they are. */
+  private depart() {
+    const w = this.w; this.outLen = this.out = this.room.follow || Math.hypot(w.man.x - w.bud.x, w.man.y - w.bud.y) < 28 ? 44 : 72; this.toast.t = 0; this.talk = null; if (this.out > 44) this.host.sfx("here");
   }
   slip = 0; talk: { n: number; t: number } | null = null;
   /** Held: time runs backwards at double speed, for both of you, lesson and all. */
@@ -292,10 +297,23 @@ export class Game {
     if (!body) return;
     const head = this.hint ? `hint ${this.hint} of ${hints.length}` : "", foot = this.hint < hints.length ? "[hint] next hint" : "[hint] close";
     const lines = wrap(body, 270, keys), wd = Math.max(...lines.map(l => richW(l, keys)), head ? 150 : 0) + 16, h = lines.length * 13 + 5 + (head ? 13 : 0);
-    const x = Math.round((VW - wd) / 2), y = w.man.y < 96 ? VH - 20 - h : 28;   // out of your way
+    const [x, y] = this.spot(body, wd, h);
     fb.rect(x, y, wd, h, INK, 0.88); fb.frame(x + 1, y + 1, wd - 2, h - 2, head ? 0xffc070 : 0x6f4a46);
     if (head) { text(fb, head, x + 8, y + 6, 0xffc070); rich(fb, foot, x + wd - 8 - richW(foot, keys), y + 6, keys, DIM); }
     lines.forEach((l, i) => rich(fb, l, x + 8, y + 6 + (head ? 13 : 0) + i * 13, keys));
+  }
+  private box = { s: "", x: 0, y: 0 };
+  /** Where a box of words hides the least: not the door, the buttons or either twin. It stays there while the words stay. */
+  private spot(s: string, wd: number, h: number): [number, number] {
+    const w = this.w, m = 10, key = this.room.id + s;
+    const cost = (x: number, y: number) => {
+      const on = (cx: number, cy: number) => cx > x - m && cx < x + wd + m && cy > y - m && cy < y + h + m; let c = 0;
+      w.grid.forEach((row, j) => row.forEach((ch, i) => { if (on(i * 16 + 8, j * 16 + 4)) c += ch === "E" ? 9 : "abd*mS".includes(ch) ? 5 : "ABD=-ouic".includes(ch) ? 1 : ch === "#" ? 0.2 : 0; }));
+      for (const b of [w.man, w.bud]) if (on(b.x + 5, b.y + 3)) c += 12; return c;
+    };
+    if (this.box.s === key && cost(this.box.x, this.box.y) < 12) return [this.box.x, this.box.y];
+    let best = Infinity; for (const y of [28, 64, VH - 20 - h]) for (const x of [Math.round((VW - wd) / 2), 18, VW - 18 - wd]) { const c = cost(x, y) + (y > 28 ? 1.5 : 0); if (c < best - 0.01) { best = c; this.box = { s: key, x, y }; } }
+    return [this.box.x, this.box.y];
   }
   private drawHow() {
     const fb = this.fb, keys = this.scene.keys, x = 34, w = VW - 68;
@@ -313,7 +331,7 @@ export class Game {
   /** A memory, just found: it slides in, stays long enough to read, and goes. */
   private drawShot() {
     const fb = this.fb, p = PHOTOS.find(x => x.room === this.shot.room); if (!p) return;
-    const t = 320 - this.shot.t, e = Math.min(1, t / 24, this.shot.t / 24), k = 1 - (1 - e) ** 3, x = this.w.man.x > VW / 2 ? 22 : VW - PW - 22, y = Math.round(-PH - 30 + k * (PH + 62));
+    const t = 420 - this.shot.t, e = Math.min(1, t / 24, this.shot.t / 24), k = 1 - (1 - e) ** 3, x = Math.round((VW - PW) / 2), y = Math.round(-PH - 30 + k * (PH + 80));
     const ls = wrap(p.line, PW + 20, this.scene.keys), h = ls.length * 9 + 6; fb.rect(x - 12, y + PH + 12, PW + 24, h, INK, 0.88); ls.forEach((l, i) => textC(fb, l, x + PW / 2, y + PH + 16 + i * 9, PAPER)); print(fb, p.room, x, y);
   }
   /** The album, one page at a time. */

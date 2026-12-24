@@ -27,12 +27,12 @@ export const COACH: Record<string, (w: World) => string | null> = {
     if (!w.tape.length) return "press [watch]. your twin comes to you and watches what you do.";
     return w.loops ? "your twin missed the button. show them again: start left of it, end on it." : w.on("a") ? "now they know that walk. go and stand at the red gate, then press [go]." : "press [go]. they walk as you did.";
   },
+  "Come along": w => w.on("b") && w.on("a") ? "your twin hears you from anywhere. press [watch] twice." : null,
   "Leg up": w => w.mode === "watch" ? "stand still and press [watch] again." : w.bud.x > 180 && w.bud.x > 0 ? "now jump on their head, and from there up the wall." : "too high for one jump. stand by the wall and press [watch] twice to call your twin.",
   "Amber": () => "only your twin can stand on amber glass. you fall through it.",
   "Thin ice": w => w.bud.y > w.man.y + 20 ? "blue glass is the opposite of amber: it holds you, but not your twin." : null,
-  "Again": () => "they start from wherever they stopped, so you can press [go] again and again.",
   "Lift off": () => "step into the wind. it lifts you and holds you. press [jump] to leap off.",
-  "Hold the wind": () => "this wind blows only while someone stands on the button with the same dots.",
+  "Let go": () => "this wind blows only while someone stands on the button.",
   "It used to be here": () => "they know the way, but the tower has changed. help them through.",
   "Keep up": w => w.loops ? null : "hidden floor that breaks after a moment. press [go]. watch first, or stay close behind them!",
   "The copying game": () => "in this glass your twin does what you do at the same moment, the other way round.",
@@ -41,13 +41,13 @@ export const COACH: Record<string, (w: World) => string | null> = {
 };
 
 /** Rooms whose line follows what you do. The others are gone after a few seconds. */
-export const STAY = new Set(["Thin ice", "Watch me", "Leg up", "Do as they do", "Keep up"]);
+export const STAY = new Set(["Come along", "Thin ice", "Watch me", "Leg up", "Do as they do", "Keep up"]);
 
 export const HINTS: Record<string, string[]> = {
-  "Come in": ["jump up the platforms: right first, then back left to the doorway."],
+  "Come in": ["hold [move] to run and [jump] to jump. up the steps, to the doorway on the right."],
   "Watch me": ["someone has to stay on the button while you go through the door.", "stand left of the button. press [watch], walk onto the button, press [watch] again.", "walk to the door and press [go]. when your twin is on the button, go through."],
   "Leg up": ["your twin's head is a step.", "stand next to the wall. press [watch] twice without moving. step away, jump on their head, then jump up."],
-  "Up and over": ["your twin can make the whole trip if you show them the whole trip.", "start at the far left: press [watch], cross the spikes, stop on the button, press [watch] again.", "drop down to the door on the right and press [go]."],
+  "Up and over": ["your twin can make the whole trip if you show them the whole trip.", "start at the far left: press [watch], cross the spikes, stop on the button, press [watch] again.", "drop off the right side of the ledge, stand at the red gate and press [go]."],
   "Come up here": ["your twin can reach the button only from up here, and you can't lift them. but they come when you call.", "climb first: their head is your step. then stand up there and press [watch] twice.", "up there, press [watch], walk right onto the button, [watch]. press [go], then run left and drop through the door."],
   "Operator": ["the lift goes up only while someone stands on the button, and comes back down after.", "press [watch] left of the button, walk onto it, press [watch]. now they can be the operator.", "stand on the lift first, then press [go]. at the top, jump off to the right."],
   "Two is taller": ["one jump from their head is not enough. what if they jump too?", "next to the wall, show them one high jump: [watch], hold [jump], land, [watch].", "stand on their head and press [go]. jump again at the top of their jump."],
@@ -64,7 +64,6 @@ export const HINTS: Record<string, string[]> = {
   "Stand still": ["they need a step to get up there, and there is none. what about you?", "on the left, show them the whole climb: [watch], onto the block, onto the ledge, [watch].", "call them on the right, as far from the amber as you started from the wooden ledge. then stand where the block would be and press [go]."],
   "Elevator": ["the amber steps zigzag like the wooden ones. ride them up.", "press [watch] before the wooden steps, climb right and then left, press [watch].", "call them with [watch] twice before the amber steps. stand on their head and press [go], twice."],
   "Lift off": ["the wind carries you up and holds you at the top. you can jump off it.", "ride the first wind onto the ledge. run right and jump into the second wind, float up, then jump to the doorway."],
-  "Hold the wind": ["your twin can hold the button while you fly.", "press [watch] left of the button, walk onto it, press [watch]. press [go] and step into the wind."],
   "Let go": ["with the wind blowing you can't get down to the door. without it you can't get over the wall.", "let them hold the wind until you are over the wall.", "then make them leave the button: press [go] again, or call them. you will fall to the door."],
   "Same walk, other sky": ["you can't get to that wind, but your twin can walk through blue glass. what happens to a long walk right when there is wind in the way?", "press [watch] near the door, run right, and keep pushing against the glass for about two seconds. press [watch].", "at the glass press [watch] twice, then [go]. they walk into the wind, float up and land on the button."],
   "Up you go": ["first they lift you, then you lift them. one short walk does all of their part.", "show them the walk from the start onto the button and press [go]. float up on the left.", "stand on the upper button and press [go]: they walk into their wind. when they float at the top press [go] once more. they step onto the last button."],

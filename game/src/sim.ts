@@ -14,7 +14,7 @@ export const PH = {
   jump: 4.25, up: 0.21875, down: 0.28125, hang: 0.125, maxFall: 4.5,
   spring: 6.5, coyote: 6, buffer: 7, w: 10, h: 14,
   tapeMax: 720, gateHold: 12, crumble: 32, crumbleSlow: 70, regrow: 150,
-  wind: 0.53125, windMax: 2.5, hover: 4, mirror: 14,
+  wind: 0.53125, windMax: 2.5, hover: 4, mirror: 14, lip: 3,
 };
 
 export interface Plat { x: number; y: number; w: number; dx: number; dy: number; period: number; sig?: string }
@@ -167,6 +167,7 @@ export class World {
     if (!dx) return 0;
     const x0 = b.x;
     let nx = b.x + dx;
+    if (!b.ground && b.vy >= 0 && dx && this.hits(b, nx, b.y) && !this.hits(b, nx, b.y - PH.lip)) while (this.hits(b, nx, b.y)) b.y -= 1 / 64;   // the same for a solid corner
     if (this.hits(b, nx, b.y)) {
       nx = dx > 0 ? Math.floor((nx + b.w - 1 / 64) / T) * T - b.w : (Math.floor(nx / T) + 1) * T;
       if ((dx > 0 && nx < x0) || (dx < 0 && nx > x0) || this.hits(b, nx, b.y)) nx = x0;
@@ -268,7 +269,8 @@ export class World {
     if (b.vy < 0) { this.moveUp(b, b.vy); b.ground = false; b.on = -2; }
     else {
       const feet = b.y + b.h;
-      const hit = this.floorUnder(b, feet, feet + b.vy);
+      let hit = this.floorUnder(b, feet - PH.lip, feet + b.vy);   // toes just under the edge still make it
+      if (hit && hit[0] < feet && this.hits(b, b.x, hit[0] - b.h)) hit = this.floorUnder(b, feet, feet + b.vy);
       if (hit) {
         b.y = hit[0] - b.h; b.vy = 0; b.ground = true; b.on = hit[1];
         if (!was) this.emit("land", b.x + b.w / 2, b.y + b.h, b.id, vy0 > 3 ? "hard" : "soft");

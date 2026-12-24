@@ -22,7 +22,7 @@ test("start to ending, through the real menus", () => {
   for (const r of ROOMS.slice(0, -1)) {
     assert.equal(g.room.id, r.id);
     const log = new Player(r).play(r.solution).log;
-    for (let guard = 0; g.room === r && guard < log.length + 160; guard++) g.tick(log[g.w.frame] ?? 0);
+    for (let guard = 0; g.room === r && guard < log.length + 600; guard++) g.tick(log[g.w.frame] ?? 0);
     assert.notEqual(g.room.id, r.id, `stuck in ${r.id}`); g.draw();
   }
   assert.ok(g.room.roof);

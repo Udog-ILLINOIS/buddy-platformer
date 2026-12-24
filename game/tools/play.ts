@@ -13,6 +13,7 @@ import { Fb } from "../src/gfx.ts";
 import { LEFT, RIGHT, JUMP, DOWN, USE, WATCH, GO } from "../src/sim.ts";
 import { png } from "./png.ts";
 
+process.on("uncaughtException", e => { console.log("error:", e.message); process.exit(1); });   // a player must not see the source in an error
 const [file, ...rest] = process.argv.slice(2), arg = rest.join(" ");
 interface Session { start: string; log: [number, number][]; calls: number; since: number; cleared: string[] }
 const KEYS: Record<string, string> = { left: "A", right: "D", down: "S", jump: "space", watch: "J", go: "K", use: "L", restart: "R", hint: "H", undo: "U", pause: "esc" };
