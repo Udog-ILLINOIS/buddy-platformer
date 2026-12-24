@@ -328,7 +328,7 @@ export class Game {
     const x = b.x; b.x += Math.round(this.peek); try { return this.scene.draw(); } finally { b.x = x; }
   }
   private drawPlay() {
-    const f = this.night ? this.nightly() : this.scene.draw(), fb = this.fb, sl = this.slide;
+    const f = this.night ? this.nightly() : this.beside(), fb = this.fb, sl = this.slide;
     if (sl) {   // the camera climbs to the next room
       const k = sl.t / 34, e = k * k * (3 - 2 * k), d = Math.round(e * VH);
       for (let y = 0; y < VH; y++) { const src = y < d ? f.p.subarray((VH - d + y) * VW, (VH - d + y + 1) * VW) : sl.old.p.subarray((y - d) * VW, (y - d + 1) * VW); fb.p.set(src, y * VW); }
