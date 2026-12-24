@@ -92,7 +92,7 @@ export const COACH: Record<string, (w: World) => string | null> = {
   "Let go": w => w.man.y < 150 ? null : "wind lifts you and holds you up. this one blows only while someone stands on the button.",
   "Headwind": () => "a lesson starts with your first step. waiting after that counts too.",
   "It used to be here": () => "they know the way, but the tower has changed. help them through.",
-  "Keep up": w => w.loops ? null : "hidden floor that breaks after a moment. press [go]. watch first, or stay close behind them!",
+  "Keep up": w => w.loops > 2 && w.mode !== "go" ? "alone it won't hold you. press [go] and jump right after them, not when they are across." : w.loops ? null : "hidden floor: it holds you only for a moment after they stood on it. press [go] and stay close behind!",
   "The copying game": () => "in this glass your twin does what you do at the same moment, the other way round.",
   "The other way round": () => "a twin who starts at a lit mirror does your moves the other way round. stand in front of it to call them there.",
 };
@@ -133,7 +133,7 @@ export const HINTS: Record<string, string[]> = {
   "It used to be here": ["they walk the way they remember, but the floor is gone and there is a gate. you can hold both from up here.", "stand on the first button and press [go]. when they are over the gap, run to the second button.", "once the gate has let them through, run back to the first button: there is one more gap."],
   "After you": ["only they can reach the button that lifts the little lift. they need a step as high as the block on the left.", "stand on the lift: now you are as high as that block.", "show them block and ledge on the left. call them as far from the lift as you started from the block. stand on the lift, watch the dotted line, and press [go]."],
   "One more thing": ["one lesson, used twice: first they carry you, then you carry them.", "show them block and ledge on the left, starting at the first mirror. then ride on their head over the amber: [go].", "the blue wall lets only them through. stand just before it, where their first hop lands (watch the dotted line), and press [go]. your head is the block now."],
-  "Keep up": ["press [go] and follow right behind them. the floor they show you breaks, then grows back.", "right over the hidden floor, up the wind, then left again to the doorway. floor you have seen stays visible."],
+  "Keep up": ["the floor is there for you only while they have just stood on it. watching first and going alone doesn't work.", "stand where they stand, press [go], and do what they do half a second later: right over two floors, up the wind, wait for them there, then left again."],
 };
 
 /** What the keys do at this moment, for the line along the top. */

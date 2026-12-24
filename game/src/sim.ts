@@ -13,7 +13,7 @@ export const PH = {
   run: 1.75, accel: 0.25, airAccel: 0.1875, friction: 0.3125, airFriction: 0.125,
   jump: 4.25, up: 0.21875, down: 0.28125, hang: 0.125, maxFall: 4.5,
   spring: 6.5, coyote: 6, buffer: 7, w: 10, h: 14,
-  tapeMax: 720, gateHold: 12, crumble: 32, crumbleSlow: 70, regrow: 90, rotten: 270,
+  tapeMax: 720, gateHold: 12, crumble: 32, trail: 110, regrow: 90, rotten: 270,
   wind: 0.53125, windMax: 2.5, hover: 4, mirror: 24, lip: 3, head: 4,
 };
 
@@ -149,7 +149,7 @@ export class World {
     const ch = this.cell(c, r);
     if (ch === "-" || ch === "i") return true;   // i: you can't see it until someone has stood on it
     if (ch === "=") return who === 1;   // thin amber
-    if (ch === "j") return (this.crumble.get(r * this.cols + c) ?? 0) >= 0;
+    if (ch === "j") return who === 1 || (this.crumble.get(r * this.cols + c) ?? 0) > 0;   // j: it holds you for a moment after they stood on it
     return false;
   }
   hits(b: { w: number; h: number; id?: number }, x: number, y: number, who = b.id ?? 2): boolean {
@@ -291,7 +291,8 @@ export class World {
       let firm = false;
       for (const x of [b.x + 1, b.x + b.w - 1]) {
         const c = Math.floor(x / T), i = r * this.cols + c, ch = this.cell(c, r);
-        if ((ch === "c" || ch === "j") && !this.crumble.has(i)) { this.crumble.set(i, ch === "j" ? PH.crumbleSlow : PH.crumble); this.emit("crack", c * T + 8, r * T); }
+        if (ch === "c" && !this.crumble.has(i)) { this.crumble.set(i, PH.crumble); this.emit("crack", c * T + 8, r * T); }
+        if (ch === "j" && b.id === 1) { let q = c; while (this.cell(q - 1, r) === ch) q--; for (; this.cell(q, r) === ch; q++) this.crumble.set(r * this.cols + q, PH.trail); }
         if ((ch === "i" || ch === "j") && !this.seen.has(i)) {   // a foot on it shows all of it: you should know where to jump from
           let q = c; while (this.cell(q - 1, r) === ch) q--;
           for (; this.cell(q, r) === ch; q++) { this.seen.add(r * this.cols + q); this.emit("reveal", q * T + 8, r * T); }
@@ -434,7 +435,7 @@ export class World {
     // crumbling floors
     for (const [i, t] of this.crumble) {
       if (t > 1) this.crumble.set(i, t - 1);
-      else if (t === 1) { this.crumble.set(i, this.cell(i % this.cols, Math.floor(i / this.cols)) === "c" ? -PH.rotten : -PH.regrow); this.emit("crumble", (i % this.cols) * T + 8, Math.floor(i / this.cols) * T + 4); }
+      else if (t === 1) { if (this.cell(i % this.cols, Math.floor(i / this.cols)) === "c") this.crumble.set(i, -PH.rotten); else this.crumble.delete(i); this.emit("crumble", (i % this.cols) * T + 8, Math.floor(i / this.cols) * T + 4); }
       else if (t < -1) this.crumble.set(i, t + 1);
       else if (![this.man, this.bud].some(b => b.x + b.w > (i % this.cols) * T && b.x < (i % this.cols + 1) * T && b.y + b.h > Math.floor(i / this.cols) * T && b.y < Math.floor(i / this.cols + 1) * T)) this.crumble.delete(i);   // never into somebody
     }

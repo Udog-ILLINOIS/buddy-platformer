@@ -197,8 +197,8 @@ export class Scene {
         for (const [a, b] of [[4, 1], [5, 2], [5, 3], [6, 6], [5, 7], [4, 8], [11, 6], [12, 7], [12, 11], [11, 12], [7, 12]]) fb.set(x + (c % 2 ? a : 15 - a), y + b + j, INK);   // cracked through
         if (k > 0) { fb.rect(x + 7, y + j, 2, T, INK); }
       } else if (ch === "j" && w.seen.has(i)) {
-        const k = w.crumble.get(i) ?? 0; if (k < 0) { for (let q = 0; q < 14; q += 3) fb.set(x + 1 + q, y, mix(L.wood, INK, 0.3)); if (k > -20 && t % 4 < 2) fb.frame(x + 1, y, 14, 5, L.wood); continue; }   // gone: dots where it comes back
-        const j = k > 0 ? Math.round(Math.sin(t * 1.7 + c) * 1) : 0;
+        const k = w.crumble.get(i) ?? 0; if (k <= 0) { for (let q = 0; q < 14; q += 3) fb.set(x + 1 + q, y, mix(L.wood, INK, 0.3)); continue; }   // gone: dots where they stood
+        const j = k < 50 ? Math.round(Math.sin(t * 1.7 + c) * 1) : 0; if (k < 24 && t % 4 < 2) continue;
         fb.rect(x + 1, y + j, 14, 5, mix(L.wood, INK, 0.2)); fb.rect(x + 1, y + j, 14, 1, mix(L.wood, 0xffffff, 0.3)); fb.set(x + 5, y + 2 + j, INK); fb.set(x + 6, y + 3 + j, INK); fb.set(x + 11, y + 2 + j, INK);
       } else if (ch === "w" || ch === "x" || ch === "y") {
         const on = w.blows(ch), low = w.cell(c, r + 1) !== ch, col = ch === "w" ? 0xe8f4ff : mix(SIG[ch === "x" ? "a" : "b"], 0xffffff, 0.45);

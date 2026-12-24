@@ -568,7 +568,7 @@ const Z6: Room[] = [
       "########################",
     ] },
   { id: "keep", name: "Keep up", zone: 5, needsBuddy: false, lead: ".10 R29 RJ20 R2 .8 R15 RJ24 R5 .8 R16 RJ12 R8 .70 L42 .8 L10 LJ26 L6 .8 L14 LJ26 L18 .8",
-    solution: "9,10 14,9 14,5 8,4 x",
+    solution: "L10 t15 g t30 R29 RJ20 R2 t8 R15 RJ24 R5 t8 R16 RJ12 R8 t70 L42 t8 L10 LJ26 L6 t8 L14 LJ26 L18 x",
     map: [
       "########################",
       "#......................#",
