@@ -60,7 +60,7 @@ const P: Record<string, Piece> = {
   ferry: { name: "Ferry", w: 15, from: 1, hint: "your twin can cross the amber, and you can stand on your twin. show them a walk as long as the gap.", make: b => {
     const len = b.slack > 1 ? 7 : 6; if (len === 7) b.slack -= 2; const e = b.u + len + 1 + b.take(3); b.hole(e + 1, e + len, "o"); b.say(b.at(e - len - 1), "w", b.at(e), "w", "w", "t5", "w", "J12", "t30", "g", "."); b.u = e + len + 2; } },
   after: { name: "Hold the door", w: 15, from: 1, sig: 1, ok: b => b.y - 5 >= b.top, hint: "the blue ledge only holds you, so hold the door for your twin: then they can hold it for you. show a walk from under the ledge to the far button.", make: b => {
-    const i = b.letters.shift()!, d = 6 + b.take(2), k = b.u + d, m = k + d; b.box(k - 1, b.y - 1, k, b.y - 1, "u"); b.box(k - 1, b.y - 2, k, b.y - 2, i); b.gate(k + 3 + b.n(0, d - 6), i); b.box(m - 1, b.y, m, b.y, i);
+    const i = b.letters.shift()!, d = 6 + b.take(2), k = b.u + d, m = k + d; b.box(k - 1, b.y - 1, k, b.y - 1, "u"); b.box(k - 1, b.y - 2, k, b.y - 2, i); b.gate(k + 3 + b.n(0, d - 6), i); b.box(m - 1, b.y, m + 1, b.y, i);
     b.say(b.at(k - d), "w", b.at(k), "w", b.at(k, b.y - 2), "w", "t5", "w", "t30", "g", "."); b.u = m + 2; } },
   relay: { name: "One, then two", w: 15, from: 2, sig: 2, hint: "two doors, one twin. show them: wait on the first button, then walk on to the second.", make: b => {
     const i = b.letters.shift()!, j = b.letters.shift()!, k = b.u + 3 + b.take(2), l = k + 3 + b.take(1), g = l + 3 + b.take(2), h = g + 4 + b.take(1);
@@ -89,10 +89,6 @@ const WHOLE: Record<string, Whole> = {
   amber: { name: "Amber", from: 1, hint: "you can't show them on the amber. show the same walk somewhere else, then call them to its edge.", make: n => {
     const d = n(4, 6), edge = n(14, 15), k = edge + d, b = new Grid(n).fill(edge + 1, 13, k + 1, 13, "o").fill(0, 10, 7, 10, "#").fill(7, 11, 7, 12, "A").row(2, 12, "E").row(9, 12, "P").row(k, 12, "a");
     return { b, solution: `${edge - d},12 w ${edge},12 w w t5 w g . x` }; } },
-  again: { name: "Again", from: 3, hint: "the amber steps are like the wooden one, only higher. one lesson, used again and again.", make: n => {
-    const s = 11, k = n(2, 3), b = new Grid(n).fill(0, 10, 4, 10, "#").fill(4, 11, 4, 12, "A").row(2, 12, "E").row(6, 12, "P").row(8, 11, "--");
-    for (let i = 1; i <= k; i++) b.row(s + i * 3 - 1, 13 - i * 2, "====");   // wide: small differences between hops add up
-    b.row(s + k * 3 - 1, 12 - k * 2, "aaa"); return { b, solution: `6,12 w 9,10 w ${s},12 w t5 w ${"g . ".repeat(k)}x` }; } },
   turns: { name: "My turn, yours", from: 4, hint: "you open their door, they open yours. one walk does it: from the start, onto the first button.", make: n => {
     const a = n(6, 8), B = a + n(2, 3), d = a * 2 - 2, k = n(a + 3, 15), b = new Grid(n).fill(3, 9, 23, 9, "#").row(1, 9, "--").row(1, 11, "--").fill(a, 1, a, 5, "#").fill(a, 6, a, 8, "A").fill(18, 1, 18, 5, "#").fill(18, 6, 18, 8, "D").row(k, 8, "b").row(3, 12, "P").row(a, 12, "a").fill(B, 10, B, 12, "B").row(d, 12, "d").row(21, 8, "E");
     return { b, solution: `2,12 w ${a},12 w 2,12 2,10 4,8 g . ${k},8 g . x` }; } },
@@ -107,16 +103,13 @@ const WHOLE: Record<string, Whole> = {
     const c = n(12, 14), b = new Grid(n).row(6, 11, "--").row(3, 9, "--").row(3, 12, "P").fill(c + 5, 5, 22, 12, "#").row(21, 4, "E");
     for (const [r, x] of [[11, c + 2], [9, c - 1], [7, c + 2], [5, c - 1]] as const) b.row(x, r, "===");
     return { b, solution: `4,12 w 7,10 4,8 w ${c},12 w t5 w J12 t30 g . g . x` }; } },
-  glass: { name: "Looking glass", from: 8, hint: "in front of the mirror your twin does it the other way round. climb the wooden steps, then call them to the mirror.", make: n => {
-    const m = n(10, 12), b = new Grid(n).row(m, 12, "m").row(m + 2, 12, "P").row(m - 5, 11, "===").row(m - 8, 9, "===").row(m - 8, 8, "aaa").row(m + 4, 11, "--").row(m + 7, 9, "--").fill(20, 10, 22, 10, "#").fill(20, 11, 20, 12, "A").row(22, 12, "E");
-    return { b, solution: `${m + 1},12 w ${m + 4},10 ${m + 7},8 w ${m},12 w t5 w g . x` }; } },
 };
 
 /** A little dance: hops up wooden steps that only the pattern matters of, and the same pattern in amber somewhere else.
- *  `twice`: the amber goes on where the lesson ends. `mirror`: it is the other way round. `ride`: no button up there, you go along on their head. */
-function dance(n: Rand, hops: number, o: { twice?: boolean; mirror?: boolean; ride?: boolean } = {}): { b: Build; solution: string } {
+ *  `times`: the amber goes on where the lesson ends. `mirror`: it is the other way round. `ride`: no button up there, you go along on their head. */
+function dance(n: Rand, hops: number, o: { times?: number; mirror?: boolean; ride?: boolean } = {}): { b: Build; solution: string } {
   for (let go = 0; go < 4000; go++) {
-    const d = Array.from({ length: hops }, () => n(0, 1) ? 1 : -1), all = o.twice ? [...d, ...d] : d, turn = o.mirror ? -1 : 1, b = new Grid(n);
+    const d = Array.from({ length: hops }, () => n(0, 1) ? 1 : -1), times = o.times ?? 1, all = Array.from({ length: times }, () => d).flat(), turn = o.mirror ? -1 : 1, b = new Grid(n);
     const way = (x: number, ds: number[], k: number) => ds.map((_, i) => [x + 3 * k * ds.slice(0, i + 1).reduce((p, q) => p + q, 0), 11 - 2 * i - 1] as const);   // where you stand after each hop
     if (hops > 1 && !o.mirror && !o.ride && d.every(q => q === d[0]) && n(0, 2)) continue;   // straight stairs are the plainest dance
     const low = o.ride ? 1 : 5, x0 = n(low + 1, 21), s = n(low + 1, 20), wood = way(x0, d, 1), amber = way(s, all, turn);
@@ -124,15 +117,16 @@ function dance(n: Rand, hops: number, o: { twice?: boolean; mirror?: boolean; ri
     if (w0 < low || w1 > 22 || a0 < low || a1 > 22 || !(w1 < a0 || a1 < w0)) continue;
     wood.forEach(([x, y]) => b.row(x - 1, y + 1, "---")); amber.forEach(([x, y]) => b.row(x - k, y + 1, "=".repeat(2 * k + 1)));
     const [tx, ty] = amber.at(-1)!, solve = `${x0},12 w ${wood.map(q => q.join()).join(" ")} w ${s},12 w t5 w`; if (o.mirror) b.put(s, 12, "m");
-    if (o.ride) { const e = a1 + 2; if (a0 < w1 || e > 20 || e - tx > 5) continue; b.fill(e, ty + 1, 22, 12, "#").row(n(e + 1, 22), ty, "E").row(x0, 12, "P"); return { b, solution: `${solve} J12 t30 ${o.twice ? "g . g ." : "g ."} x` }; }
-    b.row(tx - 1, ty, "aaa").fill(0, 10, 4, 10, "#").fill(4, 11, 4, 12, "A").row(2, 12, "E").row(x0, 12, "P"); return { b, solution: `${solve} ${o.twice ? "g . g ." : "g ."} x` };
+    if (o.ride) { const e = a1 + 2; if (a0 < w1 || e > 20 || e - tx > 5) continue; b.fill(e, ty + 1, 22, 12, "#").row(n(e + 1, 22), ty, "E").row(x0, 12, "P"); return { b, solution: `${solve} J12 t30 ${"g . ".repeat(times)}x` }; }
+    b.row(tx - 1, ty, "aaa").fill(0, 10, 4, 10, "#").fill(4, 11, 4, 12, "A").row(2, 12, "E").row(x0, 12, "P"); return { b, solution: `${solve} ${"g . ".repeat(times)}x` };
   }
   throw new Error("no dance");
 }
+WHOLE.again = { name: "Again", from: 3, hint: "the amber steps are like the wooden one, only more of them. one lesson, used again and again.", make: n => dance(n, 1, { times: n(2, 3) }) };
 WHOLE.two = { name: "Two steps", from: 3, hint: "the amber steps go the same way as the wooden ones. show that way once, then call them to where the amber begins.", make: n => dance(n, 2) };
 WHOLE.three = { name: "Three steps", from: 6, hint: "the amber steps go the same way as the wooden ones. show that way once, then call them to where the amber begins.", make: n => dance(n, 3) };
-WHOLE.twice = { name: "And again", from: 5, hint: "the amber steps are the wooden ones, twice over. show them once, and press [go] twice.", make: n => dance(n, 2, { twice: true }) };
-WHOLE.turned = { name: "Turned around", from: 8, hint: "the amber steps go the other way round. show the wooden ones, then call them to the mirror.", make: n => dance(n, n(2, 3), { mirror: true }) };
+WHOLE.twice = { name: "And again", from: 5, hint: "the amber steps are the wooden ones, twice over. show them once, and press [go] twice.", make: n => dance(n, 2, { times: 2 }) };
+WHOLE.turned = { name: "Turned around", from: 6, hint: "the amber steps go the other way round. show the wooden ones, then call them to the mirror.", make: n => dance(n, n(2, 3), { mirror: true }) };
 WHOLE.ride = { name: "Going up", from: 7, hint: "the amber steps go the same way as the wooden ones. show that way, call them to the amber, and ride on their head.", make: n => dance(n, 3, { ride: true }) };
 
 function build(names: string[], n: Rand, n0: number): Bare {
@@ -170,7 +164,7 @@ for (const a of ["shelf-gate", "flap-gate", "relay"]) for (const b of main) if (
 const fits = (k: string[]) => { const s = k.indexOf("/"); if (k.some((x, i) => i > 0 && P[x]?.first) || (s < 0 ? wide(k) > 20 : P[k[0]].w > 16 || wide(k.slice(s + 1)) > 19)) return false; return [fromOf(k), 40].every(n0 => { let ok = 0; for (let i = 1; i < 21; i++) try { build(k, between(rng(i * 71)), n0); ok++; } catch { /* measured too wide */ } return ok >= 5; }); };
 export const KINDS: string[][] = [...tries.filter(fits), ...Object.keys(WHOLE).map(k => [k])];
 export const FROM = KINDS.map(fromOf);
-const DANCE = new Set(["again", "lift", "glass", "two", "three", "twice", "turned", "ride"]), BIG = new Set(["turns", "order", "pass", "lift", "glass", "three", "twice", "turned", "ride"]), size = (k: string[]) => k.includes("/") || BIG.has(k[0]) ? 3 : k.length, parts = (q: number) => new Set(KINDS[q].flatMap(x => x === "step" || x === "tall" ? [x, "boost"] : DANCE.has(x) ? [x, "dance"] : x.split("-")));
+const DANCE = new Set(["again", "lift", "two", "three", "twice", "turned", "ride"]), BIG = new Set(["turns", "order", "pass", "lift", "three", "twice", "turned", "ride"]), size = (k: string[]) => k.includes("/") || BIG.has(k[0]) ? 3 : k.length, parts = (q: number) => new Set(KINDS[q].flatMap(x => x === "step" || x === "tall" ? [x, "boost"] : DANCE.has(x) ? [x, "dance"] : x.split("-")));
 
 /** The last floor before a landing: one lesson that has to do for two things. */
 const LAST = KINDS.map(k => k.includes("relay") || k[0] === "again" || BIG.has(k[0]));
@@ -187,7 +181,7 @@ function kinds(seed: number, n: number): number[] {
     const want = PLAN[Math.min(PLAN.length - 1, Math.floor(i / STRETCH))][i % STRETCH], c = rng(Math.floor(r() * 1e9)); let best = 0, low = Infinity;
     KINDS.forEach((k, q) => {
       const last = i % STRETCH === STRETCH - 1; if (FROM[q] > i || (last ? !LAST[q] || (i >= STRETCH && size(k) < 2) : size(k) !== want)) return;
-      let cost = c() * 2 + (i >= STRETCH && WHOLE[k[0]] ? -5 : 0) + (parts(q).has("boost") ? 5 : 0) + (k.includes("/") ? 3 : 0) + (!last && LAST[q] ? 6 : 0); list.forEach((o, j) => { if (o === q) cost += DANCE.has(k[0]) && k[0] !== "lift" && k[0] !== "glass" ? 14 : 20; if (o !== q && ideasOf(o) === ideasOf(q)) cost += 10; if (i - j <= 3) for (const x of parts(q)) if (x !== "/" && x !== "gate" && parts(o).has(x)) cost += 4 - (i - j); });
+      let cost = c() * 14 + (i >= STRETCH && WHOLE[k[0]] ? -5 : 0) + (parts(q).has("boost") ? 5 : 0) + (k.includes("/") ? 3 : 0) + (parts(q).has("dance") ? 5 : 0) + (!last && LAST[q] ? 6 : 0); list.forEach((o, j) => { if (o === q) cost += DANCE.has(k[0]) && k[0] !== "lift" ? 14 : 20; if (o !== q && ideasOf(o) === ideasOf(q)) cost += 10; if (i - j <= 3) for (const x of parts(q)) if (x !== "/" && x !== "gate" && parts(o).has(x)) cost += 4 - (i - j); });
       if (cost < low) { low = cost; best = q; }
     });
     list.push(best);
@@ -204,7 +198,7 @@ export function floor(seed: number, n: number): Floor {
 }
 
 /** Seconds the shortest way takes, measured with the solver (tools/measure/night.ts checks it). Chained ideas share their walking. */
-const TIME: Record<string, number> = { step: 3.1, tall: 4.6, ferry: 3.9, relay: 7, after: 5, order: 13, pass: 12, two: 6.4, three: 7.7, twice: 8, turned: 7.4, ride: 7.3, "under-gate": 4.1, "under-bridge": 4.2, "under-wind": 5.2, "under-raft": 6, "flap-raft": 7, "shelf-raft": 6.5, "flap-gate": 5, "flap-bridge": 4.8, "flap-wind": 6, "shelf-gate": 4.3, "shelf-bridge": 4.7, "shelf-wind": 5.3, amber: 4.3, again: 4.7, turns: 7.3, lift: 8.8, glass: 6.6 };
+const TIME: Record<string, number> = { step: 3.1, tall: 4.6, ferry: 3.9, relay: 7, after: 5, order: 13, pass: 12, two: 6.4, three: 7.7, twice: 8, turned: 7.4, ride: 7.3, "under-gate": 4.1, "under-bridge": 4.2, "under-wind": 5.2, "under-raft": 6, "flap-raft": 7, "shelf-raft": 6.5, "flap-gate": 5, "flap-bridge": 4.8, "flap-wind": 6, "shelf-gate": 4.3, "shelf-bridge": 4.7, "shelf-wind": 5.3, amber: 4.3, again: 4.7, turns: 7.3, lift: 8.8 };
 const parOf = (k: string[]) => k.reduce((s, x) => s + (TIME[x] ?? 3.8), 0) - 2 * (k.length - 1);   // "/" costs 3.8 and saves two joins
 
 /** Somewhere to hang a firefly: within reach from your twin's head, or higher up, only from a jump off their jump. */

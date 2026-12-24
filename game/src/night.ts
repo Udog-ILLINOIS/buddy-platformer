@@ -6,11 +6,12 @@ import type { Line } from "./story.ts";
 
 const S = 60;
 export const NIGHT = {
-  full: 90 * S, fly: 5 * S, hint: 5 * S, morning: 25, dare: 1.35,
+  full: 90 * S, /** A firefly gives this share of the light that is missing: nothing to stop for by a bright lamp, a rescue by a dark one. */
+  fly: 0.2, hint: 5 * S, morning: 25, dare: 1.35,
   /** A door gives a little light, a landing this share of a full lamp: every stretch is one budget of five floors. */
   door: 4 * S, rest: 0.3,
   /** The wind gets stronger with every landing: how fast the lamp burns. The first stretch is calm. */
-  rate: (n: number) => 0.45 + 0.42 * Math.floor(n / STRETCH),
+  rate: (n: number) => 0.5 + 0.45 * Math.floor(n / STRETCH),
 };
 
 /** Things from home. Each changes how you want to play, not only how much light there is. */
@@ -23,7 +24,7 @@ export const KEEPSAKES = {
   shoes: { name: "the stage shoes", does: "a quick floor gives a little more light" },
   matches: { name: "a box of matches", does: "when the lamp goes out, it burns once more" },
   soup: { name: "a bowl of soup", does: "sit down and eat: the lamp is full again" },
-  dare: { name: "the windy stairs", does: "no gift, and the lamp burns faster. five floors up you get two gifts at once" },
+  dare: { name: "the windy stairs", does: "no gift, and a faster lamp. five floors up, two gifts at once" },
 } as const;
 export type Keep = keyof typeof KEEPSAKES;
 
@@ -44,7 +45,9 @@ export function burn(t: Night, w: World, keys: number): boolean {
   const m = t.kept.indexOf("matches"); if (m < 0) return false;
   t.kept.splice(m, 1); t.light = NIGHT.full / 4; return true;
 }
-export const firefly = (t: Night, swarm = false) => { t.flies += swarm ? 3 : 1; add(t, NIGHT.fly * (swarm ? 2 : 1) * (t.kept.includes("jar") ? 2 : 1)); };
+export const firefly = (t: Night, swarm = false) => { t.flies += swarm ? 3 : 1; add(t, glow(t, swarm)); };
+/** How much light it would give now. */
+export const glow = (t: Night, swarm = false) => (cap(t) - t.light) * Math.min(0.8, NIGHT.fly * (swarm ? 2 : 1) * (t.kept.includes("jar") ? 2 : 1));
 /** Up one floor, after `frames` on this one. True when a landing comes next. */
 export function up(t: Night, f: Floor, frames: number): boolean {
   t.n++; add(t, NIGHT.door); if (t.kept.includes("shoes") && frames < f.par * S * 1.7) add(t, 6 * S);

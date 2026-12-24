@@ -5,7 +5,7 @@ import { readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { Worker, isMainThread, parentPort, workerData } from "node:worker_threads";
 import { floor, KINDS, STRETCH } from "../../src/endless.ts";
-import { NIGHT, KEEPSAKES, newNight, cap, add, offer, choose, type Keep } from "../../src/night.ts";
+import { NIGHT, KEEPSAKES, newNight, cap, add, glow, offer, choose, type Keep } from "../../src/night.ts";
 import { World } from "../../src/sim.ts";
 import { soloable } from "../../test/solver.ts";
 import { Climber as Player, lazy } from "../../test/endless-player.ts";
@@ -48,8 +48,8 @@ function climb(c: Climber, F: Facts[], r: () => number, way: Way = { fly: "sensi
     let s = (think + wrong + watch + go + walk + again) * noise, free = 0; dec += f.lessons + 1;
     if (has("clock")) free += go * noise; if (has("ticket")) free += watch * noise * 0.5; if (has("string")) free += think * 0.6 * noise;   // some thinking happens later, on the way
     if (f.fly) {
-      let cost = 0.5 * c.think[1] + f.fly * c.mult; while (r() < c.fumble) cost += 1.5; const gain = NIGHT.fly / 60 * (f.swarm ? 2 : 1) * (has("jar") ? 2 : 1), left = t.light / 60, want = c.think[1] * 0.5 + f.fly * c.mult + c.fumble * 1.5; dec++;
-      if (way.fly === "always" || (way.fly === "sensible" && want < Math.min(gain, cap(t) / 60 - t.light / 60 + want) && t.light / 60 > want + 1)) { s += cost; if (t.light / 60 > cost) { add(t, (gain) * 60); } void left; }
+      let cost = 0.5 * c.think[1] + f.fly * c.mult; while (r() < c.fumble) cost += 1.5; const gain = glow(t, f.swarm) / 60, left = t.light / 60, want = c.think[1] * 0.5 + f.fly * c.mult + c.fumble * 1.5; dec++;
+      if (way.fly === "always" || (way.fly === "sensible" && want * NIGHT.rate(t.n) * (t.windy > 0 ? NIGHT.dare : 1) < gain && t.light / 60 > want + 1)) { s += cost; if (t.light / 60 > cost) { add(t, (gain) * 60); } void left; }
     }
     time += s + 0.9; const burnt = (s - free) * 60 * NIGHT.rate(t.n) * (t.windy > 0 ? NIGHT.dare : 1), Q = NIGHT.full / 4;
     if (burnt >= t.light) { const m = t.kept.indexOf("matches"); if (m >= 0 && burnt < t.light + Q) { t.kept.splice(m, 1); t.light += Q; } else { low += Math.min(t.light, Q); break; } }
@@ -85,6 +85,9 @@ else {
   const looks = Array.from({ length: 30 }, (_, s) => Array.from({ length: N }, (_, n) => floor(s + 1, n))), names = new Set(looks.flat().map(f => f.name)), maps = new Set(looks.flat().map(f => f.map.join())), dist: number[] = [], near: number[] = [];
   for (const F of looks) F.forEach((f, i) => { let d = 0; for (let j = i - 1; j >= 0; j--) if (F[j].name === f.name) { d = i - j; break; } if (d) dist.push(d); if (i >= 10) near.push(Math.min(...F.slice(i - 10, i).map(q => unlike(f.map, q.map)))); });
   console.log(`30 towers of ${N}: kinds of floor ${names.size}  different pictures ${maps.size}  same kind comes back after: median ${pct(dist, 0.5)}, soonest tenth ${pct(dist, 0.1)}  near-copies of one of the last 10 floors (under 15% different) ${p1(near.filter(x => x < 0.15).length / near.length)}`);
+  // another climb should be another climb: how often is a floor the same kind as that floor in another tower, and what share of kinds do two climbs of 15 floors have in common?
+  let same = 0, pairs = 0, common = 0, duos = 0; looks.forEach((A, i) => looks.slice(0, i).forEach(B => { duos++; const a = new Set(A.slice(0, 15).map(f => f.name)), b = new Set(B.slice(0, 15).map(f => f.name)); common += [...a].filter(x => b.has(x)).length / a.size; for (let n = 0; n < 15; n++) { pairs++; same += A[n].name === B[n].name ? 1 : 0; } }));
+  console.log(`two towers, floors 1 to 15: the same kind on the same floor ${p1(same / pairs)}, kinds in common ${p1(common / duos)}`);
   const R = all.map(range), sd = (k: "climb" | "built" | "kinds" | "secs") => { const v = R.map(x => x[k]), m = v.reduce((a, b) => a + b) / v.length; return `${k} ${m.toFixed(2)} ±${Math.sqrt(v.reduce((a, b) => a + (b - m) ** 2, 0) / v.length).toFixed(2)}`; };
   const bins = new Set(R.map(x => [Math.floor(x.climb * 6), Math.floor(x.built * 8), Math.min(4, x.kinds), Math.min(5, Math.floor(x.secs / 3))].join()));
   console.log(`expressive range: ${(["climb", "built", "kinds", "secs"] as const).map(sd).join("  ")}  boxes filled ${bins.size}`);

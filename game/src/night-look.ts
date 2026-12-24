@@ -46,14 +46,15 @@ export function amberEdges(fb: Fb, w: World, t: number) {
     const g = (t * 0.7) % 190 - x % 96; if (g > 0 && g < 15) fb.rect(x + Math.floor(g), y + 1, 2, 4, 0xfff6d8, 0.7); }));
 }
 /** The lamp, what you carry, and how high you are. */
-export function drawHud(fb: Fb, n: Night, w: World, t: number, landing: boolean, speed: number) {
+export function drawHud(fb: Fb, n: Night, w: World, t: number, landing: boolean, speed: number, fly = 0) {   // fly: the light the firefly in this room would give
   const k = n.light / NIGHT.full, x0 = w.man.x + 5, y0 = w.man.y - OY + 7;
   const dark = landing ? 0 : Math.min(1, Math.max(0, 0.5 - k) * 2);   // the room closes in as the lamp burns down, but the door always glows
   if (dark) { let dx = -999, dy = -999; w.level.map.forEach((m, r) => { const c = m.indexOf("E"); if (c >= 0) { dx = c * 16 + 8; dy = r * 16 + 4 - OY; } });
-    for (let y = 0; y < VH; y++) for (let x = 0; x < VW; x++) { const d = Math.min(Math.hypot(x - x0, y - y0) / 230, 0.12 + Math.hypot(x - w.bud.x - 5, y - w.bud.y + OY - 7) / 170, 0.2 + Math.hypot(x - dx, y - dy) / 130), a = Math.floor(Math.min(1, Math.max(0, d - 0.3 + 0.12 * dark) * 1.5) * dark * 8 + bayer(x, y)) / 8; if (a > 0) fb.blend(x, y, 0x05040c, Math.min(0.72, a * 0.72)); } }
+    for (let y = 0; y < VH; y++) for (let x = 0; x < VW; x++) { const d = Math.min(Math.hypot(x - x0, y - y0) / 230, 0.12 + Math.hypot(x - w.bud.x - 5, y - w.bud.y + OY - 7) / 170, 0.2 + Math.hypot(x - dx, y - dy) / 130), a = Math.floor(Math.min(1, Math.max(0, d - 0.3 + 0.12 * dark) * 1.5) * dark * 8 + bayer(x, y)) / 8; if (a > 0) fb.blend(x, y, 0x05040c, a * 0.6); } }
   const rests = speed < 1, full = Math.round(58 * cap(n) / NIGHT.full), low = k < 0.25 && t % 30 < 15 && !rests;
   fb.rect(3, 2, full + 15, 11, INK, 0.85); fb.rect(5, 4, 5, 6, low ? 0xff7050 : 0xffe6a0); fb.rect(6, 3, 3, 1, 0x8a5a40); fb.rect(5, 10, 5, 1, 0x8a5a40);
   fb.rect(13, 5, full, 4, 0x3a2c3c); fb.rect(13, 5, Math.max(1, Math.round(58 * k)), 4, rests ? 0xfff4d0 : low ? 0xff7050 : GOLD);
+  if (fly > 0) { const a = 13 + Math.max(1, Math.round(58 * k)), b = 13 + Math.round(58 * (n.light + fly) / NIGHT.full); if (b > a) fb.rect(a, 5, b - a, 4, 0xfff0a0, 0.3 + 0.15 * Math.sin(t / 14)); }
   n.kept.forEach((q, i) => { fb.rect(full + 21 + i * 12, 2, 11, 11, INK, 0.7); icon(fb, q, full + 22 + i * 12, 3); });
   if (n.windy > 0) for (let i = 0; i < 9; i++) { const y = 20 + Math.floor(hash(i, 5) * 170), x = VW + 40 - ((t * (3 + (i % 3)) + i * 97) % (VW + 90)); for (let q = 0; q < 26; q++) fb.blend(Math.round(x + q), Math.round(y + Math.sin((x + q) / 40) * 3), 0xe8f4ff, 0.05 + 0.2 * (1 - q / 26)); }
   const s = `floor ${n.n + 1}`; if (!landing) { for (let i = 0; i < STRETCH; i++) { const x = VW - 9 - (STRETCH - 1 - i) * 6; fb.rect(x - 1, 11, 6, 5, INK, 0.7); fb.rect(x, 12, 4, 3, i < n.n % STRETCH ? GOLD : i === n.n % STRETCH ? PAPER : 0x5a4a5c); }   // five steps to a landing
