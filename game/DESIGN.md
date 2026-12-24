@@ -43,8 +43,8 @@ a gap meant to stop you is at least 6 tiles, a wall at least 3 (6 with a jump fr
 - *Wind holds you still at the top of its column and can be jumped off.* Bobbing made stepping off a matter of luck.
 - *No room without the twin* after the first one. Rooms that were only running and jumping got 3 of 10 every time; players said they came for the twin.
 - *Messages never lie on the floor,* and nobody is told they used too many lessons: it read as telling off.
-- *Advice has to work.* The help said "jump, and hold right" in Ferry for hours, and that jump never once arrived. Whatever a room tells you to do
-  is now tried out by a test, from many places and with slow hands (`test/advice.test.ts`).
+- *Advice has to work.* The help said "jump, and hold right" in Ferry for hours, and that jump never once arrived. Six rooms' advice is
+  now tried out by a test, from several places and with slow hands (`test/advice.test.ts`); the rest was only played through once by script.
 - *Help says where first, then what,* looks whether the lesson can work before it promises anything, and only speaks to somebody who is stuck.
   Once it has begun it goes on until the door: falling silent halfway through its own instructions cost a player the room.
 - *Where they will end up is the main tool,* so the line and the figure at its end are drawn over the dark, and the figure looks like the twin.
