@@ -57,6 +57,7 @@ addEventListener("pointerdown", () => { sound.start(); canvas.focus(); });
 
 const BITS: Record<string, number> = { left: LEFT, right: RIGHT, down: DOWN, jump: JUMP, watch: WATCH, go: GO, use: USE, restart: RESTART, hint: HINT, undo: UNDO, pause: PAUSE };
 function held(): number {
+  if (game.screen === "cut") { const any = down.size + tapped.size > 0 || [...(navigator.getGamepads?.() ?? [])].some(g => g?.buttons.some(b => b.pressed)); tapped.clear(); return any ? OK : 0; }   // in a film every key is the same key
   let k = 0; const has = (c: string) => down.has(c) || tapped.has(c), menu = game.screen !== "play";
   for (const [a, bit] of Object.entries(BITS)) if (save.settings.binds[a]?.some(has)) k |= bit;
   if (menu) {

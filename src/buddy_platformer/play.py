@@ -15,6 +15,8 @@ The screen has no words: your score (best height) and a clock that counts up, to
   --buddy scripted|idle        the built-in buddy process (default scripted)
   --buddy mimic --model M      a learned mimic (mimic/) plays the buddy
   --buddy none                 start no buddy: connect your own to the control port
+  --buddy echo                 the buddy waits; stop (no keys for 1 s) or press Esc and it replays your exact
+                               keys since your last stop, from where you were then (you hold still meanwhile)
 """
 from __future__ import annotations
 
@@ -68,6 +70,20 @@ def save_record(rec: dict, world) -> None:
         pass
 
 
+SKIP = {"kind", "id", "spawn", "holding", "carry", "chunk"}
+
+
+def body_state(p) -> dict:
+    import dataclasses
+
+    return {f.name: getattr(p, f.name) for f in dataclasses.fields(p) if f.name not in SKIP}
+
+
+def set_body(p, st: dict) -> None:
+    for k, v in st.items():
+        setattr(p, k, v)
+
+
 def title_screen(win, renderer, world, human, clock, record) -> bool:
     """The tower behind a title card until a key is pressed. False = the window was closed."""
     t = 0
@@ -92,7 +108,7 @@ def pause_screen(win, renderer, world, human, stats=None) -> None:
 
 
 def start_buddy(kind: str, model: str):
-    if kind == "none":
+    if kind in ("none", "echo"):
         return None
     env = dict(os.environ, PYTHONPATH=str(ROOT / "src"))
     return subprocess.Popen([sys.executable, "-m", "buddy_platformer.buddy", "--kind", kind, "--model", model],
@@ -111,7 +127,7 @@ def main() -> None:
     ap.add_argument("--seed", type=int, default=0, help="which tower")
     ap.add_argument("--rooms", choices=["v3", "v4", "v5", "v6", "solo"], default="v6",
                     help="v6 = the play tower: free key throws, a slow solo door in the rooms that need one")
-    ap.add_argument("--buddy", choices=["scripted", "solo", "idle", "mimic", "none"], default="scripted")
+    ap.add_argument("--buddy", choices=["scripted", "solo", "idle", "mimic", "none", "echo"], default="scripted")
     ap.add_argument("--model", default="data/mimic/models/mimic.pt", help="the model for --buddy mimic")
     ap.add_argument("--data-port", type=int, default=DATA_PORT)
     ap.add_argument("--control-port", type=int, default=CONTROL_PORT)
@@ -129,7 +145,7 @@ def main() -> None:
     data = DataPort({"seed": args.seed, "rooms": args.rooms, "buddy": bud, **who}, args.data_port)
     control = ControlPort(args.control_port)
     proc = start_buddy(args.buddy, args.model)
-    rec = None if (args.no_record or args.frames or args.sim_human) else start_recorder(args.data_port)
+    rec = None if (args.no_record or args.frames or args.sim_human or args.buddy == "echo") else start_recorder(args.data_port)
     try:
         run(args, world, data, control, human, bud, proc)
     finally:
@@ -169,10 +185,19 @@ def run(args, world, data, control, human, bud, proc) -> None:
             if control.latest(world.frame, 0.01) is not None or control.connected or proc.poll() is not None:
                 break
     paused, on_time, held = False, True, 0
+    echo = args.buddy == "echo"
+    tape, seg_start, frozen, play_i, idle = [], body_state(world.players[human]), None, None, 0
     stats = PlayStats()
     while running:
         for e in pygame.event.get():
             if e.type == pygame.QUIT:
+                running = False
+            elif echo and e.type == pygame.KEYDOWN and e.key == pygame.K_ESCAPE:
+                if play_i is None and tape:  # the buddy replays your keys from where you started
+                    frozen = body_state(world.players[human])
+                    set_body(world.players[bud], seg_start)
+                    play_i = 0
+            elif echo and e.type == pygame.KEYDOWN and e.key == pygame.K_q:
                 running = False
             elif e.type == pygame.KEYDOWN and e.key == pygame.K_ESCAPE:
                 paused = not paused
@@ -200,9 +225,28 @@ def run(args, world, data, control, human, bud, proc) -> None:
             if world.players[human].jump_rising:  # a tap is a full jump
                 actions[human].jump = True
         # wait a moment for the buddy only if it kept up last frame (thinking: it stands still, we don't wait)
-        got = control.latest(world.frame, BUDDY_WAIT if on_time else 0.0)
-        on_time = got is not None
-        actions[bud] = got or Action()
+        if echo:
+            if play_i is not None:
+                actions[human] = Action()
+                actions[bud] = Action(**vars(tape[play_i]))
+                play_i += 1
+            else:
+                tape.append(Action(**vars(actions[human])))
+                if any(vars(actions[human]).values()):
+                    idle = 0
+                else:
+                    idle += 1
+                if idle >= C.FPS and len(tape) > idle:  # a second with no keys: the buddy replays you
+                    del tape[-idle:]
+                    frozen = body_state(world.players[human])
+                    set_body(world.players[bud], seg_start)
+                    play_i, idle = 0, 0
+                    actions[bud] = Action(**vars(tape[0]))
+                    play_i = 1
+        else:
+            got = control.latest(world.frame, BUDDY_WAIT if on_time else 0.0)
+            on_time = got is not None
+            actions[bud] = got or Action()
         held = held + 1 if actions[human].punch else 0
         if held >= HOLD:  # "watch me": the buddy watches you while you hold interact (and learns more from it)
             renderer.life.gest[bud] = ("look", world.frame, world.frame + 4)
@@ -210,6 +254,9 @@ def run(args, world, data, control, human, bud, proc) -> None:
                 renderer.life.emote(bud, "alert", world.frame)
         f = world.frame
         events = world.step(actions)
+        if echo and play_i is not None and play_i >= len(tape):  # done: you carry on from where you were
+            set_body(world.players[human], frozen)
+            seg_start, tape, play_i = frozen, [], None
         stats.update(world, actions, events)
         data.send({"f": f, "a": [action_to_list(a) for a in actions], "ev": events, "s": compact_state(world)})
 
