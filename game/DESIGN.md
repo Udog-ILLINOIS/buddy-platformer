@@ -37,8 +37,27 @@ a gap meant to stop you is at least 6 tiles, a wall at least 3 (6 with a jump fr
   walk becomes a flight; you lift each other; then a run with everything in it.
 - *A catch in each puzzle:* the obvious reading has to be wrong ("I can't get to that wind" - but they can).
 - *Curiosity and uncertain success* predicted enjoyment better than extra effects did (Kao et al., "How does juicy game feedback motivate?"): hidden floors, chases.
-- *Peak and end* shape how the whole is remembered (Gutwin et al., CHI 2016): zones 4 and 6 end on a run, and the quiet roof comes right after the last one.
-- *Rest between puzzles:* an action room without teaching in the middle of zone 5.
+
+**What the measuring night changed (2026-12-24, see `measure/`).** Blind players and a machine table agreed on these:
+
+- *A call must be taught before it is needed.* "Come up here" is now one floor with a button and a door; that is where the first player got stuck.
+- *Every lesson ends on something:* a wall, a gate or a wide button. Otherwise a small error grows with every repeat.
+- *Wind holds you still at the top of its column and can be jumped off.* Bobbing made stepping off a matter of luck.
+- *No room without the twin* after the first one. Rooms that were only running and jumping got 3 of 10 every time; players said they came for the twin.
+- *Messages never lie on the floor,* and nobody is told they used too many lessons: it read as telling off.
+- *Advice has to work.* The help said "jump, and hold right" in Ferry for hours, and that jump never once arrived. Six rooms' advice is
+  now tried out by a test, from several places and with slow hands (`test/advice.test.ts`); the rest was only played through once by script.
+- *Help says where first, then what,* looks whether the lesson can work before it promises anything, and only speaks to somebody who is stuck.
+  Once it has begun it goes on until the door: falling silent halfway through its own instructions cost a player the room.
+- *Where they will end up is the main tool,* so the line and the figure at its end are drawn over the dark, and the figure looks like the twin.
+- *Every key has to be taught where it is first needed.* Dropping through a thin floor was in the settings and nowhere else until a player got stuck on it.
+- *What counts has to be visible.* Waiting is part of a lesson, so the strip of moves draws it.
+- *No corner you can't get out of.* `tools/measure/rooms-deadends.ts` looks for them.
+- *One room, one use of the rule.* What each asks, in a few words: stay there for me (Watch me), be my step (Leg up), do the whole trip (Up and over),
+  come from anywhere (Come up here), jump under me (The top shelf), go where I can't (Amber, Understudy),
+  carry me (Ferry), walk through what stopped me (Stage door), break the way open (Break a leg),
+  I am your step (The cookie jar), waiting is a move too (Wait for me), the right moves at the wrong moment (Right on time), let me down again (Let go), on, off, on, as I need it (Headwind), their steps are your wind (Gusts), on, off, on, as they need it (Kite),
+  the other way round (floor 5), at the same moment (The copying game), let a wall hold one of us so I can come down (Let me down), I make your old way work again (It used to be here), first you carry me, then I carry you (One more thing).
 
 **Mastery and company (2026-12-23).** Every room that needs your twin can be done with one lesson, so that is the star. A room ends with them
 hopping at the door. They can be patted, and sit down when you do; they never wave back before the roof, because that is the ending.

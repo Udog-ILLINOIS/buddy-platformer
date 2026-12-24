@@ -1,3 +1,4 @@
+import { ROOMS } from "./levels.ts";
 export interface Settings { music: number; effects: number; shake: boolean; prompts: boolean; speed: number; timer: boolean; knowsUndo?: boolean; binds: Record<string, string[]> }
 /** What happened in a room, over all visits. Stays on this computer; "copy play notes" puts it on the clipboard. */
 export interface Note { t: number; falls: number; hints: number; resets: number; undos: number; skips: number; lessons: number }
@@ -6,7 +7,7 @@ export const BINDS: Record<string, string[]> = {
   left: ["KeyA", "ArrowLeft"], right: ["KeyD", "ArrowRight"], down: ["KeyS", "ArrowDown"], jump: ["Space", "KeyW", "ArrowUp", "KeyZ"],
   watch: ["KeyJ", "KeyX"], go: ["KeyK", "KeyC"], use: ["KeyL", "KeyV"], restart: ["KeyR"], hint: ["KeyH"], undo: ["KeyU", "Backspace"], pause: ["Escape", "KeyP"],
 };
-const ROOMSET = 2;   // goes up when rooms are replaced
+const ROOMSET = 3;   // goes up when rooms are replaced
 export const fresh = (): Save => ({ notes: {}, few: {}, pats: 0, rooms: ROOMSET, at: "1-1", cleared: {}, memories: [], finished: false, best: 0, tonight: { date: "", best: 0 }, tales: 0, solved: [], deaths: 0, time: 0, settings: { music: 0.6, effects: 0.8, shake: true, prompts: true, speed: 1, timer: false, binds: structuredClone(BINDS) } });
 /** Anything missing or broken in a stored save falls back to the default. */
 export function read(text: string | null): Save {
@@ -15,7 +16,12 @@ export function read(text: string | null): Save {
   try {
     const s = JSON.parse(text) as Partial<Save>;
     const cleared = { ...s.cleared };
-    if (s.rooms !== ROOMSET) { for (const id of Object.keys(cleared)) if (id >= "4") delete cleared[id]; if (typeof s.at === "string" && s.at >= "4") s.at = "4-1"; s.finished = false; s.rooms = ROOMSET; }   // zones 4 to 6 are new
+    if (s.rooms !== ROOMSET) {   // the same number is another room now: back to the first room of the floor you were on, with everything below the highest floor open
+      const cap = s.rooms === 2 ? 6 : 4, num = (id: unknown) => Math.min(cap, Math.max(1, Number(String(id)[0]) || 1)), ids = Object.keys(cleared), top = s.finished === true ? 7 : Math.max(num(s.at), ...ids.map(num));
+      for (const id of ids) if (num(id) >= top || !ROOMS.some(r => r.id === id)) delete cleared[id];
+      if (ids.length) for (const r of ROOMS) if (r.zone < top - 1 || r.id === "1-1" || (r.id === "3-1" && top > 2 && ids.some(id => id >= "3"))) cleared[r.id] ??= 0;   // 3-1: the night climb was open already
+      s.at = `${num(s.at)}-1`; s.few = {}; s.memories = (Array.isArray(s.memories) ? s.memories : []).filter(id => ROOMS.some(r => r.id === id && r.map.some(m => m.includes("*")))); s.rooms = ROOMSET;   // one-lesson stars were won in other rooms
+    }
     return { ...d, ...s, cleared, notes: { ...s.notes }, few: { ...s.few }, tonight: typeof s.tonight?.date === "string" && s.tonight.best >= 0 ? s.tonight : d.tonight, tales: Number.isInteger(s.tales) && s.tales! >= 0 ? s.tales! : 0, memories: Array.isArray(s.memories) ? s.memories : [], solved: Array.isArray(s.solved) ? s.solved.filter(x => typeof x === "string") : [], settings: { ...d.settings, ...s.settings, binds: { ...d.settings.binds, ...s.settings?.binds } } };
   } catch { return d; }
 }

@@ -13,9 +13,9 @@ interface Look {
 export const LOOKS: Look[] = [
   { sky: [0x33222f, 0x54363a], wall: 0x3a2530, wallHi: 0x4b303a, wallSh: 0x2a1a25, lip: 0xb87a4a, lipHi: 0xe3a866, wood: 0xc08850, far: 0x5f3e40, far2: 0x6f4a46, dark: 0.3, tint: 0xffe2c0, lamp: 0xffc070, mote: 0xffd9a0, kind: "dust" },
   { sky: [0x2b1526, 0x4a1f30], wall: 0x33192b, wallHi: 0x45233a, wallSh: 0x231020, lip: 0xc05a58, lipHi: 0xf08a72, wood: 0xc98a58, far: 0x5c2436, far2: 0x74303c, dark: 0.3, tint: 0xffd8d0, lamp: 0xffb080, mote: 0xffc0a0, kind: "dust" },
-  { sky: [0x12292e, 0x1f4644], wall: 0x17303a, wallHi: 0x21424b, wallSh: 0x0f222b, lip: 0x4fa08a, lipHi: 0x8fdcb0, wood: 0xb8965a, far: 0x24504e, far2: 0x2e625a, dark: 0.28, tint: 0xd0ffe8, lamp: 0xa0ffd0, mote: 0xffd080, kind: "ember" },
+  { sky: [0x12292e, 0x1f4644], wall: 0x17303a, wallHi: 0x21424b, wallSh: 0x0f222b, lip: 0x4fa08a, lipHi: 0x8fdcb0, wood: 0x93a184, far: 0x24504e, far2: 0x2e625a, dark: 0.28, tint: 0xd0ffe8, lamp: 0xa0ffd0, mote: 0xffd080, kind: "ember" },
   { sky: [0x4a7fa6, 0xf0c8a0], wall: 0x4a3f5c, wallHi: 0x5d506e, wallSh: 0x382f49, lip: 0x7bbf6a, lipHi: 0xc4ea88, wood: 0xb07848, far: 0x7fa8bc, far2: 0xa8bfc0, dark: 0.06, tint: 0xffffff, lamp: 0xfff0c0, mote: 0xffffff, kind: "leaf" },
-  { sky: [0x1d1838, 0x3c2f63], wall: 0x2a2350, wallHi: 0x3a3168, wallSh: 0x1c173a, lip: 0x9a86e0, lipHi: 0xd8ccff, wood: 0x8f7cc0, far: 0x40356e, far2: 0x54488a, dark: 0.28, tint: 0xe0d8ff, lamp: 0xc8b8ff, mote: 0xd8ccff, kind: "spark" },
+  { sky: [0x1d1838, 0x3c2f63], wall: 0x2a2350, wallHi: 0x3a3168, wallSh: 0x1c173a, lip: 0x9a86e0, lipHi: 0xd8ccff, wood: 0xb08a90, far: 0x40356e, far2: 0x54488a, dark: 0.28, tint: 0xe0d8ff, lamp: 0xc8b8ff, mote: 0xd8ccff, kind: "spark" },
   { sky: [0x0d1030, 0xd87a70], wall: 0x231f42, wallHi: 0x332c58, wallSh: 0x171431, lip: 0xc8a0b8, lipHi: 0xffe0d0, wood: 0x8a6a80, far: 0x3a2c56, far2: 0x563a62, dark: 0.12, tint: 0xffe8e8, lamp: 0xffd0a0, mote: 0xffffff, kind: "star" },
 ];
 export const AMBER = 0xffa040, BLUE = 0x6ab8ff;
@@ -93,7 +93,12 @@ export class Scene {
     if (w.mode === "go" && this.t % 5 === 0) this.ghosts.push({ p: this.pose(w.bud, 1), x: w.bud.x, y: w.bud.y, f: w.bud.face < 0, t: 24 });
     this.ghosts = this.ghosts.filter(g => --g.t > 0);
     // the path he would take now, worked out again only when something could have changed it
-    if (w.mode === "wait" && !w.budDead && w.bud.ground) { if (this.pathT-- <= 0) { this.path = w.preview(); this.pathT = w.plats.length ? 6 : 12; } }
+    if (w.mode === "wait" && !w.budDead && w.bud.ground) { if (this.pathT-- <= 0) { this.path = w.preview(); this.pathT = w.plats.length ? 6 : 12;
+      if (w.plats.some(p => !p.sig)) {   // where platforms swing, they can tell when a go would end on a button. it has to hold a moment longer than they say it: nobody presses at once
+        const hits = (v: World, path: { x: number; y: number }[]) => { const e = path[path.length - 1], c = e && v.cell(Math.floor(e.x / T), Math.floor(e.y / T)); return !!c && "abd".includes(c) && !v.on(c); };
+        const later = w.clone(); if (hits(w, this.path)) for (let i = 0; i < 16; i++) later.step(0);
+        if (hits(w, this.path) && hits(later, later.preview())) this.bubble = { t: 8, s: "now!" }; else if (this.bubble.s === "now!") this.bubble.t = 0;
+      } } }
     else { this.path = []; this.pathT = 4; }
     // motes in the air
     if (this.t % 9 === 0) {
@@ -131,7 +136,8 @@ export class Scene {
       const move = i && come < 1 ? (far ? "up" as const : "walk" as const) : o > 0.68 ? "walk" as const : "stand" as const;
       fb.blit(hero({ ...this.pose(b, i), move, step: Math.floor(this.t / 5) % 6, arm: "none", glad: true }), Math.round(px) - HX, Math.round(py) - HY - OY - (o > 0.68 ? Math.round((o - 0.68) * 14) : 0), { flip: i ? w.man.x < w.bud.x : w.bud.x < w.man.x && o < 0.68, a: fade }); return;
     }
-    const k = this.squash[i].k, x = Math.round(b.x) - HX, y = Math.round(b.y) - HY - OY;
+    const m = w.man, near = i && Math.abs(m.y - b.y) < 8 ? Math.max(0, 1 - Math.abs(m.x - b.x) / 9) : 0;   // standing exactly behind you: lean out so you can see them
+    const k = this.squash[i].k, x = Math.round(b.x - near * 6 * m.face) - HX, y = Math.round(b.y) - HY - OY;
     // where you will land
     if (!b.ground) {
       for (let r = Math.floor((b.y + b.h) / T); r < w.rows; r++) {
@@ -155,8 +161,16 @@ export class Scene {
       if (GATE[ch]) {
         const s = GATE[ch], col = SIG[s], bridge = ch <= "9", open = this.gate[s], vis = bridge ? open : 1 - open;
         if (bridge) {
-          fb.frame(x, y, T, T, mix(L.sky[1], col, 0.35));
+          fb.frame(x, y, T, T, mix(L.sky[1], col, 0.35)); fb.rect(x, y, T, T, INK, 0.35 * (1 - open));
+          for (let q = 1; q < T; q += 5) fb.rect(x + q, y, 3, 2, col, 1 - open);   // a dashed floor in its button's colour, with its dots
+          if (w.cell(c - 1, r) !== ch) pips(fb, x + 8, y + 6, s);
           if (vis > 0.05) { const h = Math.round(T * vis); fb.rect(x, y, T, h, mix(col, INK, 0.35)); fb.rect(x, y, T, 2, mix(col, 0xffffff, 0.3)); }
+        } else if (w.cell(c - 1, r) === ch) continue;   // drawn with its first tile, below
+        else if (w.cell(c + 1, r) === ch) {   // a door lying down is a hatch: two leaves that slide apart
+          let n = 1; while (w.cell(c + n, r) === ch) n++;
+          const W = n * T, leaf = Math.round(W / 2 * vis);
+          for (const q of [x, x + W - leaf]) if (leaf > 1) { fb.rect(q, y, leaf, 8, INK); fb.rect(q, y, leaf, 6, mix(col, INK, 0.12)); fb.rect(q, y, leaf, 2, mix(col, 0xffffff, 0.35)); for (let k = 6; k < leaf - 2; k += 8) fb.rect(q + k, y + 3, 2, 2, INK); }
+          if (vis > 0.95) fb.rect(x + W / 2 - 1, y, 2, 8, INK); if (vis > 0.5) pips(fb, x + W / 2, y + 10, s);
         } else {
           const above = w.cell(c, r - 1) === ch;
           fb.rect(x + 2, y, 1, T, mix(L.sky[0], col, 0.25)); fb.rect(x + 13, y, 1, T, mix(L.sky[0], col, 0.25));
@@ -171,7 +185,8 @@ export class Scene {
         }
       } else if (ch === "a" || ch === "b" || ch === "d") {
         const on = w.pressed({ x: c, y: r }), col = SIG[ch], h = on ? 2 : 5;
-        fb.rect(x + 1, y + T - 2, 14, 2, INK); fb.rect(x + 3, y + T - h, 10, h - 1, on ? mix(col, 0xffffff, 0.35) : col); fb.rect(x + 3, y + T - h, 10, 1, mix(col, 0xffffff, 0.5)); if (!on) pips(fb, x + 8, y + T - 4, ch);
+        if (w.cell(c - 1, r) === ch) continue; let n = 1, down = on; while (w.cell(c + n, r) === ch) { down ||= w.pressed({ x: c + n, y: r }); n++; }   // buttons side by side are one wide button
+        const ww = n * T - 6, hh = down ? 2 : h; fb.rect(x + 1, y + T - 2, ww + 4, 2, INK); fb.rect(x + 3, y + T - hh, ww, hh - 1, down ? mix(col, 0xffffff, 0.35) : col); fb.rect(x + 3, y + T - hh, ww, 1, mix(col, 0xffffff, 0.5)); if (!down) pips(fb, x + 3 + ww / 2, y + T - 4, ch);
       } else if (ch === "o" || ch === "=" || ch === "u") {
         const col = ch === "u" ? BLUE : AMBER, h = ch === "=" ? 5 : T;
         const near = ch === "u" ? w.man : w.bud, d = Math.hypot(near.x + 5 - x - 8, near.y + 7 - (y + OY) - 8), g = Math.max(0, 1 - d / 60);
@@ -180,10 +195,21 @@ export class Scene {
         if (w.cell(c, r - 1) !== ch) { fb.rect(x, y, T, 1, mix(col, 0xffffff, 0.35), 0.85); fb.rect(x, y + 1, T, 1, col, 0.4); }
         if (ch !== "=" && w.cell(c - 1, r) !== ch) fb.rect(x, y, 1, T, col, 0.6);
         if (ch !== "=" && w.cell(c + 1, r) !== ch) fb.rect(x + 15, y, 1, T, col, 0.6);
+        if (ch === "=") {   // a thin pane, not a plank: bright rim, clear middle, light falling through it
+          fb.rect(x, y, T, 5, 0xff9020, 0.55); fb.rect(x, y, T, 1, 0xffe08a); fb.rect(x, y + 4, T, 1, 0xff8a1c); if (w.cell(c - 1, r) !== ch) fb.rect(x, y, 1, 5, mix(AMBER, 0xffffff, 0.4)); if (w.cell(c + 1, r) !== ch) fb.rect(x + 15, y, 1, 5, mix(AMBER, 0xffffff, 0.4));
+          for (let q = 0; q < 14; q++) fb.rect(x, y + 5 + q, T, 1, 0xff9020, 0.34 * (1 - q / 14)); const s = Math.floor(t / 3 + c * 16) % 96; if (s < 16) fb.rect(x + s, y + 1, 1, 3, 0xffffff, 0.8);
+        }
         if ((c + r) % 3 === 0) for (let q = 0; q < (ch === "=" ? 3 : 6); q++) fb.blend(x + 9 - q, y + 2 + q, 0xffffff, 0.35);
-      } else if (ch === "c" || (ch === "j" && w.seen.has(i))) {
-        const k = w.crumble.get(i) ?? 0; if (k < 0) { if (k > -20 && t % 4 < 2) fb.frame(x + 1, y, 14, 5, L.wood); continue; }
-        const j = k > 0 ? Math.round(Math.sin(t * 1.7 + c) * 1) : 0;
+      } else if (ch === "c") {
+        const k = w.crumble.get(i) ?? 0, dark = mix(L.wood, INK, 0.45);
+        if (k < 0) { for (let q = 1; q < T; q += 5) { fb.rect(x + q, y, 2, 1, dark); fb.rect(x + q, y + 15, 2, 1, dark); } if (k > -20 && t % 4 < 2) fb.frame(x, y, T, T, L.wood); continue; }
+        const j = k > 0 ? Math.round(Math.sin(t * 1.7 + c)) : 0; fb.rect(x, y + j, T, T, INK);
+        for (let q = 0; q < 3; q++) { fb.rect(x, y + j + q * 5, T, 4, mix(L.wood, INK, 0.12 + q * 0.14)); fb.rect(x, y + j + q * 5, T, 1, mix(L.wood, 0xffffff, 0.25 - q * 0.1)); }
+        for (const [a, b] of [[4, 1], [5, 2], [5, 3], [6, 6], [5, 7], [4, 8], [11, 6], [12, 7], [12, 11], [11, 12], [7, 12]]) fb.set(x + (c % 2 ? a : 15 - a), y + b + j, INK);   // cracked through
+        if (k > 0) { fb.rect(x + 7, y + j, 2, T, INK); }
+      } else if (ch === "j" && w.seen.has(i)) {
+        const k = w.crumble.get(i) ?? 0; if (k <= 0) { for (let q = 0; q < 14; q += 3) fb.set(x + 1 + q, y, mix(L.wood, INK, 0.3)); continue; }   // gone: dots where they stood
+        const j = k < 50 ? Math.round(Math.sin(t * 1.7 + c) * 1) : 0; if (k < 24 && t % 4 < 2) continue;
         fb.rect(x + 1, y + j, 14, 5, mix(L.wood, INK, 0.2)); fb.rect(x + 1, y + j, 14, 1, mix(L.wood, 0xffffff, 0.3)); fb.set(x + 5, y + 2 + j, INK); fb.set(x + 6, y + 3 + j, INK); fb.set(x + 11, y + 2 + j, INK);
       } else if (ch === "w" || ch === "x" || ch === "y") {
         const on = w.blows(ch), low = w.cell(c, r + 1) !== ch, col = ch === "w" ? 0xe8f4ff : mix(SIG[ch === "x" ? "a" : "b"], 0xffffff, 0.45);
@@ -191,16 +217,19 @@ export class Scene {
           fb.rect(x, y, T, T, col, 0.2); if (w.cell(c - 1, r) !== ch) fb.rect(x, y, 1, T, col, 0.45); if (w.cell(c + 1, r) !== ch) fb.rect(x + 15, y, 1, T, col, 0.45);
           for (let q = 0; q < 4; q++) { const v = 1.4 + ((c * 7 + q * 5) % 4) * 0.4, sx = x + 2 + q * 4; for (let py = 0; py < T; py++) { const k = ((r * T + py + t * v + hash(c, q) * 48) % 48 + 48) % 48; if (k < 14) fb.blend(sx, y + py, 0xffffff, 0.95 - k * 0.06); } }
         }
-        if (low && w.cell(c, r + 1) === "#") { fb.rect(x + 1, y + 13, 14, 3, INK); for (let q = 0; q < 4; q++) fb.rect(x + 2 + q * 3 + (q > 1 ? 1 : 0), y + 14, 2, 1, on ? col : mix(col, INK, 0.55)); if (ch !== "w") pips(fb, x + 8, y + 10, ch === "x" ? "a" : "b"); }
+        else { fb.rect(x, y, T, T, col, 0.07); if (w.cell(c - 1, r) !== ch) fb.rect(x, y, 1, T, col, 0.5); if (w.cell(c + 1, r) !== ch) fb.rect(x + 15, y, 1, T, col, 0.5); }   // where it would blow, in the colour of its button
+        if (low && w.cell(c, r + 1) === "#") { fb.rect(x + 1, y + 13, 14, 3, INK); for (let q = 0; q < 4; q++) fb.rect(x + 2 + q * 3 + (q > 1 ? 1 : 0), y + 14, 2, 1, on ? col : mix(col, INK, 0.2)); if (ch !== "w") pips(fb, x + 8, y + 10, ch === "x" ? "a" : "b"); }
       } else if (ch === "S") {
         fb.rect(x + 2, y + 13, 12, 3, mix(L.wood, INK, 0.5)); for (let q = 0; q < 3; q++) fb.rect(x + 4, y + 10 + q, 8, 1, q % 2 ? 0x807890 : 0xd0c8e0); fb.rect(x + 2, y + 8, 12, 2, 0xf07068);
       } else if (ch === "^") {
-        for (let q = 0; q < 4; q++) for (let h = 0; h < 8; h++) { const ww = Math.ceil(h / 4) ; fb.rect(x + q * 4 + 2 - ww, y + 8 + h, ww * 2, 1, h < 2 ? 0xfff0f0 : mix(0xd86070, INK, h / 14)); }
+        for (let q = 0; q < 4; q++) for (let h = 0; h < 8; h++) { const ww = Math.ceil(h / 4) ; fb.rect(x + q * 4 + 2 - ww, y + 8 + h, ww * 2, 1, h < 3 ? 0xffffff : mix(0xc8c4d8, INK, h / 14)); }
       } else if (ch === "i") {
-        if (w.seen.has(i)) { fb.rect(x, y, T, T, 0xfff0d0, 0.18); fb.rect(x, y, T, 2, 0xfff0d0, 0.9); }
+        if (w.seen.has(i)) { for (let q = 0; q < 10; q++) fb.rect(x, y + 2 + q, T, 1, 0xfff0d0, 0.3 * (1 - q / 10)); fb.rect(x, y, T, 2, 0xfff0d0, 0.9); }
       } else if (ch === "m") {
-        const cx = x + 7.5;
-        for (let q = -20; q < 16; q++) { const hw = Math.round(8 * Math.sqrt(Math.max(0, 1 - ((q + 2) / 18) ** 2))); if (hw < 1) continue; fb.rect(Math.round(cx - hw), y + q, hw * 2, 1, 0xd8b860); if (hw > 2) fb.rect(Math.round(cx - hw + 2), y + q, hw * 2 - 4, 1, mix(0x8f9ee0, 0xd8e4ff, Math.max(0, Math.sin((q + t / 6) / 7)) * 0.6)); }
+        const cx = x + 7.5, lit = w.mode !== "go" && !w.budDead && Math.abs(w.bud.x + 5 - x - 8) < 40 && Math.abs(w.bud.y - r * T) < 24 && w.atMirror(w.bud);   // lit: from here they go the other way round
+        for (let q = 0; q < 3; q++) fb.rect(x + 8 - 24, y + 15 - q, 48, 1, 0xc8c0ff, (lit ? 0.75 : 0.45) - q * 0.12); for (const q of [-24, 23]) fb.rect(x + 8 + q, y + 11, 1, 5, 0xe8e4ff, lit ? 0.9 : 0.6);   // the light on the floor is as wide as the place that works
+        if (lit) for (let q = 5; q > 0; q--) fb.disc(x + 8, y - 2, 12 + q * 3, 0xc8c0ff, 0.06 + 0.02 * Math.sin(t / 14));
+        for (let q = -20; q < 16; q++) { const hw = Math.round(8 * Math.sqrt(Math.max(0, 1 - ((q + 2) / 18) ** 2))); if (hw < 1) continue; fb.rect(Math.round(cx - hw), y + q, hw * 2, 1, lit ? 0xfff0b0 : 0xd8b860); if (hw > 2) fb.rect(Math.round(cx - hw + 2), y + q, hw * 2 - 4, 1, mix(0x8f9ee0, 0xd8e4ff, Math.max(0, Math.sin((q + t / 6) / 7)) * 0.6)); }
         const im = Math.abs(w.bud.x + 5 - cx) < 40 && Math.abs(w.bud.y - r * T) < 24 && !w.budDead;
         if (im && Math.abs(w.bud.x + 5 - cx) < 9) fb.blit(hero(this.pose(w.bud, 1)), Math.round(w.bud.x) - HX, y - HY + 1, { flip: w.bud.face > 0, a: 0.35 });
       } else if (ch === "E") drawExit(fb, x, y, t, L);
@@ -209,18 +238,11 @@ export class Scene {
         fb.rect(x + 4, by - 1, 8, 9, 0xfff4d8); fb.rect(x + 5, by + 1, 6, 4, 0x8ab0c8); fb.rect(x + 5, by + 3, 3, 2, 0xe0a060); fb.frame(x + 3, by - 2, 10, 11, 0xc8a878);
       }
     }
-    for (const p of w.plats) { const x = Math.round(p.px), y = Math.round(p.py) - OY, ww = p.w * T; fb.rect(x, y, ww, 6, INK); fb.rect(x + 1, y + 1, ww - 2, 3, L.wood); fb.rect(x + 1, y, ww - 2, 1, mix(L.wood, 0xffffff, 0.45)); fb.disc(x + ww / 2, y + 7, 2, 0x807890); }
-
-    // his plan: a dotted line, and his outline where it ends
-    if (this.path.length > 1) {
-      const n = this.path.length;
-      this.path.forEach((p, i) => { const on = (i * 1 - t / 5) % 6; const hot = ((on % 6) + 6) % 6 < 1.2; if (i) fb.rect(Math.round(p.x) - (hot ? 1 : 0), Math.round(p.y) - OY, hot ? 2 : 1, hot ? 2 : 1, hot ? 0xffe0a0 : AMBER, hot ? 1 : 0.65); });
-      const e = this.path[n - 1];
-      if (Math.hypot(e.x - w.bud.x - 5, e.y - w.bud.y - 7) > 6) {
-        const h = hero({ who: 1, move: "stand", step: 0, arm: "none", wig: 0, blink: false, look: 0, breath: 0, glad: false });
-        fb.blit(h, Math.round(e.x) - 5 - HX, Math.round(e.y) - 7 - HY - OY, { a: 0.25 + 0.08 * Math.sin(t / 12), tint: AMBER });
-      }
+    for (const p of w.plats) {   // the rail it runs on: a lift looks like a lift before it moves
+      const x = (p.x + p.w / 2) * T, y = p.y * T + 3 - OY, n = Math.hypot(p.dx, p.dy) * 4; for (let q = 0; q <= n; q++) fb.rect(Math.round(x + p.dx * T * q / n) - 1, Math.round(y + p.dy * T * q / n), 2, 2, p.sig ? mix(SIG[p.sig], 0xffffff, 0.35) : 0x807890, q % 2 ? (p.sig ? 0.4 : 0.25) : (p.sig ? 0.95 : 0.7));
     }
+    for (const p of w.plats) { const x = Math.round(p.px), y = Math.round(p.py) - OY, ww = p.w * T; fb.rect(x, y, ww, 6, INK); fb.rect(x + 1, y + 1, ww - 2, 3, L.wood); fb.rect(x + 1, y, ww - 2, 1, mix(L.wood, 0xffffff, 0.45)); fb.disc(x + ww / 2, y + 7, 2, 0x807890); if (p.sig) fb.rect(x + 2, y + 2, ww - 4, 2, SIG[p.sig]); }
+
     for (const g of this.ghosts) fb.blit(hero(g.p), Math.round(g.x) - HX, Math.round(g.y) - HY - OY, { flip: g.f, a: g.t / 80, tint: AMBER });
 
     this.person(w.bud, 1); this.person(w.man, 0);
@@ -231,11 +253,26 @@ export class Scene {
       else if (p.r === 9) { const a = Math.min(1, k * 2.5); fb.rect(x - 2, y - 1, 2, 2, p.c, a); fb.rect(x + 1, y - 1, 2, 2, p.c, a); fb.rect(x - 2, y, 5, 2, p.c, a); fb.rect(x - 1, y + 2, 3, 1, p.c, a); fb.rect(x, y + 3, 1, 1, p.c, a); }
       else fb.rect(x, y, p.r > 1 && k > 0.4 ? 2 : 1, p.r > 1 && k > 0.4 ? 2 : 1, p.c, Math.min(1, k * 2));
     }
-    this.light();
+    this.light(); this.plan();
     for (const s of w.level.signs ?? []) this.sign(s.x * T, s.y * T - OY, s.text);
     this.overhead();
     if (this.flash) fb.rect(0, 0, VW, VH, 0xfff4d0, this.flash / 40);
     return fb;
+  }
+
+  /** What they are about to do: a dotted line, and the twin half there where it ends. Drawn after the light, or dark rooms swallow it. */
+  private plan() {
+    const fb = this.fb, w = this.world, t = this.t;
+    if (this.path.length > 1) {
+      const n = this.path.length;
+      this.path.forEach((p, i) => { const on = (i * 1 - t / 5) % 6; const hot = ((on % 6) + 6) % 6 < 1.2; if (i && [w.bud, w.man].every(b => Math.hypot(p.x - b.x - 5, p.y - b.y - 7) > 9)) fb.rect(Math.round(p.x) - 1, Math.round(p.y) - (hot ? 1 : 0) - OY, 2, hot ? 3 : 2, hot ? 0xffe0a0 : w.atMirror(w.bud) ? 0xc8c0ff : AMBER, hot ? 1 : 0.75); });
+      const e = this.path[n - 1], turned = w.atMirror(w.bud);
+      if (Math.hypot(e.x - w.bud.x - 5, e.y - w.bud.y - 7) > 6) {
+        const h = hero({ who: 1, move: "stand", step: 0, arm: "none", wig: 0, blink: false, look: 0, breath: 0, glad: false });
+        const at = [Math.round(e.x) - 5 - HX, Math.round(e.y) - 7 - HY - OY] as const, edge = turned ? 0xd8d0ff : 0xffe0a0, line = h.outlined(edge); for (let q = 0; q < line.p.length; q++) if (h.p[q] >= 0) line.p[q] = -1;
+        fb.blit(line, ...at, { a: 0.8 + 0.2 * Math.sin(t / 12), flip: turned }); fb.blit(h, ...at, { a: 0.35, flip: turned });   // an outline with their own colours faint inside: one flat colour looked like nobody, a solid one like a third twin
+      }
+    }
   }
 
   private lm = new Float32Array((VW / 4) * (VH / 4 + 1));
@@ -276,7 +313,8 @@ export class Scene {
       this.strip(w.rec, w.rec.length, k > 0.75);
     } else {
       if (this.bubble.t) { const s = this.bubble.s, ww = textW(s) + 6; fb.rect(x - ww / 2, y - 6, ww, 9, INK); fb.rect(x - ww / 2 + 1, y - 5, ww - 2, 7, 0xfff4e0); textC(fb, s, x, y - 4, INK); }
-      if (w.tape.length && w.mode !== "follow") this.strip(w.tape, w.mode === "go" ? w.pos : -1, false);
+      const up = [w.man, w.bud].some(b => b.y < 40 && Math.abs(b.x - VW / 2) < 90);   // somebody flies up there: they matter more than the strip
+      if (w.tape.length && w.mode !== "follow" && !up) this.strip(w.tape, w.mode === "go" ? w.pos : -1, false);
     }
     if (w.flip && w.mode === "go") { fb.rect(x - 5, y + 1, 10, 1, 0xe8e0ff); fb.set(x - 4, y, 0xe8e0ff); fb.set(x - 4, y + 2, 0xe8e0ff); fb.set(x + 3, y, 0xe8e0ff); fb.set(x + 3, y + 2, 0xe8e0ff); }
   }
@@ -285,6 +323,8 @@ export class Scene {
     const fb = this.fb, W = 150, x0 = (VW - W) / 2, y0 = 14, k = W / PH.tapeMax, live = this.world.mode === "watch";
     fb.rect(x0 - 3, y0 - 1, W + 6, 11, INK, 0.75);
     const row = (bit: number, y: number, h: number, c: Col) => { let s = -1; for (let i = 0; i <= tape.length; i++) { const on = i < tape.length && (tape[i] & bit) !== 0; if (on && s < 0) s = i; if (!on && s >= 0) { fb.rect(x0 + Math.floor(s * k), y0 + y, Math.max(1, Math.round((i - s) * k)), h, c, live || at < 0 || i <= at ? 1 : 0.55); s = -1; } } };
+    // standing still is a move too, once you have begun: a dotted line, or it looks as if nothing was learned
+    const first = tape.findIndex(m => m); if (first >= 0) for (let px = Math.ceil(first * k); px < Math.floor(tape.length * k); px += 3) { const i = Math.min(tape.length - 1, Math.round(px / k)); if (i > first && !tape[i]) fb.rect(x0 + px, y0 + 6, 2, 1, 0xd8c8b8, live || at < 0 || i <= at ? 1 : 0.55); }
     row(RIGHT, 5, 3, 0xffa85a); row(LEFT, 5, 3, 0x7ac0f0); row(JUMP, 1, 3, 0xfff0c0); row(USE, 0, 9, 0xf4e060);
     if (live) { fb.rect(x0 + Math.round(tape.length * k), y0, 1, 9, hurry && this.t % 20 < 10 ? 0xff6060 : 0xffffff); fb.disc(x0 - 7, y0 + 4, 2, this.t % 40 < 26 ? 0xff5050 : 0x702028); }
     else if (at >= 0) fb.rect(x0 + Math.round(at * k), y0, 1, 9, 0xffffff);

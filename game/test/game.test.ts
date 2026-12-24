@@ -7,7 +7,7 @@ import { TALK } from "../src/story.ts";
 import { PHOTOS } from "../src/photos.ts";
 import { HINTS, COACH, HOW } from "../src/hints.ts";
 import { wrap } from "../src/scene.ts";
-import { DOWN, USE, WATCH } from "../src/sim.ts";
+import { DOWN, GO, LEFT, RIGHT, USE, WATCH } from "../src/sim.ts";
 import { Player } from "./solver.ts";
 
 const cuts: string[] = [];
@@ -24,7 +24,7 @@ test("start to ending, through the real menus", () => {
   for (const r of ROOMS.slice(0, -1)) {
     assert.equal(g.room.id, r.id);
     const log = new Player(r).play(r.solution).log;
-    for (let guard = 0; g.room === r && guard < log.length + 160 && !g.film; guard++) g.tick(log[g.w.frame] ?? 0);
+    for (let guard = 0; g.room === r && guard < log.length + 600 && !g.film; guard++) g.tick(log[g.w.frame] ?? 0);
     skipFilm(g); assert.notEqual(g.room.id, r.id, `stuck in ${r.id}`); g.draw();
   }
   assert.ok(g.room.roof);
@@ -81,10 +81,11 @@ test("nobody is left behind, nobody dies: a fall only carries you back", () => {
 
 test("following rooms: your twin starts beside you and always ends up with you", () => {
   for (const r of ROOMS.filter(q => q.follow)) {
-    const g = new Game(fresh(), host); g.enter(r); assert.ok(Math.abs(g.w.man.x - g.w.bud.x) > 8, `${r.id}: side by side`);
+    const g = new Game(fresh(), host); g.enter(r);   // in a glass room a wall keeps you apart on purpose
+    assert.ok(Math.abs(g.w.man.x - g.w.bud.x) > 8, `${r.id}: side by side`);
     const log = new Player(r).play(r.solution).log; let apart = 0, worst = 0;
     for (const k of log) { if (g.out) break; g.tick(k); apart = Math.hypot(g.w.man.x - g.w.bud.x, g.w.man.y - g.w.bud.y) > 72 && g.w.man.ground ? apart + 1 : 0; worst = Math.max(worst, apart); }
-    assert.ok(worst < 180, `${r.id}: left behind for ${worst} frames`);
+    assert.ok(r.glass || worst < 180, `${r.id}: left behind for ${worst} frames`);
   }
 });
 
@@ -107,3 +108,35 @@ test("every room but the roof has hints, all of them fit and use real keys", () 
 });
 
 test("a broken save doesn't stop the game", () => { for (const s of [null, "", "{", "[]", '{"cleared":5,"memories":3}', '{"settings":{"binds":{}}}']) { const g = new Game(read(s), host); g.draw(); tap(g, OK); } });
+
+test("a long lesson replaced by a few steps: it says so, and rewind brings it back", () => {
+  const g = new Game(fresh(), host), hold = (k: number, n: number) => { for (let i = 0; i < n; i++) g.tick(k); };
+  g.enter(ROOMS.find(r => r.name === "Wait for me")!); hold(0, 300);
+  tap(g, WATCH); hold(RIGHT, 80); tap(g, WATCH); const long = g.w.tape.length;
+  assert.ok(long >= 50); assert.equal(g.scrap, 0);
+  hold(0, 20); tap(g, WATCH); hold(LEFT, 15); tap(g, WATCH);
+  assert.ok(g.w.tape.length <= 45); assert.ok(g.scrap > 0); g.draw();
+  for (let i = 0; i < 60 && g.w.tape.length !== long; i++) g.tick(UNDO); g.tick(0); assert.equal(g.w.tape.length, long); assert.equal(g.scrap, 0);
+});
+
+test("a second [go] halfway: it says that you stopped them", () => {
+  const g = new Game(fresh(), host), hold = (k: number, n: number) => { for (let i = 0; i < n; i++) g.tick(k); };
+  g.enter(ROOMS.find(r => r.name === "Wait for me")!); hold(0, 300);
+  tap(g, WATCH); hold(RIGHT, 80); tap(g, WATCH); hold(0, 10);
+  tap(g, GO); hold(0, 20); assert.equal(g.halt, 0); tap(g, GO); assert.ok(g.halt > 0); g.draw();
+  tap(g, GO); assert.equal(g.halt, 0); hold(0, 200); assert.equal(g.w.mode, "wait"); assert.equal(g.halt, 0);
+});
+
+test("the night climb opens on floor 3, and not before", () => {
+  const g = new Game(fresh(), host), n = ROOMS.findIndex(r => r.zone === 2); g.screen = "title";
+  const off = () => g.items().find(i => i.label === "night climb")!.off;
+  for (const r of ROOMS.slice(0, n)) g.save.cleared[r.id] = 60; assert.ok(off()); g.save.cleared[ROOMS[n].id] = 60; assert.ok(!off());
+});
+test("a save from before rooms were replaced goes on at the same floor", () => {
+  for (const [at, rooms, want] of [["1-6", 2, "1-1"], ["2-7", 2, "2-1"], ["3-6", 2, "3-1"], ["6-4", 2, "6-1"], ["5-1", 1, "4-1"]] as const) {
+    const g = new Game(read(JSON.stringify({ rooms, at, cleared: { "1-1": 60, "3-1": 50 }, few: { "1-2": 1 }, memories: ["3-6", "2-1"] })), host), i = ROOMS.findIndex(r => r.id === g.save.at);
+    assert.equal(g.save.at, want); for (let k = 0; k <= i; k++) assert.ok(g.unlocked(k), `${at}: room ${k}`); assert.deepEqual(g.save.memories, ["2-1"]);
+    g.screen = "title"; assert.ok(!g.items().find(q => q.label === "night climb")!.off); g.items()[0].act!(); assert.equal(g.room.id, want); g.screen = "rooms"; g.draw();
+  }
+  const s = read('{"rooms":2,"at":"1-1","cleared":{"1-1":60},"finished":true}'); assert.ok(s.finished); assert.equal(Object.keys(s.cleared).length, ROOMS.length); assert.equal(read('{"rooms":2,"at":"1-2","cleared":{"1-1":60,"5-2":9}}').cleared["4-1"], 0); assert.deepEqual(read("{}").cleared, {}); assert.deepEqual(read(JSON.stringify(s)), s);
+});

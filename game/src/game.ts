@@ -7,9 +7,9 @@ import { floor, zoneAt, MEMORY, STRETCH, type Floor } from "./endless.ts";
 import { NIGHT, LANDING, TALES, MORNING, newNight, burn, firefly, glow, up as climb, choose, speed, starts, today, seedOf, type Night } from "./night.ts";
 import { amberEdges, moonlight, drawFirefly, drawHud, drawLanding, drawOver, stripWord, glassRims, upSigns } from "./night-look.ts";
 import { TALK, ROOF, type Line } from "./story.ts";
-import { HINTS, HOW, COACH, STAY, cue } from "./hints.ts";
+import { CALLS, HINTS, HOW, COACH, STAY, cue } from "./hints.ts";
 import { Scene, VW, VH, LOOKS, paintBack, rich, richW, wrap } from "./scene.ts";
-import { World, LEFT, RIGHT, JUMP, DOWN, USE } from "./sim.ts";
+import { GO, World, LEFT, RIGHT, JUMP, DOWN, USE } from "./sim.ts";
 import { fresh, type Save, type Note } from "./save.ts";
 import { Film } from "./cine/film.ts";
 import { FILMS } from "./cine/films.ts";
@@ -60,7 +60,7 @@ export class Game {
     const old = slide ? this.snapshot() : null;
     this.room = room; this.w = new World(room); this.scene.enter(this.w);
     this.slide = old ? { old, t: 0 } : null;
-    this.screen = "play"; this.roomTime = 0; this.waved = 0; this.stuck = 0; this.hint = 0; this.past = []; this.rewinding = 0; this.lessons = 0; this.out = 0; this.lines = this.night ? [] : TALK[room.name] ?? []; this.talk = this.lines.length && this.save.cleared[room.id] === undefined ? { n: 0, t: -40 } : null; this.shot.t = 0; this.zone = room.zone; this.card = 150;
+    this.screen = "play"; this.roomTime = 0; this.waved = 0; this.stuck = 0; this.hint = 0; this.past = []; this.rewinding = 0; this.lessons = 0; this.out = 0; this.slip = 0; this.lost = 0; this.fell = 0; this.scrap = 0; this.halt = 0; this.here = 0; this.lines = this.night ? [] : TALK[room.name] ?? []; this.talk = this.lines.length && this.save.cleared[room.id] === undefined ? { n: 0, t: -40 } : null; this.shot = { t: 0, room: "" }; this.zone = room.zone; this.card = 150;
     this.zoneCard = !this.night && room.id.endsWith("-1") && room.zone >= 0 ? 290 : 0;
     if (!this.night) { this.save.at = room.id; this.host.save(this.save); }
     this.syncKeys();
@@ -74,7 +74,7 @@ export class Game {
     const n = this.save.notes, rows = ROOMS.filter(r => n[r.id]).map(r => { const x = n[r.id], c = this.save.cleared[r.id]; return `${r.id} ${r.name}: ${c ? "done" : x.skips ? "SKIPPED" : "NOT DONE"}, ${Math.round(x.t / 60)}s, falls ${x.falls}, lessons ${x.lessons}, hints ${x.hints}, resets ${x.resets}, rewinds ${x.undos}`; });
     return `Twins play notes\n${rows.join("\n")}\nnight best ${this.save.best}, pats ${this.save.pats}`;
   }
-  restart() { if (this.past.length) this.note().resets++; const tape = this.w.level.lead ? [] : this.w.tape; this.w = new World(this.room, tape); const t = this.scene; t.enter(this.w); this.host.sfx("back"); }   // the past stays: a reset can be rewound too
+  restart() { if (this.past.length) this.note().resets++; const tape = this.w.level.lead ? [] : this.w.tape, before = this.w.before + this.w.frame + 240, slow = this.w.slow; this.w = new World(this.room, tape); this.w.before = before; this.w.slow = slow; const t = this.scene; t.enter(this.w); this.host.sfx("back"); }   // the past stays: a reset can be rewound too
   private leave() {
     if (this.night) {
       const n = this.night, s = this.save;
@@ -88,8 +88,9 @@ export class Game {
     const s = this.save, id = this.room.id;
     s.cleared[id] = Math.min(s.cleared[id] ?? Infinity, this.roomTime);
     if (this.room.needsBuddy !== false) {
-      const star = this.lessons <= 1, had = s.few[id] !== undefined && s.few[id] <= 1; s.few[id] = Math.min(s.few[id] ?? Infinity, this.lessons);
-      this.toast = { t: 170, star, s: star ? (had ? "one lesson" : "one lesson was enough!") : `${this.lessons} lessons. it can be done with one` };
+      const star = this.lessons <= 1; s.few[id] = Math.min(s.few[id] ?? Infinity, this.lessons);
+      const stars = Object.values(s.few).filter(n => n <= 1).length;   // the words three times, then just the star; more than one lesson: say nothing, players read it as telling off
+      if (star) this.toast = { t: stars > 3 ? 90 : 170, star, s: stars > 3 ? "" : this.room.name.toLowerCase() + ": one lesson" };
       if (star) this.host.sfx("star");
     }
     if (this.w.got && !s.memories.includes(id)) s.memories.push(id);
@@ -135,7 +136,7 @@ export class Game {
         { label: started ? (s.finished && s.at === "1-1" ? "climb again" : "continue") : "start", act: () => { this.night = null; const r = ROOMS.find(r => r.id === s.at) ?? ROOMS[0]; if (!started) this.play("intro", () => this.enter(r)); else this.enter(r); } },
         ...(started ? [{ label: "rooms", act: () => { go("rooms")(); this.sel = Math.max(0, ROOMS.findIndex(r => r.id === s.at)); } }] : []),
         ...(s.memories.length ? [{ label: "photos", act: go("photos"), value: () => `${s.memories.length} of ${PHOTOS.length}` }] : []),
-        { label: "night climb", act: go("night"), off: !s.cleared["3-1"], value: () => s.cleared["3-1"] ? (s.best ? `best ${s.best}` : "") : "after room 3-1" },
+        { label: "night climb", act: go("night"), off: s.cleared["3-1"] === undefined, value: () => s.cleared["3-1"] !== undefined ? (s.best ? `best ${s.best}` : "") : "after room 3-1" },
         { label: "how to play", act: go("how") }, { label: "settings", act: go("settings") },
       ];
       case "pause": return [
@@ -173,7 +174,8 @@ export class Game {
     else if (this.screen === "pause") this.screen = "play";
     else if (this.screen === "nightover") this.toTitle();
   }
-  unlocked(i: number) { return i === 0 || ROOMS[i].id === this.save.at || this.save.finished || this.save.cleared[ROOMS[i].id] !== undefined || this.save.cleared[ROOMS[i - 1].id] !== undefined; }
+  /** Everything up to the room after the highest one you have been through: a room added in between is never locked. */
+  unlocked(i: number) { return i === 0 || ROOMS[i].id === this.save.at || this.save.finished || ROOMS.some((r, n) => n >= i - 1 && this.save.cleared[r.id] !== undefined); }
 
   private menu(press: number) {
     if (press & BACK) { this.host.sfx("menu"); this.back(); return; }
@@ -211,29 +213,36 @@ export class Game {
     if (this.out) {   // through the door: he hops, you go in
       this.w.ev = []; this.scene.out = 1 - --this.out / this.outLen; this.scene.tick(); if (!this.out) this.leave(); return;
     }
+    if (this.shot.t) { this.shot.t--; this.scene.tick(); if (this.shot.t < 360 && press & (JUMP | OK) && this.shot.t > 24) this.shot.t = 24; if (!this.shot.t) { this.shot.room = ""; this.depart(); } return; }
     if (press & PAUSE) { this.screen = "pause"; this.sel = 0; this.host.sfx("menu"); return; }
     if ((press & RESTART) && !this.night) { this.restart(); return; }
     if ((press & RESTART) && this.night) { this.restart(); }
     if (press & HINT && this.night) { const n = this.night; if (!n.offer) { if (!n.hinted) { n.hinted = true; n.light = Math.max(S1, n.light - NIGHT.hint); this.note().hints++; } this.hint = this.hint ? 0 : 120 + 5 * (this.room as Floor).hint.length; this.host.sfx("menu"); } }   // it closes by itself once read: it lay over the room. opening it again is free
     if (press & HINT && !this.night) { this.hint = (this.hint + 1) % ((HINTS[this.room.name]?.length ?? 0) + 1); if (this.hint) this.note().hints++; this.host.sfx("menu"); }
     if (this.talk && !this.zoneCard && !(keys & UNDO)) { const l = this.lines; if (++this.talk.t > 60 + l[this.talk.n][1].length * 4) { this.talk.t = -14; if (++this.talk.n >= l.length) this.talk = null; } }
-    if (this.toast.t) this.toast.t--; if (this.shot.t) this.shot.t--;
+    if (this.toast.t) this.toast.t--; if (!this.w.got) this.shot.room = "";
     if (keys & UNDO && !this.room.roof && (!this.waved)) { this.rewind(keys, press); return; }
     if (this.rewinding) { this.rewinding = 0; this.w.man.prev = keys & 127; }
     if (this.roomTime % 2 === 0) { this.past.push({ w: this.w.clone(), lessons: this.lessons }); if (this.past.length > 900) this.past.shift(); }
     const w = this.w, s = this.scene;
-    if (this.card) this.card--; if (this.zoneCard) this.zoneCard--;
+    if (this.card) this.card--; if (this.zoneCard) this.zoneCard = keys && this.zoneCard < 210 && this.zoneCard > 30 ? 30 : this.zoneCard - 1;   // it makes way as soon as you play
     this.roomTime++; this.save.time++; this.stuck++;
-    const deaths = w.deaths;
+    const deaths = w.deaths, showing = w.mode === "watch", held = w.budDead, going = w.mode === "go", knew = w.tape.length;
     w.step(keys & 127);
     const note = this.note(); note.t++;
     this.save.deaths += w.deaths - deaths; note.falls += w.deaths - deaths;
     if (w.deaths > deaths && !this.save.settings.knowsUndo) this.slip = 300;
-    if (this.slip) this.slip--;
+    if (w.deaths > deaths && showing && w.ev.some(e => e.t === "learned")) this.lost = 330;
+    if (w.mode !== "wait") this.halt = 0; else if (going && keys & GO && this.ran < w.tape.length - 6) this.halt = 300; else if (this.halt) this.halt--;
+    this.ran = w.mode === "go" ? this.ran + 1 : 0;
+    if (w.mode === "watch") this.scrap = 0; else if (showing && knew >= 50 && w.tape.length <= 45 && w.tape.length * 2 <= knew && w.ev.some(e => e.t === "learned")) this.scrap = 300; else if (this.scrap) this.scrap--;
+    if (w.budDead && !held && (this.room.lead || this.room.name === "Gusts")) this.fell = 240;
+    if (this.fell) this.fell--;
+    if (this.slip) this.slip--; if (this.lost) this.lost = w.mode === "watch" ? 0 : this.lost - 1;
     if (press & USE && !this.room.roof && w.mode !== "watch" && w.mode !== "go" && !w.dead && !w.budDead && w.man.ground && Math.abs(w.man.x - w.bud.x) < 18 && Math.abs(w.man.y - w.bud.y) < 6) {   // a pat on the hood
       w.man.wave = 0; if (Math.abs(w.man.x - w.bud.x) > 1) w.man.face = w.bud.x < w.man.x ? -1 : 1; w.ev = w.ev.filter(e => e.t !== "wave"); w.ev.push({ t: "pat", x: w.bud.x + 5, y: w.bud.y, who: 1 }); this.save.pats++;
     }
-    for (const e of w.ev) { if (e.t === "learned") { this.lessons++; note.lessons++; } if (e.t === "memory" && !this.night) this.shot = { t: 420, room: this.room.name }; }
+    for (const e of w.ev) { if (e.t === "here") this.here++; if (e.t === "learned") { this.lessons++; note.lessons++; } if (e.t === "memory" && !this.night) this.shot.room = this.room.name; }
     if (this.room.roof) this.roof(press);
     s.tick(); if (!this.save.settings.shake) s.shake = 0;
     for (const e of w.ev) if (e.t !== "press" && e.t !== "release" || this.roomTime > 2) this.host.sfx(e.t, e.who, (e.x / VW) * 1.2 - 0.6);
@@ -248,15 +257,24 @@ export class Game {
         if (n.kept.length < was) { this.host.sfx("match"); this.toast = { t: 300, s: "the lamp went out. you light it with the last match", star: false }; this.flare = 40; } else if (n.light < NIGHT.full / 4 && n.time % (n.light < NIGHT.full / 8 ? 40 : 60) === 0) this.host.sfx("low");
       }
     }
-    if (w.done) { if (this.night) { this.outLen = this.out = Math.hypot(w.man.x - w.bud.x, w.man.y - w.bud.y) < 28 ? 30 : 40; if (this.out > 30) this.host.sfx("here"); this.talk = null; } else {   // nobody goes through alone: your twin comes to you first, from wherever they are
-      this.outLen = this.out = this.room.follow || Math.hypot(w.man.x - w.bud.x, w.man.y - w.bud.y) < 28 ? 44 : 72; this.toast.t = 0; this.talk = null; if (this.out > 44) this.host.sfx("here"); } }
+    if (w.done && this.shot.room && !this.night) { this.shot.t = 420; return; }   // at the door you look at the photo together, out of the way of the climbing
+    if (w.done) { if (this.night) { this.outLen = this.out = Math.hypot(w.man.x - w.bud.x, w.man.y - w.bud.y) < 28 ? 30 : 40; if (this.out > 30) this.host.sfx("here"); this.talk = null; } else this.depart(); }
   }
+  /** Nobody goes through alone: your twin comes to you first, from wherever they are. */
+  private depart() {
+    const w = this.w; this.outLen = this.out = this.room.follow || Math.hypot(w.man.x - w.bud.x, w.man.y - w.bud.y) < 28 ? 44 : 72; this.toast.t = 0; this.talk = null; if (this.out > 44) this.host.sfx("here");
+  }
+  fell = 0;   // on the last floor they walk on their own: say so when they fell, it looks like a restart
+  here = 0;   // how often they were called over without being shown anything
+  halt = 0; ran = 0;   // a second [go] stopped them halfway: often meant as a push
+  scrap = 0;   // a long lesson was just replaced by a few steps: nearly always by mistake
+  lost = 0;   // you fell while showing: that lesson is gone, and it should say so
   private filmFresh = false;   // the key that started the film must be let go before it can skip it
   lines: Line[] = []; slip = 0; talk: { n: number; t: number } | null = null;
   /** Held: time runs backwards at double speed, for both of you, lesson and all. */
   private rewind(keys: number, press: number) {
     if (press & UNDO) { this.note().undos++; this.save.settings.knowsUndo = true; this.slip = 0; }
-    this.rewinding++; this.scene.t++; this.slip = 0;
+    this.rewinding++; this.scene.t++; this.slip = 0; this.scrap = 0; this.halt = 0;
     if (this.night && !this.night.offer) this.night.light = Math.max(1, this.night.light - 1);   // the lamp doesn't come back
     const p = this.past.pop(); if (!p) return;
     this.w = p.w; this.w.man.prev = keys & 127; this.lessons = p.lessons; this.scene.rewound(this.w);
@@ -326,7 +344,7 @@ export class Game {
       fb.rect(0, 70, VW, 44, INK, a * 0.72); textC(fb, z.name, VW / 2, 79, mix(INK, PAPER, a), 3); textC(fb, z.sub, VW / 2, 101, mix(INK, 0xffb060, a));
     } else if (this.card > 20) { const a = Math.min(1, (this.card - 20) / 25); text(fb, `${this.room.id}  ${this.room.name}`, 6, 2 + (this.save.settings.prompts ? 13 : 0), mix(LOOKS[this.room.zone].wall, PAPER, a), 1, INK); }
     if (this.screen === "play") this.drawHelp();
-    if (this.toast.t && !this.zoneCard) { const s = this.toast.s, a = Math.min(1, this.toast.t / 20), ww = textW(s) + (this.toast.star ? 22 : 12), x = Math.round((VW - ww) / 2), y = this.night ? 26 : VH - 24; fb.rect(x, y, ww, 13, INK, 0.85 * a); if (this.toast.star) star(fb, x + 5, y + 3, 0xffd860); text(fb, s, x + (this.toast.star ? 16 : 6), y + 4, mix(INK, this.toast.star ? 0xffe8a0 : PAPER, a)); }
+    if (this.toast.t && !this.zoneCard) { const s = this.toast.s, a = Math.min(1, this.toast.t / 20), ww = textW(s) + (this.toast.star ? 22 : 12), x = this.night ? Math.round((VW - ww) / 2) : VW - ww - 4, y = this.night ? 26 : 14; fb.rect(x, y, ww, 13, INK, 0.85 * a); if (this.toast.star) star(fb, x + 5, y + 3, 0xffd860); text(fb, s, x + (this.toast.star ? 16 : 6), y + 4, mix(INK, this.toast.star ? 0xffe8a0 : PAPER, a)); }
     if (this.screen === "play" && !this.zoneCard && !this.out) {
       const line = this.talk && this.talk.t >= 0 ? this.lines[this.talk.n] : this.waved ? [...ROOF].reverse().find(([at]) => this.waved > at && this.waved < at + 120)?.[1] : undefined;
       if (line) this.speech(line);
@@ -337,21 +355,36 @@ export class Game {
   /** The words over the room: what the keys do now, what to do next, and any hint asked for. */
   private drawHelp() {
     const fb = this.fb, keys = this.scene.keys, w = this.w, hints = HINTS[this.room.name] ?? [];
-    if (this.save.settings.prompts && !this.night) {
+    if (this.save.settings.prompts && !this.night && !this.shot.t) {
       const c = cue(w, !!this.room.roof);
       if (!this.room.roof) { fb.rect(0, 0, VW, 12, INK, 0.8); rich(fb, c, 5, 3, keys); if (hints.length) { const h = "[undo] rewind [hint] hint"; rich(fb, h, VW - 5 - richW(h, keys), 3, keys, DIM); } }
-      if (this.slip) { const s = "hold [undo] to rewind"; const x = Math.round((VW - richW(s, keys)) / 2); fb.rect(x - 6, VH - 24, richW(s, keys) + 12, 15, INK, 0.88); rich(fb, s, x, VH - 20, keys); }
     }
     if (this.night || this.zoneCard || this.out || (this.shot.t && !this.hint)) return;
-    const coach = this.roomTime < 60 * 9 || STAY.has(this.room.name) ? COACH[this.room.name]?.(w) : null, late = this.stuck > 60 * 60 && this.stuck % 1200 < 360;
-    const body = this.hint ? hints[this.hint - 1] : coach ?? (late && hints.length ? "stuck? press [hint] for a hint." : null);
+    const coach = this.roomTime < 60 * 9 || STAY.has(this.room.name) ? COACH[this.room.name]?.(w) : null, late = w.mode !== "go" && (this.stuck > 60 * 60 && this.stuck < 60 * 66 || w.loops > 5 && !this.note().hints && this.stuck % 1200 < 420);
+    if (this.room.roof) { if (!this.waved && this.roomTime > 60 * 7) { const s = "[use]", x = Math.round(w.man.x) + 5 - Math.round(richW(s, keys) / 2); rich(fb, s, x, Math.round(w.man.y) - 30 + Math.round(Math.sin(this.t / 20)), keys); } return; }   // they have waved a few times: here is your hand
+    const body = this.hint ? hints[this.hint - 1] : this.fell && this.save.settings.prompts ? this.room.lead ? "they fell, and you carried them back. press [go] and try again." : "the boards broke under them. they are rotten: they hold a walk, not a stop." : this.lost && this.save.settings.prompts ? "you fell. they learned it up to the edge." : this.halt && this.save.settings.prompts ? "you stopped them halfway. press [go] once more, and they start again from the first step." : this.scrap && this.save.settings.prompts ? "now they know only those few steps. to get the old moves back, hold [undo]." : this.slip && !coach && this.save.settings.prompts ? "slipped? hold [undo] to rewind." : coach ?? ((w.frame > 60 * 20 || this.here > 1 && w.frame > 600 || w.deaths > 2) && !w.tape.length && w.mode === "wait" && !CALLS.has(this.room.name) && this.room.needsBuddy !== false ? "your twin only does what you show them. press [watch], do the moves, press [watch]." : late && hints.length ? "stuck? press [hint] for a hint." : null);
+    if (this.room.name === "Watch me" && !w.on("a") && w.mode !== "go") { const b = w.buttons[0], x = b.x * 16 + 8, y = b.y * 16 - 14 + Math.round(Math.sin(this.t / 9) * 2); for (let i = 0; i < 6; i++) { fb.rect(x - 7 + i, y + i, 14 - i * 2, 2, INK); } for (let i = 0; i < 5; i++) fb.rect(x - 5 + i, y + i, 10 - i * 2, 1, 0xff7080); }   // the first button of all: this is it
     if (!body) return;
     const head = this.hint ? `hint ${this.hint} of ${hints.length}` : "", foot = this.hint < hints.length ? "[hint] next hint" : "[hint] close";
     const lines = wrap(body, 270, keys), wd = Math.max(...lines.map(l => richW(l, keys)), head ? 150 : 0) + 16, h = lines.length * 13 + 5 + (head ? 13 : 0);
-    const x = Math.round((VW - wd) / 2), y = w.man.y < 96 ? VH - 20 - h : 28;   // out of your way
-    fb.rect(x, y, wd, h, INK, 0.88); fb.frame(x + 1, y + 1, wd - 2, h - 2, head ? 0xffc070 : 0x6f4a46);
+    const [x, y] = this.spot(body, wd, h);
+    const under = [w.man, w.bud].some(b => b.x + 14 > x && b.x < x + wd && b.y + 18 > y && b.y - 8 < y + h);   // it never jumps about: you show through it
+    fb.rect(x, y, wd, h, INK, under ? 0.45 : 0.88); fb.frame(x + 1, y + 1, wd - 2, h - 2, head ? 0xffc070 : 0x6f4a46);
     if (head) { text(fb, head, x + 8, y + 6, 0xffc070); rich(fb, foot, x + wd - 8 - richW(foot, keys), y + 6, keys, DIM); }
     lines.forEach((l, i) => rich(fb, l, x + 8, y + 6 + (head ? 13 : 0) + i * 13, keys));
+  }
+  private box = { s: "", x: 0, y: 0 };
+  /** Where a box of words hides the least: not the door, the buttons or either twin. It stays there while the words stay. */
+  private spot(s: string, wd: number, h: number): [number, number] {
+    const w = this.w, m = 10, key = this.room.id + s;
+    const cost = (x: number, y: number) => {
+      const on = (cx: number, cy: number) => cx > x - m && cx < x + wd + m && cy > y - m && cy < y + h + m; let c = 0;
+      w.grid.forEach((row, j) => row.forEach((ch, i) => { if (on(i * 16 + 8, j * 16 + 4)) c += ch === "E" ? 9 : "abd*mS".includes(ch) ? 5 : "ABD".includes(ch) ? 5 : "=-ouic".includes(ch) ? 1 : ch === "#" ? 0.2 : 0; }));
+      for (const b of [w.man, w.bud]) if (on(b.x + 5, b.y + 3)) c += 12; return c;
+    };
+    if (this.box.s === key) return [this.box.x, this.box.y];
+    let best = Infinity; for (const y of [28, 64, VH - 20 - h]) for (const x of [Math.round((VW - wd) / 2), 18, VW - 18 - wd]) { const c = cost(x, y) + (y > 28 ? 1.5 : 0); if (c < best - 0.01) { best = c; this.box = { s: key, x, y }; } }
+    return [this.box.x, this.box.y];
   }
   private drawHow() {
     const fb = this.fb, keys = this.scene.keys, x = 34, w = VW - 68;
@@ -360,17 +393,24 @@ export class Game {
     let y = 38; HOW.forEach((s, i) => { for (const l of wrap(s, w - 32, keys)) { rich(fb, l, x + 16, y, keys, i === 0 ? 0xffc070 : PAPER); y += 13; } y += i === 0 || i === 4 ? 6 : 2; });
     textC(fb, "> back", VW / 2, 194, 0xffffff);
   }
+  private side = { s: "", f: 0.5, up: 0 };
   private speech([id, s]: Line) {
     const fb = this.fb, w = this.w, b = id ? w.bud : w.man; if (id ? w.budDead : w.dead) return;
-    const ww = textW(s) + 10, hx = Math.round(b.x) + 5, x = Math.max(4, Math.min(VW - 4 - ww, hx - Math.round(ww / 2))), y = Math.max(16, Math.round(b.y) - 4 - 26 - (id || Math.abs(w.man.x - w.bud.x) > 60 ? 0 : 0));
-    fb.rect(x - 1, y - 1, ww + 2, 13, INK); fb.rect(x, y, ww, 11, id ? 0xffe2bc : 0xd8ecff); text(fb, s, x + 5, y + 3, INK);
-    fb.rect(hx - 2, y + 11, 5, 2, INK); fb.rect(hx - 1, y + 10, 3, 2, id ? 0xffe2bc : 0xd8ecff); fb.set(hx, y + 12, id ? 0xffe2bc : 0xd8ecff); fb.set(hx, y + 13, INK);
+    const ww = textW(s) + 10, hx = Math.round(b.x) + 5, at = (f: number) => Math.max(4, Math.min(VW - 4 - ww, Math.round(hx - ww * f)));
+    if (this.side.s !== s) {   // beside or above the speaker, wherever it hides fewest steps and buttons, and there it stays
+      const hid = (f: number, up: number) => { let n = up / 40; const x = at(f), y = Math.max(16, Math.round(b.y) - 30 - up); w.grid.forEach((row, j) => row.forEach((ch, i) => { if ("-=ab*Ed".includes(ch) && i * 16 + 16 > x && i * 16 < x + ww && j * 16 + 6 > y - 2 && j * 16 < y + 13) n++; })); return n; };
+      let best = Infinity; for (const up of [0, 12, 24, 36]) for (const f of [0.5, 0.9, 0.1]) { const n = hid(f, up); if (n < best - 0.001) { best = n; this.side = { s, f, up }; } }
+    }
+    const x = at(this.side.f), y = Math.max(16, Math.round(b.y) - 30 - this.side.up), c = id ? 0xffe2bc : 0xd8ecff, tail = Math.max(2, Math.round(b.y) - 30 - y + 2);
+    fb.rect(x - 1, y - 1, ww + 2, 13, INK); fb.rect(hx - 2, y + 11, 5, tail, INK); fb.rect(x, y, ww, 11, c); text(fb, s, x + 5, y + 3, INK);
+    fb.rect(hx - 1, y + 10, 3, tail, c); fb.set(hx, y + 10 + tail, c); fb.set(hx, y + 11 + tail, INK);
   }
   /** A memory, just found: it slides in, stays long enough to read, and goes. */
   private drawShot() {
     const fb = this.fb, p = PHOTOS.find(x => x.room === this.shot.room); if (!p) return;
-    const t = 420 - this.shot.t, e = Math.min(1, t / 24, this.shot.t / 24), k = 1 - (1 - e) ** 3, x = this.w.man.x > VW / 2 ? 22 : VW - PW - 22, y = Math.round(-PH - 30 + k * (PH + 62));
+    const t = 420 - this.shot.t, e = Math.min(1, t / 24, this.shot.t / 24), k = 1 - (1 - e) ** 3, x = Math.round((VW - PW) / 2), y = Math.round(-PH - 30 + k * (PH + 80));
     const ls = wrap(p.line, PW + 20, this.scene.keys), h = ls.length * 9 + 6; fb.rect(x - 12, y + PH + 12, PW + 24, h, INK, 0.88); ls.forEach((l, i) => textC(fb, l, x + PW / 2, y + PH + 16 + i * 9, PAPER)); print(fb, p.room, x, y);
+    if (t > 90 && this.shot.t > 24) { const s = "[jump]"; rich(fb, s, Math.round(x + PW / 2 - richW(s, this.scene.keys) / 2), y + PH + 16 + h, this.scene.keys, DIM); }
   }
   /** The album, one page at a time. */
   private drawPhotos() {
@@ -425,7 +465,7 @@ export class Game {
     const line = (at: number, str: string, y: number, c: number, k = 1) => { if (t > at) textC(fb, str, VW / 2, y, mix(0x3a2c56, c, Math.min(1, (t - at) / 40)), k, INK); };
     line(30, "twins", 46, 0xfff0d0, 5); line(90, "you showed them the way. they remembered the rest", 84, 0xffc090);
     const mins = Math.floor(s.time / 3600), mem = ROOMS.filter(r => r.map.some(m => m.includes("*"))).length;
-    line(140, `${mins} minutes   ${s.deaths} falls${mem ? `   ${s.memories.length} of ${mem} memories` : ""}${s.pats ? `   ${s.pats} pats` : ""}`, 108, PAPER);
+    line(140, `${mins} minute${mins === 1 ? "" : "s"}   ${s.deaths} fall${s.deaths === 1 ? "" : "s"}${mem && s.memories.length ? `   ${s.memories.length} of ${mem} memories` : ""}${s.pats ? `   ${s.pats} pats` : ""}`, 108, PAPER);
     if (t > 200 && t % 60 < 40) textC(fb, "thank you for playing", VW / 2, 130, PAPER);
   }
 }
