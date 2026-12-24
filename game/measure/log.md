@@ -85,3 +85,5 @@
 | 12-24 03:07 | sim | a head is 4 px wider on each side for feet (was 2): "One more thing" took 27 calls, all on landing there | first time: The cookie jar 71%, One more thing 71% | 83%, 75% | kept |
 | 12-24 03:07 | rooms | "Backwards ferry" (8, 6, 5, 5, 7, 7, 5) is "Mirror stair" lying down | "a repeat, and weaker" (3 players) | - | cut |
 | 12-24 03:07 | rooms | new "Out of step": you both move at once, and a door you came through is the wall that brings them closer | - | machine 78; see round 10 | kept for now |
+| 12-24 03:10 | rooms | round 9, floors 1 to 3 as one sitting (1 new player, agent): all 16 cleared, no hints, 1 fall | "Break a leg" new; "Side by side" clarity 6; floor 1 mean 3.8 | 7 of 10, "best of the sitting"; clarity 8, but 6 of 10, "played itself"; floor 1 mean 4.8 | kept |
+| 12-24 03:10 | rooms | "Break a leg": the hole stays open 4.5 s, not 3.5, and the game says that it closes | 13 calls | see a later round | kept for now |

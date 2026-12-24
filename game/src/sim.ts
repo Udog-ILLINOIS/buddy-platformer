@@ -13,7 +13,7 @@ export const PH = {
   run: 1.75, accel: 0.25, airAccel: 0.1875, friction: 0.3125, airFriction: 0.125,
   jump: 4.25, up: 0.21875, down: 0.28125, hang: 0.125, maxFall: 4.5,
   spring: 6.5, coyote: 6, buffer: 7, w: 10, h: 14,
-  tapeMax: 720, gateHold: 12, crumble: 32, crumbleSlow: 70, regrow: 90, rotten: 210,
+  tapeMax: 720, gateHold: 12, crumble: 32, crumbleSlow: 70, regrow: 90, rotten: 270,
   wind: 0.53125, windMax: 2.5, hover: 4, mirror: 24, lip: 3, head: 4,
 };
 

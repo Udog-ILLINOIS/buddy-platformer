@@ -30,6 +30,7 @@ export const COACH: Record<string, (w: World) => string | null> = {
   "Leg up": w => w.mode === "watch" ? "stand still and press [watch] again." : w.bud.x > 180 && w.bud.x > 0 ? "now jump on their head, and from there up the wall." : "too high for one jump. stand by the wall and press [watch] twice to call your twin.",
   "Amber": w => w.deaths ? "you fall through amber glass, your twin doesn't. show them the same walk where you can walk it." : "only your twin can stand on amber glass. you fall through it.",
   "Understudy": w => w.bud.on === 0 ? "you stood in their way. call them again, then step aside before you press [go]." : null,
+  "Break a leg": w => [...w.crumble.values()].some(k => k < 0) ? "the hole closes again after a few seconds." : null,
   "Ferry": () => "blue glass is the opposite of amber: it holds you, but not your twin.",
   "Lift off": () => "step into the wind. it lifts you and holds you. press [jump] to leap off.",
   "Let go": () => "this wind blows only while someone stands on the button.",
@@ -40,7 +41,7 @@ export const COACH: Record<string, (w: World) => string | null> = {
 };
 
 /** Rooms whose line follows what you do. The others are gone after a few seconds. */
-export const STAY = new Set(["Understudy", "Amber", "The other way round", "Watch me", "Leg up", "Keep up"]);
+export const STAY = new Set(["Break a leg", "Understudy", "Amber", "The other way round", "Watch me", "Leg up", "Keep up"]);
 
 export const HINTS: Record<string, string[]> = {
   "Come in": ["hold [move] to run and [jump] to jump. up the steps, to the doorway on the right."],
