@@ -1,0 +1,30 @@
+// What the help tells you to do has to work, also for someone who isn't quick. Ferry's advice failed 44 times out of 44 before anybody checked.
+import test from "node:test";
+import assert from "node:assert/strict";
+import { ROOMS } from "../src/levels.ts";
+import { GO, JUMP, RIGHT, type World } from "../src/sim.ts";
+import { Player } from "./solver.ts";
+
+const after = (name: string, script: string): World => { const p = new Player(ROOMS.find(r => r.name === name)!); for (const t of script.split(" ")) p.play(t); return p.w; };
+const go = (w: World, wait: number) => { const v = w.clone(); v.step(0); v.step(GO); for (let i = 0; i < wait; i++) v.step(0); return v; };
+
+test("Ferry: at the blue block, jump and hold right", () => {
+  for (const at of ["8,12", "9,12"]) {
+    const w = after("Ferry", `1,12 w ${at} w w t5 w J12 t30`);
+    for (const wait of [150, 170, 190, 220]) for (const hold of [8, 16, 24]) {
+      const v = go(w, wait), falls = v.deaths;
+      for (let i = 0; i < 200 && !v.done && v.deaths === falls; i++) v.step(RIGHT | (i < hold ? JUMP : 0));
+      assert.ok(v.done, `called at ${at}, ${wait} frames after go, jump held ${hold}`);
+    }
+  }
+});
+
+test("Gusts: when they step on the red button, hold right and don't let go", () => {
+  const w = after("Gusts", "4,7 w L20 t30 R230 w 4,7 w t5 w"), start = go(w, 0);
+  let red = 0; while (!start.on("a") && red < 400) { start.step(0); red++; }
+  for (const late of [0, 8, 16, 24]) {
+    const v = go(w, red + late), falls = v.deaths;
+    for (let i = 0; i < 500 && !v.done && v.deaths === falls; i++) v.step(RIGHT);
+    assert.ok(v.done, `${late} frames after they stepped on it`);
+  }
+});
