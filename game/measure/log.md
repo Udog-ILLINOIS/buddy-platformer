@@ -74,3 +74,4 @@
 | 12-24 02:56 | rooms | "Come along" (3, 6, 5, 4, 3; the weak player lost there twice): "Come up here" teaches the same call | "filler" | - | cut |
 | 12-24 02:56 | rooms | "Elevator": the door ledge one row lower, steps one tile longer | 78, 18 calls, 4 falls at the exit | machine 96; see round 8 | kept for now |
 | 12-24 02:56 | words | "slipped?" hid what amber is, exactly after falling through it (clarity 2) | 12 calls, 4 falls | the rule stays; see round 8 | kept for now |
+| 12-24 02:57 | rooms | new "Break a leg": rotten boards block my way up until someone walks on them, and only they can get above | - | machine 100; see round 9 | kept for now |

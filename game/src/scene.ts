@@ -189,7 +189,14 @@ export class Scene {
           for (let q = 0; q < 14; q++) fb.rect(x, y + 5 + q, T, 1, 0xff9020, 0.34 * (1 - q / 14)); const s = Math.floor(t / 3 + c * 16) % 96; if (s < 16) fb.rect(x + s, y + 1, 1, 3, 0xffffff, 0.8);
         }
         if ((c + r) % 3 === 0) for (let q = 0; q < (ch === "=" ? 3 : 6); q++) fb.blend(x + 9 - q, y + 2 + q, 0xffffff, 0.35);
-      } else if (ch === "c" || (ch === "j" && w.seen.has(i))) {
+      } else if (ch === "c") {
+        const k = w.crumble.get(i) ?? 0, dark = mix(L.wood, INK, 0.45);
+        if (k < 0) { for (let q = 1; q < T; q += 5) { fb.rect(x + q, y, 2, 1, dark); fb.rect(x + q, y + 15, 2, 1, dark); } if (k > -20 && t % 4 < 2) fb.frame(x, y, T, T, L.wood); continue; }
+        const j = k > 0 ? Math.round(Math.sin(t * 1.7 + c)) : 0; fb.rect(x, y + j, T, T, INK);
+        for (let q = 0; q < 3; q++) { fb.rect(x, y + j + q * 5, T, 4, mix(L.wood, INK, 0.12 + q * 0.14)); fb.rect(x, y + j + q * 5, T, 1, mix(L.wood, 0xffffff, 0.25 - q * 0.1)); }
+        for (const [a, b] of [[4, 1], [5, 2], [5, 3], [6, 6], [5, 7], [4, 8], [11, 6], [12, 7], [12, 11], [11, 12], [7, 12]]) fb.set(x + (c % 2 ? a : 15 - a), y + b + j, INK);   // cracked through
+        if (k > 0) { fb.rect(x + 7, y + j, 2, T, INK); }
+      } else if (ch === "j" && w.seen.has(i)) {
         const k = w.crumble.get(i) ?? 0; if (k < 0) { for (let q = 0; q < 14; q += 3) fb.set(x + 1 + q, y, mix(L.wood, INK, 0.3)); if (k > -20 && t % 4 < 2) fb.frame(x + 1, y, 14, 5, L.wood); continue; }   // gone: dots where it comes back
         const j = k > 0 ? Math.round(Math.sin(t * 1.7 + c) * 1) : 0;
         fb.rect(x + 1, y + j, 14, 5, mix(L.wood, INK, 0.2)); fb.rect(x + 1, y + j, 14, 1, mix(L.wood, 0xffffff, 0.3)); fb.set(x + 5, y + 2 + j, INK); fb.set(x + 6, y + 3 + j, INK); fb.set(x + 11, y + 2 + j, INK);

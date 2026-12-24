@@ -13,7 +13,7 @@ export const PH = {
   run: 1.75, accel: 0.25, airAccel: 0.1875, friction: 0.3125, airFriction: 0.125,
   jump: 4.25, up: 0.21875, down: 0.28125, hang: 0.125, maxFall: 4.5,
   spring: 6.5, coyote: 6, buffer: 7, w: 10, h: 14,
-  tapeMax: 720, gateHold: 12, crumble: 32, crumbleSlow: 70, regrow: 90,
+  tapeMax: 720, gateHold: 12, crumble: 32, crumbleSlow: 70, regrow: 90, rotten: 210,
   wind: 0.53125, windMax: 2.5, hover: 4, mirror: 24, lip: 3, head: 2,
 };
 
@@ -138,6 +138,7 @@ export class World {
       case "#": return true;
       case "A": case "B": case "D": return !this.on(CH[ch]);
       case "1": case "2": case "3": return this.on(CH[ch]);
+      case "c": return (this.crumble.get(r * this.cols + c) ?? 0) >= 0;   // rotten boards: they hold until someone walks on them
       case "o": return who === 1;     // amber glass: only Buddy can touch it
       case "u": return who === 0;     // blue glass: only you can
       default: return false;
@@ -147,7 +148,7 @@ export class World {
     const ch = this.cell(c, r);
     if (ch === "-" || ch === "i") return true;   // i: you can't see it until someone has stood on it
     if (ch === "=") return who === 1;   // thin amber
-    if (ch === "c" || ch === "j") return (this.crumble.get(r * this.cols + c) ?? 0) >= 0;
+    if (ch === "j") return (this.crumble.get(r * this.cols + c) ?? 0) >= 0;
     return false;
   }
   hits(b: { w: number; h: number; id?: number }, x: number, y: number, who = b.id ?? 2): boolean {
@@ -428,9 +429,9 @@ export class World {
     // crumbling floors
     for (const [i, t] of this.crumble) {
       if (t > 1) this.crumble.set(i, t - 1);
-      else if (t === 1) { this.crumble.set(i, -PH.regrow); this.emit("crumble", (i % this.cols) * T + 8, Math.floor(i / this.cols) * T + 4); }
+      else if (t === 1) { this.crumble.set(i, this.cell(i % this.cols, Math.floor(i / this.cols)) === "c" ? -PH.rotten : -PH.regrow); this.emit("crumble", (i % this.cols) * T + 8, Math.floor(i / this.cols) * T + 4); }
       else if (t < -1) this.crumble.set(i, t + 1);
-      else this.crumble.delete(i);
+      else if (![this.man, this.bud].some(b => b.x + b.w > (i % this.cols) * T && b.x < (i % this.cols + 1) * T && b.y + b.h > Math.floor(i / this.cols) * T && b.y < Math.floor(i / this.cols + 1) * T)) this.crumble.delete(i);   // never into somebody
     }
 
     // buttons

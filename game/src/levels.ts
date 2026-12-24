@@ -1,6 +1,6 @@
 // The tower. One room per screen, 24 x 14 tiles.
 //
-//   #  solid          -  thin floor (jump up through it, Down drops)      c  crumbles
+//   #  solid          -  thin floor (jump up through it, Down drops)      c  rotten boards: solid until someone walks on them
 //   P  you            Q  Buddy (default: beside you)      E  the way up      *  a memory (optional)
 //   a b d  buttons    A B D  gates they open              1 2 3  bridges they make solid
 //   o =  amber glass (= is thin): only Buddy can touch it               u  blue glass: only you can
@@ -206,6 +206,24 @@ const Z2: Room[] = [
       "#......B.......#########",
       "#--....B.......#########",
       "#..P...B......a#########",
+      "########################",
+    ] },
+  { id: "break", name: "Break a leg", zone: 1,
+    solution: "2,10 1,8 4,7 w R150 w 1,8 2,12 12,10 16,9 g . x",
+    map: [
+      "########################",
+      "#......u...............#",
+      "#......u...............#",
+      "#......u...............#",
+      "#......u...............#",
+      "#......u...............#",
+      "#......u...............#",
+      "#......u.............E.#",
+      "#...###########ccc######",
+      "#--.#..................#",
+      "#...#.........#####....#",
+      "#.--........#######....#",
+      "#..P........#######....#",
       "########################",
     ] },
   { id: "2-6", name: "Dress rehearsal", zone: 1,

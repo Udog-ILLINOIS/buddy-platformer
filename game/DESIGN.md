@@ -45,7 +45,7 @@ a gap meant to stop you is at least 6 tiles, a wall at least 3 (6 with a jump fr
 - *Messages never lie on the floor,* and nobody is told they used too many lessons: it read as telling off.
 - *One room, one use of the rule.* What each asks, in a few words: stay there for me (Watch me), be my step (Leg up), do the whole trip (Up and over),
   come from anywhere (Come up here), jump under me (Two is taller), go where I can't (Amber, The same stairs),
-  carry me (Ferry), walk through what stopped me (As if it were open),
+  carry me (Ferry), walk through what stopped me (As if it were open), break the way open (Break a leg),
   I am your step (Stand still), waiting is a move too (Wait for me), walk in step with me (Side by side), let me down again (Let go), wait until I am past (Not yet), the same keys in another sky (Same walk),
   the other way round (floor 5), at the same moment (The copying game), I make your old way work again (It used to be here), first you carry me, then I carry you (One more thing).
 
