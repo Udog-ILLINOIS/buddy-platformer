@@ -43,6 +43,11 @@ a gap meant to stop you is at least 6 tiles, a wall at least 3 (6 with a jump fr
 - *Wind holds you still at the top of its column and can be jumped off.* Bobbing made stepping off a matter of luck.
 - *No room without the twin* after the first one. Rooms that were only running and jumping got 3 of 10 every time; players said they came for the twin.
 - *Messages never lie on the floor,* and nobody is told they used too many lessons: it read as telling off.
+- *Advice has to work.* The help said "jump, and hold right" in Ferry for hours, and that jump never once arrived. Whatever a room tells you to do
+  is now tried out by a test, from many places and with slow hands (`test/advice.test.ts`).
+- *Help says where first, then what,* looks whether the lesson can work before it promises anything, and only speaks to somebody who is stuck.
+- *What counts has to be visible.* Waiting is part of a lesson, so the strip of moves draws it.
+- *No corner you can't get out of.* `tools/measure/rooms-deadends.ts` looks for them.
 - *One room, one use of the rule.* What each asks, in a few words: stay there for me (Watch me), be my step (Leg up), do the whole trip (Up and over),
   come from anywhere (Come up here), jump under me (The top shelf), go where I can't (Amber, Understudy),
   carry me (Ferry), walk through what stopped me (Stage door), break the way open (Break a leg),
