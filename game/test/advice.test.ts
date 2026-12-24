@@ -130,7 +130,7 @@ const hold = (k: number, n: number): number[] => Array(n).fill(k), CALL = [WATCH
 
 test("Come up here: doing what the help says opens the door", () => {
   for (const slow of [0, 15, 40]) for (const back of [10, 16, 24]) for (const jump of [10, 20, 30]) assert.ok(obey("Come up here", slow, s =>
-    /right here: press .watch. twice/.test(s) ? CALL : /a step to the left/.test(s) ? [...hold(LEFT, back), 0, 0, 0, ...hold(RIGHT | JUMP, jump), ...hold(RIGHT, 8)] : /now jump from/.test(s) ? [...hold(RIGHT | JUMP, jump), ...hold(RIGHT, 10)] : /go through|right up to|stand on the red/.test(s) ? [RIGHT] : null).done, `${slow} ${back} ${jump}`);
+    /right here: press .watch. twice/.test(s) ? CALL : /jump straight up/.test(s) ? [...hold(back === 24 ? RIGHT | JUMP : JUMP, jump), ...hold(0, 40)] : /now jump from/.test(s) ? [...hold(RIGHT | JUMP, jump), ...hold(RIGHT, 10)] : /go through|right up to|stand on the red/.test(s) ? [RIGHT] : null).done, `${slow} ${back} ${jump}`);
 });
 
 test("Gusts: doing what the help says, up to three quarters of a second late, reaches the door", () => {
@@ -170,9 +170,9 @@ test("Let me down: doing what the help says takes you to the door", () => {
 });
 
 test("There and back: doing what the help says takes you to the door", () => {
-  for (const slow of [0, 20, 45]) for (const off of [0, 5]) { const l: string[] = [], w = obey("There and back", slow, (s, w) => { note(l, s, w);
-    return /go to the mirror|back to the mirror|closer to the middle/.test(s) ? [w.man.x > 9 * 16 + 3 ? LEFT : RIGHT, 0] : /right here: press .watch., walk/.test(s) ? [...hold(LEFT, off), 0, 0, WATCH, 0, 0] : /now walk right/.test(s) ? [RIGHT] : /now press .watch/.test(s) ? [WATCH, 0] : /right here: press .watch. twice/.test(s) ? CALL
-    : /from its edge jump/.test(s) ? w.man.y > 180 ? w.man.x > 5.5 * 16 ? w.man.x > 8.2 * 16 ? [LEFT] : [...hold(LEFT | JUMP, 16), ...hold(LEFT, 4), ...hold(0, 20)] : hold(RIGHT, 5) : [...hold(JUMP, 26), ...hold(0, 20)] : /press .go/.test(s) ? [GO, ...hold(0, 10)] : /go in, and stop/.test(s) ? hold(RIGHT, 40) : /go through!/.test(s) ? [RIGHT] : null; }, 6000); assert.ok(w.done, `${slow} ${off}\n${seen(l)}`); }
+  for (const slow of [0, 20, 45]) for (const long of [0, 90, 200]) for (const off of [0, 5]) { const l: string[] = [], w = obey("There and back", slow, (s, w) => { note(l, s, w);
+    return /go to the mirror|back to the mirror|closer to the middle/.test(s) ? [w.man.x > 9 * 16 + 3 ? LEFT : RIGHT, 0] : /right here: press .watch., walk/.test(s) ? [...hold(LEFT, off), 0, 0, WATCH, 0, 0] : /now walk right/.test(s) ? hold(RIGHT, long || 1) : /now press .watch/.test(s) ? [WATCH, 0] : /right here: press .watch. twice/.test(s) ? CALL
+    : /from its edge jump/.test(s) ? w.man.y > 180 ? w.man.x > 5.5 * 16 ? w.man.x > 8.2 * 16 ? [LEFT] : [...hold(LEFT | JUMP, 16), ...hold(LEFT, 4), ...hold(0, 20)] : hold(RIGHT, 5) : [...hold(JUMP, 26), ...hold(0, 20)] : /press .go/.test(s) ? [GO, ...hold(0, 10)] : /go in, and stop/.test(s) ? hold(RIGHT, 40) : /go through!/.test(s) ? [RIGHT] : null; }, 6000); assert.ok(w.done, `${slow} ${long} ${off}\n${seen(l)}`); }
 });
 
 test("One more thing: doing what the help says takes you to the door", () => {
@@ -182,7 +182,7 @@ test("One more thing: doing what the help says takes you to the door", () => {
 });
 
 test("There and back: a walk that is only long enough for the first button is not called good", () => {
-  const w = after("There and back", "9,12 w 15,12 w 9,12 w t5 w"); w.slow = true; w.step(0); assert.match(COACH["There and back"](w) ?? "", /too short/);
+  const w = after("There and back", "9,12 w 14,12 w 9,12 w t5 w"); w.slow = true; w.step(0); assert.match(COACH["There and back"](w) ?? "", /too short/);
 });
 
 test("Up the clock: doing what the help says takes you to the door", () => {

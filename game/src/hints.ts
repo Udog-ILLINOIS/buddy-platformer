@@ -140,7 +140,8 @@ export const COACH: Record<string, (w: World) => string | null> = {
     if (!w.man.ground && w.man.x > 6.6 * 16 && w.man.x < 8 * 16 && w.man.y < 179) return "hold right: onto the ledge.";
     if (w.man.y < 150) return onButton(w, "a") ? "your twin is holding the door open. go through!" : w.on("a") ? "right here: press [watch] twice. they come up, and hold the button for you." : "go and stand on the red button.";
     if (w.man.on === 1) return w.man.x > 6.6 * 16 ? "now jump from their head, and hold right: onto the ledge." : "too far from the wall. go right up to it, and press [watch] twice there.";
-    if (w.bud.x > 6.6 * 16 && w.bud.y > 150) return "they are at the wall. now you: a step to the left, then jump right, onto their head.";
+    if (w.man.y - w.bud.y > 8 && Math.abs(w.man.x - w.bud.x) < 12) return "they are standing on your head. press [watch] twice, and they are beside you.";
+    if (w.bud.x > 6.6 * 16 && w.bud.y > 150) return mount(w, "they are at the wall. ");
     return w.man.x > 6.9 * 16 ? "right here: press [watch] twice. your twin comes, and their head is your step." : "too high for one jump. go right up to the wall.";
   },
   "The top shelf": w => {   // only for whoever is still down there after a few tries
@@ -257,7 +258,7 @@ export const COACH: Record<string, (w: World) => string | null> = {
     const from = far ? spot(w, "mirror", every4(mirror - 4, mirror + 12), put, e => cellAt(w, e) === "a") : null, knows = () => from !== null;
     if (w.mode === "watch") return called(w) && knows() ? CAME : up ? null : Math.abs(w.bud.x + 5 - mirror - 8) > 16 ? "not from here: it has to begin at the mirror. press [watch], and go there." : w.man.x > 17.1 * 16 ? "now press [watch]." : "now walk right, up to the block.";
     if (up && w.on("b")) return "the second door is open. go through!";
-    if (up && w.man.x > 7.5 * 16) return w.on("a") ? end === "b" ? "stay in here, and press [go] again: there is no mirror now, so they walk to the second button." : "their walk is too short for the second button. drop down through the thin floor with [down], and show them the whole way: from the mirror up to the block." : "nobody is at the buttons now, and you are shut in. hold [undo] to go back.";
+    if (up && w.man.x > 7.5 * 16) return w.on("a") ? end === "b" ? "stay in here, and press [go] again: there is no mirror now, so they walk to the second button." : "their walk is too short for the second button. go back out through the red door, drop through the thin floor with [down], and show them the whole way: from the mirror up to the block." : "nobody is at the buttons now, and you are shut in. hold [undo] to go back.";
     if (w.on("a")) return up ? "the first door is open. go in, and stop before the next one." : "they hold the first door. the amber floor won't hold you: from its edge jump onto the wooden step, then up through the thin floor.";
     if (end === "a" && far) return up ? "press [go]: at the mirror they turn round, and walk to the first button." : "they are at the mirror. now the amber floor won't hold you: from its edge jump onto the wooden step, then up through the thin floor.";
     const at = from;
