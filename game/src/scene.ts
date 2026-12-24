@@ -207,6 +207,7 @@ export class Scene {
         if (w.seen.has(i)) { for (let q = 0; q < 10; q++) fb.rect(x, y + 2 + q, T, 1, 0xfff0d0, 0.3 * (1 - q / 10)); fb.rect(x, y, T, 2, 0xfff0d0, 0.9); }
       } else if (ch === "m") {
         const cx = x + 7.5, lit = w.mode !== "go" && !w.budDead && Math.abs(w.bud.x + 5 - x - 8) < 40 && Math.abs(w.bud.y - r * T) < 24 && w.atMirror(w.bud);   // lit: from here they go the other way round
+        for (let q = 0; q < 3; q++) fb.rect(x + 8 - 24, y + 15 - q, 48, 1, 0xc8c0ff, (lit ? 0.6 : 0.28) - q * 0.09);   // the light on the floor is as wide as the place that works
         if (lit) for (let q = 5; q > 0; q--) fb.disc(x + 8, y - 2, 12 + q * 3, 0xc8c0ff, 0.06 + 0.02 * Math.sin(t / 14));
         for (let q = -20; q < 16; q++) { const hw = Math.round(8 * Math.sqrt(Math.max(0, 1 - ((q + 2) / 18) ** 2))); if (hw < 1) continue; fb.rect(Math.round(cx - hw), y + q, hw * 2, 1, lit ? 0xfff0b0 : 0xd8b860); if (hw > 2) fb.rect(Math.round(cx - hw + 2), y + q, hw * 2 - 4, 1, mix(0x8f9ee0, 0xd8e4ff, Math.max(0, Math.sin((q + t / 6) / 7)) * 0.6)); }
         const im = Math.abs(w.bud.x + 5 - cx) < 40 && Math.abs(w.bud.y - r * T) < 24 && !w.budDead;

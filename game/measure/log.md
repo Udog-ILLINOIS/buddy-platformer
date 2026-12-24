@@ -53,3 +53,7 @@
 | 12-24 02:38 | words | "Thin ice" says its rule at the start, "Amber" helps after a first fall | "came after I had solved it" (4 players) | see round 6 | kept for now |
 | 12-24 02:39 | rooms | floor 1 with the weak player model again (round 5) | 4 of 6 cleared, stopped early | 7 of 8 cleared; "Come along" lost with both twins next to the door (3 hints, over the call limit) | kept |
 | 12-24 02:43 | rooms | "The copying game" was done by holding right, then left: a gap in their path, so you have to watch them and jump for both | 7, 7, then 3 of 10 ("no decision to make") | see round 7 | kept for now |
+| 12-24 02:44 | rooms | round 6 of players, floors 2 to 5 (2 new, agents; all 19 rooms cleared, no hints) | round 5 | "Wait for me" 8, now 9 of 10; "Lift off" 18 calls, now 4; "Thin ice" 4, now 3 | kept, except the next line |
+| 12-24 02:44 | rooms | "Thin ice" (3, 6, 5, 4, 3 after two reworks): "Ferry" shows blue glass better and says the rule now | 4 of 10 | - | cut |
+| 12-24 02:44 | rooms | "Again": wider last step, one missed hop meant doing all four again | 3 restarts | see round 7 | kept for now |
+| 12-24 02:44 | pictures | floor titles make way when you play, help boxes stay put and turn see-through, bubbles move aside from steps, the floor in front of a mirror is lit as far as it works (24 px each way) | named by 2 of 2 players | see round 7 | kept for now |

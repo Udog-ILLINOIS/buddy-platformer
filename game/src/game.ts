@@ -189,7 +189,7 @@ export class Game {
     if (this.rewinding) { this.rewinding = 0; this.w.man.prev = keys & 127; }
     if (this.roomTime % 2 === 0) { this.past.push({ w: this.w.clone(), lessons: this.lessons }); if (this.past.length > 900) this.past.shift(); }
     const w = this.w, s = this.scene;
-    if (this.card) this.card--; if (this.zoneCard) this.zoneCard--;
+    if (this.card) this.card--; if (this.zoneCard) this.zoneCard = keys && this.zoneCard < 210 && this.zoneCard > 30 ? 30 : this.zoneCard - 1;   // it makes way as soon as you play
     this.roomTime++; this.save.time++; this.stuck++;
     const deaths = w.deaths;
     w.step(keys & 127);
@@ -298,7 +298,8 @@ export class Game {
     const head = this.hint ? `hint ${this.hint} of ${hints.length}` : "", foot = this.hint < hints.length ? "[hint] next hint" : "[hint] close";
     const lines = wrap(body, 270, keys), wd = Math.max(...lines.map(l => richW(l, keys)), head ? 150 : 0) + 16, h = lines.length * 13 + 5 + (head ? 13 : 0);
     const [x, y] = this.spot(body, wd, h);
-    fb.rect(x, y, wd, h, INK, 0.88); fb.frame(x + 1, y + 1, wd - 2, h - 2, head ? 0xffc070 : 0x6f4a46);
+    const under = [w.man, w.bud].some(b => b.x + 14 > x && b.x < x + wd && b.y + 18 > y && b.y - 8 < y + h);   // it never jumps about: you show through it
+    fb.rect(x, y, wd, h, INK, under ? 0.45 : 0.88); fb.frame(x + 1, y + 1, wd - 2, h - 2, head ? 0xffc070 : 0x6f4a46);
     if (head) { text(fb, head, x + 8, y + 6, 0xffc070); rich(fb, foot, x + wd - 8 - richW(foot, keys), y + 6, keys, DIM); }
     lines.forEach((l, i) => rich(fb, l, x + 8, y + 6 + (head ? 13 : 0) + i * 13, keys));
   }
@@ -311,7 +312,7 @@ export class Game {
       w.grid.forEach((row, j) => row.forEach((ch, i) => { if (on(i * 16 + 8, j * 16 + 4)) c += ch === "E" ? 9 : "abd*mS".includes(ch) ? 5 : "ABD=-ouic".includes(ch) ? 1 : ch === "#" ? 0.2 : 0; }));
       for (const b of [w.man, w.bud]) if (on(b.x + 5, b.y + 3)) c += 12; return c;
     };
-    if (this.box.s === key && cost(this.box.x, this.box.y) < 12) return [this.box.x, this.box.y];
+    if (this.box.s === key) return [this.box.x, this.box.y];
     let best = Infinity; for (const y of [28, 64, VH - 20 - h]) for (const x of [Math.round((VW - wd) / 2), 18, VW - 18 - wd]) { const c = cost(x, y) + (y > 28 ? 1.5 : 0); if (c < best - 0.01) { best = c; this.box = { s: key, x, y }; } }
     return [this.box.x, this.box.y];
   }
@@ -322,9 +323,15 @@ export class Game {
     let y = 38; HOW.forEach((s, i) => { for (const l of wrap(s, w - 32, keys)) { rich(fb, l, x + 16, y, keys, i === 0 ? 0xffc070 : PAPER); y += 13; } y += i === 0 || i === 4 ? 6 : 2; });
     textC(fb, "> back", VW / 2, 194, 0xffffff);
   }
+  private side = { s: "", f: 0.5 };
   private speech([id, s]: Line) {
     const fb = this.fb, w = this.w, b = id ? w.bud : w.man; if (id ? w.budDead : w.dead) return;
-    const ww = textW(s) + 10, hx = Math.round(b.x) + 5, x = Math.max(4, Math.min(VW - 4 - ww, hx - Math.round(ww / 2))), y = Math.max(16, Math.round(b.y) - 4 - 26 - (id || Math.abs(w.man.x - w.bud.x) > 60 ? 0 : 0));
+    const ww = textW(s) + 10, hx = Math.round(b.x) + 5, y = Math.max(16, Math.round(b.y) - 30);
+    if (this.side.s !== s) {   // to the side of the speaker that hides fewer steps and buttons, and there it stays
+      const hid = (f: number) => { let n = 0; const x = hx - ww * f; w.grid.forEach((row, j) => row.forEach((ch, i) => { if ("-=ab*Ed".includes(ch) && i * 16 + 16 > x && i * 16 < x + ww && j * 16 + 6 > y - 2 && j * 16 < y + 13) n++; })); return n; };
+      this.side = { s, f: [0.5, 0.9, 0.1].reduce((m, f) => hid(f) < hid(m) ? f : m) };
+    }
+    const x = Math.max(4, Math.min(VW - 4 - ww, Math.round(hx - ww * this.side.f)));
     fb.rect(x - 1, y - 1, ww + 2, 13, INK); fb.rect(x, y, ww, 11, id ? 0xffe2bc : 0xd8ecff); text(fb, s, x + 5, y + 3, INK);
     fb.rect(hx - 2, y + 11, 5, 2, INK); fb.rect(hx - 1, y + 10, 3, 2, id ? 0xffe2bc : 0xd8ecff); fb.set(hx, y + 12, id ? 0xffe2bc : 0xd8ecff); fb.set(hx, y + 13, INK);
   }

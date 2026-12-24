@@ -29,7 +29,7 @@ export const COACH: Record<string, (w: World) => string | null> = {
   },
   "Leg up": w => w.mode === "watch" ? "stand still and press [watch] again." : w.bud.x > 180 && w.bud.x > 0 ? "now jump on their head, and from there up the wall." : "too high for one jump. stand by the wall and press [watch] twice to call your twin.",
   "Amber": w => w.deaths ? "you can't walk there, but you can walk as far somewhere else. show them that." : "only your twin can stand on amber glass. you fall through it.",
-  "Thin ice": () => "blue glass is the opposite of amber: it holds you, but not your twin.",
+  "Ferry": () => "blue glass is the opposite of amber: it holds you, but not your twin.",
   "Lift off": () => "step into the wind. it lifts you and holds you. press [jump] to leap off.",
   "Let go": () => "this wind blows only while someone stands on the button.",
   "It used to be here": () => "they know the way, but the tower has changed. help them through.",
@@ -40,7 +40,7 @@ export const COACH: Record<string, (w: World) => string | null> = {
 };
 
 /** Rooms whose line follows what you do. The others are gone after a few seconds. */
-export const STAY = new Set(["Amber", "The other way round", "Thin ice", "Watch me", "Leg up", "Do as they do", "Keep up"]);
+export const STAY = new Set(["Amber", "The other way round", "Watch me", "Leg up", "Do as they do", "Keep up"]);
 
 export const HINTS: Record<string, string[]> = {
   "Come in": ["hold [move] to run and [jump] to jump. up the steps, to the doorway on the right."],
@@ -53,7 +53,6 @@ export const HINTS: Record<string, string[]> = {
   "Amber": ["the button is across the amber, so you can't show them there. show them the same walk somewhere else.", "stand by the door on the left. press [watch], walk right to the edge of the amber, press [watch].", "now, still at the edge, press [watch] twice to call them. press [go]: they walk just as far again, onto the button."],
   "The same stairs": ["the amber steps have the same shape as the wooden ones.", "press [watch] a little before the wooden steps, climb both, press [watch] on top.", "stand the same distance before the amber steps, press [watch] twice, then [go]. use the dotted line to check."],
   "Ferry": ["your twin can cross the amber. you can stand on your twin. the blue block stops only you.", "show them a long walk to the right on the left side, up to the edge. at the edge press [watch] twice.", "jump on their head and press [go]. stand still while they carry you. at the blue block, jump and hold right: they walk on under it."],
-  "Thin ice": ["blue glass holds only you. your twin falls through it, into the passage below.", "down there they need to walk, and up here you can show them how.", "stand on the glass and press [watch]. walk right until you are above the button, press [watch]. they drop. now press [go]."],
   "As if it were open": ["they copy the keys you press, even if you were walking into a closed door.", "bottom left: press [watch], hold right against the door for about three seconds, press [watch].", "climb up to the button with two dots. it opens their door. now press [go] and they walk all the way."],
   "Dress rehearsal": ["the amber has the same shape as the block on the left.", "far left: press [watch], jump over the block, walk to the edge of the amber, press [watch].", "press [watch] twice there, stand on their head, press [go]. when they are up on the amber block, jump for the ledge."],
   "Again": ["each amber step is like the wooden one, only higher. one lesson, used four times.", "press [watch] left of the wooden step, hop onto it and off the other side, press [watch].", "call them with [watch] twice a little before the first amber step. press [go] each time they stop, until they are on the button. then leave by the door."],
