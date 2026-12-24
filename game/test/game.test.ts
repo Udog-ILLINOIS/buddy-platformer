@@ -7,7 +7,7 @@ import { TALK } from "../src/story.ts";
 import { PHOTOS } from "../src/photos.ts";
 import { HINTS, COACH, HOW } from "../src/hints.ts";
 import { wrap } from "../src/scene.ts";
-import { DOWN, USE, WATCH } from "../src/sim.ts";
+import { DOWN, LEFT, RIGHT, USE, WATCH } from "../src/sim.ts";
 import { Player } from "./solver.ts";
 
 const cuts: string[] = [];
@@ -112,3 +112,13 @@ test("every room but the roof has hints, all of them fit and use real keys", () 
 });
 
 test("a broken save doesn't stop the game", () => { for (const s of [null, "", "{", "[]", '{"cleared":5,"memories":3}', '{"settings":{"binds":{}}}']) { const g = new Game(read(s), host); g.draw(); tap(g, OK); } });
+
+test("a long lesson replaced by a few steps: it says so, and rewind brings it back", () => {
+  const g = new Game(fresh(), host), hold = (k: number, n: number) => { for (let i = 0; i < n; i++) g.tick(k); };
+  g.enter(ROOMS.find(r => r.name === "Wait for me")!); hold(0, 300);
+  tap(g, WATCH); hold(RIGHT, 80); tap(g, WATCH); const long = g.w.tape.length;
+  assert.ok(long >= 50); assert.equal(g.scrap, 0);
+  hold(0, 20); tap(g, WATCH); hold(LEFT, 15); tap(g, WATCH);
+  assert.ok(g.w.tape.length <= 45); assert.ok(g.scrap > 0); g.draw();
+  for (let i = 0; i < 60 && g.w.tape.length !== long; i++) g.tick(UNDO); g.tick(0); assert.equal(g.w.tape.length, long); assert.equal(g.scrap, 0);
+});
