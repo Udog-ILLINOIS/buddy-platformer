@@ -26,3 +26,4 @@
 | 24 Dec 02:17 | films | "found you" -> "i'm here", the answer to "meet me at the top" | 2 of 4 viewers confused | (fourth viewing) | kept so far |
 | 24 Dec 02:30 | films | fourth blind viewing | craft 5.9, motion 5.9 | craft 6.4, motion 6.5; the hand, "i'm here" and the hands at sunrise are named as the best moments | - |
 | 24 Dec 02:30 | films | the photograph shows its picture when it is handed over; tower always in the left pane; night behind the twins, dawn behind the parents; cheek mark and window candle cut (misread, no job) | 12 listed problems | 8 fixed | yes |
+| 24 Dec 02:30 | films | the house is seen over the twins' shoulders, so the wave has a sender and a receiver | "nobody visibly sees anybody" | (fifth viewing) | kept so far |
