@@ -49,7 +49,7 @@ function climb(c: Climber, F: Facts[], r: () => number, way: Way = { fly: "sensi
     if (has("clock")) free += go * noise; if (has("ticket")) free += watch * noise * 0.5; if (has("string")) free += think * 0.6 * noise;   // some thinking happens later, on the way
     if (f.fly) {
       let cost = 0.5 * c.think[1] + f.fly * c.mult; while (r() < c.fumble) cost += 1.5; const gain = glow(t, f.swarm) / 60, left = t.light / 60, want = c.think[1] * 0.5 + f.fly * c.mult + c.fumble * 1.5; dec++;
-      if (way.fly === "always" || (way.fly === "sensible" && want * NIGHT.rate(t.n) * (t.windy > 0 ? NIGHT.dare : 1) < gain && t.light / 60 > want + 1)) { s += cost; if (t.light / 60 > cost) { add(t, (gain) * 60); } void left; }
+      if (way.fly === "always" || (way.fly === "sensible" && (want * NIGHT.rate(t.n) * (t.windy > 0 ? NIGHT.dare : 1) < gain || (t.windy <= 0 && t.caught < NIGHT.three && t.light > cap(t) * 0.4)) && t.light / 60 > want + 1)) { s += cost; if (t.light / 60 > cost) { add(t, (gain) * 60); t.caught += f.swarm ? 3 : 1; } void left; }
     }
     time += s + 0.9; const burnt = (s - free) * 60 * NIGHT.rate(t.n) * (t.windy > 0 ? NIGHT.dare : 1), Q = NIGHT.full / 4;
     if (burnt >= t.light) { const m = t.kept.indexOf("matches"); if (m >= 0 && burnt < t.light + Q) { t.kept.splice(m, 1); t.light += Q; } else { low += Math.min(t.light, Q); break; } }

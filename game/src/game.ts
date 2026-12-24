@@ -63,6 +63,8 @@ export class Game {
     if (!this.night) { this.save.at = room.id; this.host.save(this.save); }
     this.syncKeys();
   }
+  /** Is the camera still on its way to the next room? */
+  get moving() { return !!this.slide; }
   private snapshot() { const f = new Fb(VW, VH, 0); f.copy(this.night ? this.nightly() : this.fb); return f; }   // at night the lamp stays put while the rooms slide by
   /** This room's line in the play notes. */
   private note(): Note { return this.save.notes[this.night ? "night" : this.room.id] ??= { t: 0, falls: 0, hints: 0, resets: 0, undos: 0, skips: 0, lessons: 0 }; }
@@ -146,7 +148,7 @@ export class Game {
         ...(starts(s.best).length > 1 ? [{ label: "begin on floor", value: () => `< ${this.begin + 1} >`, side: (q: number) => { const l = starts(s.best); this.begin = l[Math.max(0, Math.min(l.length - 1, l.indexOf(this.begin) + q))] ?? 0; } }] : []), { label: "back", act: () => this.back() }]; }
       case "nightover": { const n = this.night!; return [
         { label: "the same tower again", act: () => this.startNight(n.date, n.seed, n.from, n.known) }, { label: "another tower", act: () => this.startNight() },
-        { label: "copy the result", value: () => this.copied > 0 ? "copied" : this.copied < 0 ? "not allowed" : "", act: () => { void this.host.copy(`twins, ${n.date ? `the night of ${n.date}` : "a night climb"}: ${n.n} floors${n.from ? ` from floor ${n.from + 1}` : ""}, ${n.flies} fireflies`).then(ok => { this.copied = ok ? 150 : -150; }); } },
+        { label: "copy the result", value: () => this.copied > 0 ? "copied" : this.copied < 0 ? "not allowed" : "", act: () => { void this.host.copy(`twins, ${n.date ? `the night of ${n.date}` : "a night climb"}: ${n.n} ${n.n === 1 ? "floor" : "floors"}${n.from ? ` from floor ${n.from + 1}` : ""}, ${n.flies} ${n.flies === 1 ? "firefly" : "fireflies"}`).then(ok => { this.copied = ok ? 150 : -150; }); } },
         { label: "leave", act: () => this.toTitle() }]; }
       default: return [];
     }
@@ -222,7 +224,7 @@ export class Game {
     for (const e of w.ev) if (e.t !== "press" && e.t !== "release" || this.roomTime > 2) this.host.sfx(e.t, e.who, (e.x / VW) * 1.2 - 0.6);
     if (w.man.ground && Math.abs(w.man.vx) > 1 && this.roomTime % 14 === 0) this.host.sfx("step");
     if (this.night && !this.night.offer) {
-      const n = this.night, was = n.kept.length; for (const e of w.ev) if (e.t === "light" && !n.lit) { n.lit = true; firefly(n, (this.room as Floor).swarm); if (n.flies === 1 || n.flies === 3) this.toast = { t: 150, s: (this.room as Floor).swarm ? "three fireflies for the lamp" : "a firefly for the lamp", star: true }; this.host.sfx("star"); s.burst(e.x, e.y, 14, 0xffe08a, 1.4, -0.01, 34); }
+      const n = this.night, was = n.kept.length; for (const e of w.ev) if (e.t === "light" && !n.lit) { n.lit = true; firefly(n, (this.room as Floor).swarm); const more = NIGHT.three - n.caught; if (n.caught - ((this.room as Floor).swarm ? 3 : 1) < NIGHT.three) this.toast = { t: 150, s: more <= 0 ? "three fireflies: both gifts of the next landing are yours" : `a firefly. ${more === 1 ? "one" : "two"} more, and both gifts of the next landing are yours`, star: true }; this.host.sfx("star"); s.burst(e.x, e.y, 14, 0xffe08a, 1.4, -0.01, 34); }
       if (!w.done && !this.slide) {
         if (!burn(n, w, keys & 127)) { this.screen = "nightover"; this.sel = 0; this.overT = 0; this.host.sfx("lampout"); this.host.save(this.save); return; }
         if (n.kept.length < was) this.host.sfx("match"); else if (n.light < NIGHT.full / 4 && n.time % (n.light < NIGHT.full / 8 ? 40 : 60) === 0) this.host.sfx("low");

@@ -6,12 +6,12 @@ import type { Line } from "./story.ts";
 
 const S = 60;
 export const NIGHT = {
-  full: 90 * S, /** A firefly gives this share of the light that is missing: nothing to stop for by a bright lamp, a rescue by a dark one. */
-  fly: 0.2, hint: 5 * S, morning: 25, dare: 1.35,
+  full: 90 * S, /** A firefly gives this share of the light that is missing. */
+  fly: 0.1, /** So many between two landings, and both gifts of the next one are yours. */ three: 3, hint: 5 * S, morning: 25, dare: 1.35,
   /** A door gives a little light, a landing this share of a full lamp: every stretch is one budget of five floors. */
   door: 4 * S, rest: 0.3,
   /** The wind gets stronger with every landing: how fast the lamp burns. The first stretch is calm. */
-  rate: (n: number) => 0.5 + 0.45 * Math.floor(n / STRETCH),
+  rate: (n: number) => 0.5 + 0.6 * Math.floor(n / STRETCH),
 };
 
 /** Things from home. Each changes how you want to play, not only how much light there is. */
@@ -28,8 +28,8 @@ export const KEEPSAKES = {
 } as const;
 export type Keep = keyof typeof KEEPSAKES;
 
-export interface Night { seed: number; n: number; light: number; flies: number; kept: Keep[]; offer: [Keep, Keep] | null; time: number; date: string; moved: boolean; hinted: boolean; lit: boolean; windy: number; from: number; known: string[] }   // known: kinds of floor solved before this climb, which this tower keeps away from; from: the landing this climb began on; windy: how many floors of windy stairs are left; -1: at their top
-export const newNight = (seed: number, date = "", from = 0, known: string[] = []): Night => { const t: Night = ({ from, known, seed, n: from, light: NIGHT.full, flies: 0, kept: [], offer: null, time: 0, date, moved: false, hinted: false, lit: false, windy: 0 }); if (from) t.offer = offer(t); return t; };
+export interface Night { seed: number; n: number; light: number; flies: number; kept: Keep[]; offer: [Keep, Keep] | null; time: number; date: string; moved: boolean; hinted: boolean; lit: boolean; windy: number; caught: number; from: number; known: string[] }   // known: kinds of floor solved before this climb, which this tower keeps away from; from: the landing this climb began on; windy: how many floors of windy stairs are left; -1: at their top
+export const newNight = (seed: number, date = "", from = 0, known: string[] = []): Night => { const t: Night = ({ from, known, seed, n: from, light: NIGHT.full, flies: 0, kept: [], offer: null, time: 0, date, moved: false, hinted: false, lit: false, windy: 0, caught: 0 }); if (from) t.offer = offer(t); return t; };
 /** Landings you may begin on: you have been a whole stretch higher. You save the easy floors, and miss what lay on the way. */
 export const starts = (best: number) => Array.from({ length: Math.max(1, Math.min(4, Math.floor(best / STRETCH))) }, (_, i) => i * STRETCH);
 export const cap = (t: Night) => t.kept.includes("lamp") ? NIGHT.full * 1.3 : NIGHT.full;
@@ -45,7 +45,9 @@ export function burn(t: Night, w: World, keys: number): boolean {
   const m = t.kept.indexOf("matches"); if (m < 0) return false;
   t.kept.splice(m, 1); t.light = NIGHT.full / 4; return true;
 }
-export const firefly = (t: Night, swarm = false) => { t.flies += swarm ? 3 : 1; add(t, glow(t, swarm)); };
+export const firefly = (t: Night, swarm = false) => { t.flies += swarm ? 3 : 1; t.caught += swarm ? 3 : 1; add(t, glow(t, swarm)); };
+/** Both gifts of a landing: for the wind braved, or for three fireflies on the way. */
+export const both = (t: Night) => t.windy < 0 || t.caught >= NIGHT.three;
 /** How much light it would give now. */
 export const glow = (t: Night, swarm = false) => (cap(t) - t.light) * Math.min(0.8, NIGHT.fly * (swarm ? 2 : 1) * (t.kept.includes("jar") ? 2 : 1));
 /** Up one floor, after `frames` on this one. True when a landing comes next. */
@@ -58,10 +60,10 @@ export function up(t: Night, f: Floor, frames: number): boolean {
 /** Something to keep, or light now. When the lamp is bright anyway, light would be no choice: then it is the dare. At the top of that, two things to keep. */
 export function offer(t: Night): [Keep, Keep] {
   const r = rng(t.seed * 53 + t.n * 7), left = (Object.keys(KEEPSAKES) as Keep[]).filter(k => !t.kept.includes(k) && k !== "soup" && k !== "dare"), pick = () => left.splice(Math.floor(r() * left.length), 1)[0];
-  const a = pick() ?? "dare", b = t.windy < 0 ? pick() ?? "soup" : t.light < cap(t) * 0.7 ? "soup" : a !== "dare" && !t.windy && (t.n === STRETCH || r() < 0.5) ? "dare" : pick() ?? "soup"; return r() < 0.5 ? [a, b] : [b, a];
+  const a = pick() ?? "dare", b = both(t) ? pick() ?? "soup" : t.light < cap(t) * 0.7 ? "soup" : a !== "dare" && !t.windy && (t.n === STRETCH || r() < 0.5) ? "dare" : pick() ?? "soup"; return r() < 0.5 ? [a, b] : [b, a];
 }
 export function choose(t: Night, side: 0 | 1): Keep {
-  const k = t.offer![side], all = t.windy < 0 ? t.offer! : [k]; t.offer = null; t.windy = k === "dare" ? STRETCH : 0;
+  const k = t.offer![side], all = both(t) ? t.offer! : [k]; t.offer = null; t.caught = 0; t.windy = k === "dare" ? STRETCH : 0;
   for (const q of all) if (q === "soup") t.light = cap(t); else if (q !== "dare") { t.kept.push(q); if (q === "lamp") add(t, NIGHT.full * 0.15); }
   return k;
 }

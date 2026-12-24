@@ -3,7 +3,7 @@ import { Fb, mix, bayer, hash, text, textC, textW, type Col } from "./gfx.ts";
 import { hero, HX, HY, type Pose } from "./hero.ts";
 import { LOOKS, OY, VW, VH, paintBack, wrap, rich, type HudKeys } from "./scene.ts";
 import { STRETCH, zoneAt, type Floor } from "./endless.ts";
-import { KEEPSAKES, NIGHT, cap, type Keep, type Night } from "./night.ts";
+import { KEEPSAKES, NIGHT, both, cap, type Keep, type Night } from "./night.ts";
 import type { World } from "./sim.ts";
 
 const INK = 0x1a1220, PAPER = 0xfff0d8, DIM = 0x9a8898, GOLD = 0xffc860;
@@ -61,6 +61,7 @@ export function drawHud(fb: Fb, n: Night, w: World, t: number, landing: boolean,
   fb.rect(3, 2, full + 15, 11, INK, 0.85); fb.rect(5, 4, 5, 6, low ? 0xff7050 : 0xffe6a0); fb.rect(6, 3, 3, 1, 0x8a5a40); fb.rect(5, 10, 5, 1, 0x8a5a40);
   fb.rect(13, 5, full, 4, 0x3a2c3c); fb.rect(13, 5, Math.max(1, Math.round(58 * k)), 4, rests ? 0xfff4d0 : low ? 0xff7050 : GOLD);
   if (fly > 0) { const a = 13 + Math.max(1, Math.round(58 * k)), b = 13 + Math.round(58 * (n.light + fly) / NIGHT.full); if (b > a) fb.rect(a, 5, b - a, 4, 0xfff0a0, 0.3 + 0.15 * Math.sin(t / 14)); }
+  if (!landing) { fb.rect(12, 13, 20, 6, INK, 0.7); for (let i = 0; i < NIGHT.three; i++) { const on = i < n.caught; fb.rect(14 + i * 6, 14, 4, 3, on ? 0xfff0a0 : 0x5a4a5c); if (on) fb.rect(15 + i * 6, 14, 2, 2, 0xffffff); } }   // fireflies caught since the last landing
   n.kept.forEach((q, i) => { fb.rect(full + 21 + i * 12, 2, 11, 11, INK, 0.7); icon(fb, q, full + 22 + i * 12, 3); });
   if (n.windy > 0) for (let i = 0; i < 9; i++) { const y = 20 + Math.floor(hash(i, 5) * 170), x = VW + 40 - ((t * (3 + (i % 3)) + i * 97) % (VW + 90)); for (let q = 0; q < 26; q++) fb.blend(Math.round(x + q), Math.round(y + Math.sin((x + q) / 40) * 3), 0xe8f4ff, 0.05 + 0.2 * (1 - q / 26)); }
   const s = `floor ${n.n + 1}`; if (!landing) { for (let i = 0; i < STRETCH; i++) { const x = VW - 9 - (STRETCH - 1 - i) * 6; fb.rect(x - 1, 11, 6, 5, INK, 0.7); fb.rect(x, 12, 4, 3, i < n.n % STRETCH ? GOLD : i === n.n % STRETCH ? PAPER : 0x5a4a5c); }   // five steps to a landing
@@ -68,11 +69,11 @@ export function drawHud(fb: Fb, n: Night, w: World, t: number, landing: boolean,
 }
 export function drawLanding(fb: Fb, n: Night, w: World, t: number, keys: HudKeys) {
   const s = n.n % NIGHT.morning === 0 ? "morning. you climbed all night." : `${n.n} floors up. ${NIGHT.morning - n.n % NIGHT.morning} more to the morning.`;
-  textC(fb, s, VW / 2, 22, n.n % NIGHT.morning ? PAPER : 0xffe0a0, 1, INK); textC(fb, n.windy < 0 ? "you braved the wind: both are yours, take either door." : "the lamp gets some light here. choose a door.", VW / 2, 34, n.windy < 0 ? GOLD : DIM, 1, INK);
+  textC(fb, s, VW / 2, 22, n.n % NIGHT.morning ? PAPER : 0xffe0a0, 1, INK); const all = both(n); textC(fb, n.windy < 0 ? "you braved the wind: both are yours, take either door." : all ? "three fireflies light both doors: both are yours." : n.caught ? `${n.caught === 1 ? "one firefly" : "two fireflies"}. three would light both doors. choose one.` : "the lamp gets some light here. choose a door.", VW / 2, 34, all ? GOLD : DIM, 1, INK);
   const h = 40 + 10 * Math.max(0, ...(n.offer ?? []).map(k => wrap(KEEPSAKES[k].does, 118, keys).length));
   n.offer?.forEach((k, i) => {
     const cx = i ? VW - 76 : 76, near = i ? w.man.x > 280 : w.man.x < 104, o = KEEPSAKES[k], ls = wrap(o.does, 118, keys);
-    fb.rect(cx - 66, 48, 132, h, INK, 0.86); fb.frame(cx - 65, 49, 130, h - 2, near || n.windy < 0 ? GOLD : 0x6f4a46);
+    fb.rect(cx - 66, 48, 132, h, INK, 0.86); fb.frame(cx - 65, 49, 130, h - 2, near || all ? GOLD : 0x6f4a46);
     icon(fb, k, cx - 9, 53 + Math.round(Math.sin(t / 20 + i * 2)), 2); textC(fb, o.name, cx, 76, near ? GOLD : PAPER); ls.forEach((l, j) => textC(fb, l, cx, 87 + j * 10, 0xc8b8c0));
   });
 }

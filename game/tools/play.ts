@@ -46,6 +46,7 @@ for (const [k, n] of s.log) if (k < 0) { const q = g.night; if (q && think && !q
   g.tick(k); t++; if (g.room.id !== was) { done.push(`${was} at ${(t / 60).toFixed(0)}s`); was = g.room.id; }
   if (at.has(t)) { const f = new Fb(384, 216, 0); f.copy(g.draw()); strip.push(f); }
 }
+for (let i = 0; i < 40 && g.moving; i++) g.tick(0);   // the camera arrives first: a still of it on its way looks like a room under the room (only for the picture, not in the record)
 // a white bar between the game and the strip: players took the small pictures for rooms below the floor
 const big = g.draw(), out = new Fb(768, 432 + 156, 0xf0f0f0);
 for (let y = 0; y < 432; y++) for (let x = 0; x < 768; x++) out.set(x, y, big.get(x >> 1, y >> 1));

@@ -1,8 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { Game, OK, HINT, RESTART, UNDO, type Host } from "../src/game.ts";
-import { STRETCH, type Floor } from "../src/endless.ts";
-import { KEEPSAKES, NIGHT, TALES, newNight, offer, choose, burn, cap, seedOf, today, type Keep } from "../src/night.ts";
+import { floor, STRETCH, type Floor } from "../src/endless.ts";
+import { KEEPSAKES, NIGHT, TALES, both, firefly, newNight, up as climbUp, offer, choose, burn, cap, seedOf, today, type Keep } from "../src/night.ts";
 import { fresh, read } from "../src/save.ts";
 import { wrap } from "../src/scene.ts";
 import { textW } from "../src/gfx.ts";
@@ -53,4 +53,9 @@ test("solved floors are remembered for the next tower, never for tonight's, and 
   const n = g.night!; g.save.solved.push("two"); g.startNight(n.date, n.seed, n.from, n.known); assert.equal(g.room.map.join(), a);
   g.startNight("2026-12-24"); assert.deepEqual(g.night!.known, []);
   assert.deepEqual(read('{"best":7}').solved, []); assert.deepEqual(read('{"solved":[1,"amber",null]}').solved, ["amber"]); assert.deepEqual(read('{"solved":"x"}').solved, []);
+});
+test("three fireflies between two landings bring both gifts, and the count begins again", () => {
+  const t = newNight(7); assert.equal(both(t), false); t.n = 4; firefly(t); firefly(t); assert.equal(both(t), false); firefly(t); assert.equal(both(t), true);
+  assert.equal(climbUp(t, floor(7, 4), 600), true); assert.ok(t.offer && !t.offer.includes("dare")); const [a, b] = t.offer!; choose(t, 0); assert.deepEqual([...t.kept].sort(), [a, b].sort()); assert.equal(t.caught, 0); assert.equal(both(t), false);
+  const q = newNight(7); firefly(q, true); assert.equal(both(q), true);
 });
