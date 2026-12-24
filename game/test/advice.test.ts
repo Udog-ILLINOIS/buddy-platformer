@@ -156,3 +156,27 @@ test("Gusts: stop them halfway and the help says so, then waits for the boards w
   for (let i = 0; i < 400; i++) { w.step(0); const s = COACH.Gusts(w) ?? ""; if (s !== said.at(-1)) said.push(s); }
   assert.match(said.join("|"), /press .go. only once.*grown back.*press .go., once/); assert.doesNotMatch(said.join("|"), /press .watch/);
 });
+
+const seen = (l: string[]) => [...new Set(l)].slice(-14).join("\n"), note = (l: string[], s: string, w: World) => l.push(`${Math.round(w.man.x)},${Math.round(w.man.y)} bud ${Math.round(w.bud.x)},${Math.round(w.bud.y)} ${w.mode} ${s.slice(0, 70)}`);
+
+test("Mirror stair: doing what the help says takes you to the door", () => {
+  for (const slow of [0, 20, 45]) for (const jump of [16, 24]) for (const back of [10, 16]) { const l: string[] = [], w = obey("Mirror stair", slow, (s, w) => { note(l, s, w);
+    return /to the left, a step before/.test(s) ? [w.man.x < 3.5 * 16 ? RIGHT : LEFT] : /right here: press .watch., jump/.test(s) ? [WATCH, 0, 0] : /now jump onto the wooden/.test(s) ? [...hold(RIGHT | JUMP, jump), ...hold(RIGHT, 6), ...hold(0, 20)] : /you are on it/.test(s) ? [WATCH, 0] : /before the first amber|a little to the/.test(s) ? [/ right/.test(s) ? RIGHT : LEFT, ...(/little/.test(s) ? [0, 0] : [])]
+    : /right here: press .watch. twice/.test(s) ? CALL : /now jump onto their head/.test(s) ? [...hold(LEFT, back), 0, 0, 0, ...hold(RIGHT | JUMP, back - 2), ...hold(0, 40)] : /press .go/.test(s) ? [GO, ...hold(0, 20)] : /head to the right/.test(s) ? hold(RIGHT | JUMP, 60) : /right, through the door/.test(s) ? [RIGHT] : null; }, 6000); assert.ok(w.done, `${slow} ${jump} ${back}\n${seen(l)}`); }
+});
+
+test("Let me down: doing what the help says takes you to the door", () => {
+  for (const slow of [0, 20, 45]) { const l: string[] = [], keys = (s: string, w: World) => { note(l, s, w); return /go left, into|over the wall|further left|now left/.test(s) ? LEFT : /hold right|to the right/.test(s) ? RIGHT : 0; }, w = obey("Let me down", slow, (s, w) => [keys(s, w)], 6000, keys); assert.ok(w.done, `${slow}\n${seen(l)}`); }
+});
+
+test("There and back: doing what the help says takes you to the door", () => {
+  for (const slow of [0, 20, 45]) for (const off of [0, 5]) { const l: string[] = [], w = obey("There and back", slow, (s, w) => { note(l, s, w);
+    return /go to the mirror|back to the mirror|closer to the middle/.test(s) ? [w.man.x > 9 * 16 + 3 ? LEFT : RIGHT, 0] : /right here: press .watch., walk/.test(s) ? [...hold(LEFT, off), 0, 0, WATCH, 0, 0] : /now walk right/.test(s) ? [RIGHT] : /now press .watch/.test(s) ? [WATCH, 0] : /right here: press .watch. twice/.test(s) ? CALL
+    : /climb up on the left/.test(s) ? w.man.y > 180 ? w.man.x > 5.5 * 16 ? w.man.x > 8.2 * 16 ? [LEFT] : [...hold(LEFT | JUMP, 16), ...hold(LEFT, 4), ...hold(0, 20)] : hold(RIGHT, 5) : [...hold(JUMP, 26), ...hold(0, 20)] : /press .go/.test(s) ? [GO, ...hold(0, 10)] : /go in, and stop/.test(s) ? hold(RIGHT, 40) : /go through!/.test(s) ? [RIGHT] : null; }, 6000); assert.ok(w.done, `${slow} ${off}\n${seen(l)}`); }
+});
+
+test("One more thing: doing what the help says takes you to the door", () => {
+  for (const slow of [0, 20, 45]) for (const jump of [18, 26]) { const l: string[] = []; let up = jump; const w = obey("One more thing", slow, (s, w) => { note(l, s, w); if (/longer/.test(s)) up = 26;
+    return /to the first mirror|back to the first mirror|closer to the middle/.test(s) ? w.man.x < 74 ? hold(RIGHT | JUMP, 30) : [w.man.x > 8 * 16 + 3 ? LEFT : RIGHT, 0] : /right here: press .watch., (jump|and show)/.test(s) ? [WATCH, 0, 0] : /now jump to the left/.test(s) ? [...hold(LEFT | JUMP, up).map((k, i) => i < 25 ? k : JUMP), ...hold(LEFT, 25 - Math.min(25, up)), ...hold(0, 30), ...hold(LEFT | JUMP, up), ...hold(LEFT, 8), ...hold(0, 20)] : /you are up/.test(s) ? [WATCH, 0]
+    : /right here: press .watch. twice/.test(s) ? CALL : /go back to them/.test(s) ? w.man.y > 140 && w.man.x < 74 ? hold(RIGHT | JUMP, 30) : [RIGHT] : /now jump onto their head/.test(s) ? [...hold(JUMP | (w.man.x < w.bud.x - 3 ? RIGHT : w.man.x > w.bud.x + 3 ? LEFT : 0), 10), ...hold(JUMP, 10), ...hold(0, 40)] : /press .go/.test(s) ? [GO, ...hold(0, 20)] : /your turn|a little to the right|go right/.test(s) ? [RIGHT, 0] : /little to the left/.test(s) ? [LEFT, 0] : null; }, 6000); assert.ok(w.done, `${slow} ${jump}\n${seen(l)}`); }
+});
