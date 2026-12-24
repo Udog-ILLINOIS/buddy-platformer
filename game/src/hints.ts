@@ -193,8 +193,10 @@ export const COACH: Record<string, (w: World) => string | null> = {
   },
   "One more thing": w => {
     if (!stuck(w) || w.mode === "go") return null;
+    if (w.man.y > 9.5 * 16 && w.man.x < 15 * 16) return null;
     if (w.on("a") || w.man.y > 10 * 16) return "they are on the button, and the floor opens. go right, to the door.";
     const over = w.man.x > 13.2 * 16, mirror = 8 * 16, there = over && w.bud.x > 13.2 * 16, across = (e?: { x: number; y: number }) => !!e && e.y > 120 && e.y < 160 && e.x > 13 * 16 && e.x < 17 * 16;
+    if (w.mode === "watch" && !over && (!w.tape.length || examAt(w) === null) && (w.bud.x < 7.3 * 16 || w.bud.x > 9 * 16)) return "not from here: it has to begin on the first mirror. press [watch], and go there.";
     if (w.mode === "watch") return called(w) ? !over && (!w.tape.length || examAt(w) === null) ? "now jump to the left: onto the block, then onto the wooden ledge." : null : w.man.ground && w.man.y < 100 && w.man.x < 5 * 16 ? "you are up. press [watch]." : null;
     if (there) {
       if (!w.bud.ground) return null;
@@ -204,7 +206,7 @@ export const COACH: Record<string, (w: World) => string | null> = {
       return Math.abs(w.man.x - seat) > 40 ? "now it is your turn to be the block. stand further right, before the blue wall." : `a little to the ${seat < w.man.x ? "left" : "right"}, until the dotted line ends up on the button.`;
     }
     if (over) return "you are over, and they are not. hold [undo] to go back.";
-    const teach = "go to the first mirror. there press [watch], jump to the left onto the block, then onto the wooden ledge, press [watch].", here = Math.abs(w.man.x + 5 - mirror - 8) < 8 && w.man.y > 120;
+    const teach = (w.tape.some(k => k) ? "what they know doesn't take them up and across. " : "") + "go to the first mirror. there press [watch], jump to the left onto the block, then onto the wooden ledge, press [watch].", here = Math.abs(w.man.x + 5 - mirror - 8) < 8 && w.man.y > 120;
     const at = w.tape.some(k => k) ? examAt(w) : null, rides = at === null && w.tape.some(k => k) && spot(w, "ride", every4(mirror - 4, mirror + 12), (v, x) => { v.bud.x = x; v.bud.y = 9 * 16 + 1; v.man.x = x; v.man.y = 8 * 16 + 2; }, across) !== null;
     if (rides) return here ? "right here: press [watch], and show the climb once more. hold [jump] longer this time: your head is lower than the block." : "that climb is too low for later, when your head is the block. show them a new one, with longer jumps: go to the first mirror.";
     if (at === null) return here ? "right here: press [watch], jump to the left onto the block, then onto the wooden ledge, press [watch]." : teach;
@@ -217,10 +219,10 @@ export const COACH: Record<string, (w: World) => string | null> = {
     if (w.man.y < 90 && w.man.x > 17.5 * 16) return "right, through the door!";
     if (riding && w.man.y < 90 && w.man.y > 5 * 16 && w.man.x > 14.5 * 16) return "high enough. jump from their head to the right, to the door.";
     if (w.man.y < 5 * 16 && w.man.x > 12.5 * 16) return "one step too far: hold [undo] for a moment, and jump off to the right before they turn.";
-    if (w.mode === "watch") return called(w) ? w.man.x < 6 * 16 && w.man.y > 180 ? "now jump onto the wooden step." : null : w.man.ground && w.man.y < 170 && w.man.x > 5.5 * 16 && w.man.x < 9 * 16 ? "you are on it. press [watch]." : null;
+    if (w.mode === "watch") return called(w) ? w.man.x < 6 * 16 && w.man.y > 180 ? "now jump onto the wooden step." : null : w.man.ground && w.man.y < 170 && w.man.x > 5.5 * 16 && w.man.x < 9 * 16 ? "you are on it. press [watch]." : w.man.ground && w.man.y > 180 && w.man.x > 8.5 * 16 && w.rec.length > 20 ? "you jumped past the step. press [watch], and try again from the left." : null;
     if (w.bud.y < 170 && w.bud.x > 12.5 * 16) return riding ? "press [go] again: at the mirror they turn round, and jump the other way." : "they are up there alone. press [watch] twice to call them down.";
     const at = w.tape.some(k => k) ? spot(w, "stair", every4(11 * 16, 15 * 16), (v, x) => { v.bud.x = x; v.bud.y = 12 * 16 + 1; v.man.x = 9.5 * 16; v.man.y = 12 * 16 + 1; }, step) : null;
-    if (at === null) return w.man.y > 180 && w.man.x > 3 * 16 && w.man.x < 4.8 * 16 ? "right here: press [watch], jump onto the wooden step, press [watch]." : "go to the left, a step before the wooden step. there press [watch], jump onto it, press [watch].";
+    if (at === null) return w.man.y > 180 && w.man.x > 3 * 16 && w.man.x < 4.8 * 16 ? "right here: press [watch], jump onto the wooden step, press [watch]." : (w.tape.some(k => k) ? "what they know is not one jump up onto a step. " : "") + "go to the left, a step before the wooden step. there press [watch], jump onto it, press [watch].";
     if (step(endOf(w))) return riding ? "stand still, and press [go]. they jump, with you on top." : "they are in the right place. now jump onto their head.";
     const d = at - w.man.x;
     return riding ? "step down, and call them from another place." : Math.abs(d) < 5 ? "right here: press [watch] twice." : Math.abs(d) < 40 ? `a little to the ${d < 0 ? "left" : "right"}...` : `they know the jump. now go to the ${d < 0 ? "left" : "right"}, before the first amber step.`;
@@ -233,10 +235,10 @@ export const COACH: Record<string, (w: World) => string | null> = {
   },
   "There and back": w => {
     if (!stuck(w) || w.mode === "go") return null;
-    const up = w.man.y < 9 * 16, mirror = 9 * 16, here = !up && Math.abs(w.man.x + 5 - mirror - 8) < 9, end = cellAt(w, endOf(w)), teach = "go to the mirror. there press [watch], walk right up to the block, press [watch].";
+    const up = w.man.y < 9 * 16, mirror = 9 * 16, here = !up && Math.abs(w.man.x + 5 - mirror - 8) < 9, end = cellAt(w, endOf(w)), teach = (w.tape.some(k => k) ? "what they know is too short, or not only a walk. " : "") + "go to the mirror. there press [watch], walk right up to the block, press [watch].";
     if (w.mode === "watch") return up || called(w) && w.tape.length ? null : w.man.x > 17.1 * 16 ? "now press [watch]." : "now walk right, up to the block.";
     if (up && w.on("b")) return "the second door is open. go through!";
-    if (up && w.man.x > 7.5 * 16) return w.on("a") ? end === "b" ? "stay in here, and press [go] again: there is no mirror now, so they walk to the second button." : "that way is not long enough for the second button. " + teach : "nobody is at the buttons now, and you are shut in. hold [undo] to go back.";
+    if (up && w.man.x > 7.5 * 16) return w.on("a") ? end === "b" ? "stay in here, and press [go] again: there is no mirror now, so they walk to the second button." : "their walk is too short for the second button. hold [undo], and show them a longer one." : "nobody is at the buttons now, and you are shut in. hold [undo] to go back.";
     if (w.on("a")) return up ? "the first door is open. go in, and stop before the next one." : "they hold the first door. climb up on the left: onto the step, then through the thin floor.";
     if (end === "a") return up ? "press [go]: at the mirror they turn round, and walk to the first button." : "they are at the mirror. now climb up on the left: onto the step, then through the thin floor.";
     const at = w.tape.some(k => k) ? spot(w, "mirror", every4(mirror - 4, mirror + 12), (v, x) => { v.bud.x = x; v.bud.y = 12 * 16 + 1; v.man.x = 7 * 16; v.man.y = 12 * 16 + 1; }, e => cellAt(w, e) === "a") : null;
@@ -246,7 +248,7 @@ export const COACH: Record<string, (w: World) => string | null> = {
   "After you": w => {
     if (w.on("a") && w.man.y < 170 && w.mode === "wait") return w.man.y > 6 * 16 ? "they are on the button, and you are going up. stand still." : "now jump off to the left, and through the door.";
     if (!stuck(w) || w.mode === "go") return null;
-    const lift = w.man.x > 13.6 * 16 && w.man.x < 15 * 16 && w.man.y < 11.5 * 16 && w.man.ground, left = w.man.x < 11 * 16, teach = "go to the floor on the far left, a step before the block. there press [watch], jump onto the block, then onto the wooden ledge, and press [watch].";
+    const lift = w.man.x > 13.6 * 16 && w.man.x < 15 * 16 && w.man.y < 11.5 * 16 && w.man.ground, left = w.man.x < 11 * 16, teach = (w.tape.some(k => k) ? "what they know doesn't get them up here. " : "") + "go to the floor on the far left, a step before the block. there press [watch], jump onto the block, then onto the wooden ledge, and press [watch].";
     if (w.mode === "watch") return called(w) ? left && w.man.y > 180 ? "now jump onto the block, and from there onto the wooden ledge." : null : left && w.man.y < 9 * 16 && w.man.ground ? "you are up. press [watch]." : null;
     if (w.on("a")) return "they are up there already, so the lift is up too. press [watch] twice to call them down.";
     const at = w.tape.some(k => k) ? callAt(w) : null;
@@ -384,7 +386,7 @@ const thin = (w: World) => w.man.ground && w.man.on < 0 && w.mode !== "go" && w.
 for (const [name, line] of Object.entries(COACH)) COACH[name] = w => { const s = line(w); return s && /go (back )?down|not from (up )?here/.test(s) && thin(w) ? "this floor is thin: press [down], and you drop through it." : s ?? (name === "Stage door" && thin(w) && w.man.y < 160 && !w.on("a") ? "a thin floor: press [down] to drop through it." : null); };
 
 /** Rooms whose line follows what you do. The others are gone after a few seconds. */
-export const STAY = new Set(["Up and over", "The top shelf", "Stage door", "Dress rehearsal", "Ferry", "Break a leg", "Understudy", "Amber", "The other way round", "Watch me", "Leg up", "Keep up", "Wait for me", "Right on time", "The cookie jar", "Kite", "Gusts", "Up the clock", "Headwind"]);
+export const STAY = new Set(["Up and over", "The top shelf", "Stage door", "Dress rehearsal", "Ferry", "Break a leg", "Understudy", "Amber", "The other way round", "Watch me", "Leg up", "Keep up", "Wait for me", "Right on time", "The cookie jar", "Kite", "Gusts", "Up the clock", "Headwind", "Come up here", "After you", "Mirror stair", "Let me down", "There and back", "One more thing"]);
 
 /** Rooms where calling them over is enough: no lesson needed. */
 export const CALLS = new Set(["Leg up", "Come up here"]);

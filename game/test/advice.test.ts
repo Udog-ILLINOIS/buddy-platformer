@@ -161,7 +161,7 @@ const seen = (l: string[]) => [...new Set(l)].slice(-14).join("\n"), note = (l: 
 
 test("Mirror stair: doing what the help says takes you to the door", () => {
   for (const slow of [0, 20, 45]) for (const jump of [16, 24]) for (const back of [10, 16]) { const l: string[] = [], w = obey("Mirror stair", slow, (s, w) => { note(l, s, w);
-    return /to the left, a step before/.test(s) ? [w.man.x < 3.5 * 16 ? RIGHT : LEFT] : /right here: press .watch., jump/.test(s) ? [WATCH, 0, 0] : /now jump onto the wooden/.test(s) ? [...hold(RIGHT | JUMP, jump), ...hold(RIGHT, 6), ...hold(0, 20)] : /you are on it/.test(s) ? [WATCH, 0] : /before the first amber|a little to the/.test(s) ? [/ right/.test(s) ? RIGHT : LEFT, ...(/little/.test(s) ? [0, 0] : [])]
+    return /a step before the wooden/.test(s) ? [w.man.x < 3.5 * 16 ? RIGHT : LEFT] : /right here: press .watch., jump/.test(s) ? [WATCH, 0, 0] : /now jump onto the wooden/.test(s) ? [...hold(RIGHT | JUMP, jump), ...hold(RIGHT, 6), ...hold(0, 20)] : /you are on it/.test(s) ? [WATCH, 0] : /before the first amber|a little to the/.test(s) ? [/ right/.test(s) ? RIGHT : LEFT, ...(/little/.test(s) ? [0, 0] : [])]
     : /right here: press .watch. twice/.test(s) ? CALL : /now jump onto their head/.test(s) ? [...hold(LEFT, back), 0, 0, 0, ...hold(RIGHT | JUMP, back - 2), ...hold(0, 40)] : /press .go/.test(s) ? [GO, ...hold(0, 20)] : /head to the right/.test(s) ? hold(RIGHT | JUMP, 60) : /right, through the door/.test(s) ? [RIGHT] : null; }, 6000); assert.ok(w.done, `${slow} ${jump} ${back}\n${seen(l)}`); }
 });
 

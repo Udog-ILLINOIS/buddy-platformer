@@ -158,3 +158,18 @@ test("a key tapped while the next room slides in is not lost", () => {
   const g = new Game(fresh(), host); g.enter(ROOMS[0]); g.tick(0); g.enter(ROOMS[1], true); for (let i = 0; i < 5; i++) g.tick(0); tap(g, WATCH); for (let i = 0; i < 40; i++) g.tick(0); assert.equal(g.w.mode, "watch");
   g.enter(ROOMS[2], true); for (let i = 0; i < 5; i++) g.tick(0); tap(g, HINT); for (let i = 0; i < 40; i++) g.tick(0); assert.equal(g.hint, 1); for (let i = 0; i < 40; i++) g.tick(0); assert.equal(g.hint, 1);
 });
+
+test("everything the live help can say fits its box", () => {
+  const src = readFileSync(new URL("../src/hints.ts", import.meta.url), "utf8"), keys = new Game(fresh(), host).scene.keys;
+  for (const pre of ["what they know doesn't take them up and across. go to the first mirror. there press [watch], jump to the left onto the block, then onto the wooden ledge, press [watch].", "what they know doesn't get them up here. go to the floor on the far left, a step before the block. there press [watch], jump onto the block, then onto the wooden ledge, and press [watch].", ...[...src.matchAll(/"([^"\n]{30,})"/g)].map(m => m[1])]) assert.ok(wrap(pre, 270, keys).length <= 5, pre);
+});
+
+test("help that is asked for is really on the screen, however long you have been in the room", () => {
+  const g = new Game(fresh(), host), quiet: string[] = [];
+  for (const r of ROOMS) {
+    if (!COACH[r.name] || r.roof) continue; g.enter(r); for (let i = 0; i < 60 * 25; i++) g.tick(0);
+    tap(g, HINT); g.draw(); tap(g, HINT); if (g.hint) { quiet.push(r.name); continue; }   // no live help here at the start: the next hint opened
+    g.draw(); assert.ok(g.said, `${r.name}: the box is empty`); assert.equal(g.said, COACH[r.name](g.w), r.name);
+  }
+  assert.deepEqual(quiet, []);
+});
