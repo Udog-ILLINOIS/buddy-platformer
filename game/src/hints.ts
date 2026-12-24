@@ -195,6 +195,7 @@ export const COACH: Record<string, (w: World) => string | null> = {
   },
   "Break a leg": w => {
     if ([...w.crumble.values()].some(k => k < 0)) return "the hole is open for a few seconds only. " + (w.man.y < 128 && w.man.x < 7 * 16 ? "quick: go down, and climb onto the ledge under it." : "get onto the ledge right under it, and jump up through it.");
+    if ([...w.crumble.values()].some(k => k > 0)) return null;   // breaking at this very moment: nothing to add
     const under = w.man.y > 128 && w.man.y < 150 && w.man.x > 14 * 16 && w.man.x < 19 * 16;
     if (stuck(w) && w.mode !== "go") {
       if (called(w) && w.tape.length >= 100) return CAME;
