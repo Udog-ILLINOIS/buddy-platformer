@@ -30,7 +30,7 @@ function suit(who: number, mem: number, up?: Grown): Suit {
 export class Actor {
   who: 0 | 1; mem: number; s: Suit; tip: V[] = []; tail: V[] = []; private pt: V[] = []; private pl: V[] = [];
   pose: Pose3 = REST; head!: M; chest!: M; hands: [V, V] = [[0, 0, 0], [0, 0, 0]]; wind: V = [0, 0, 0]; up: boolean; tk = 1; lk = 1;   // tk, lk: how much longer the body and the legs are
-  constructor(who: 0 | 1, mem = 0, up?: Grown) { this.who = who; this.mem = mem; this.s = suit(who, mem, up); this.up = !!up; if (up) { this.tk = 1.25; this.lk = 1.75; } }
+  constructor(who: 0 | 1, mem = 0, up?: Grown) { this.who = who; this.mem = mem; this.s = suit(who, mem, up); this.up = !!up; if (up) { this.tk = who ? 1.32 : 1.18; this.lk = who ? 1.95 : 1.5; } }   // one tall, one less so
   /** Work out where everything is; `dt` 0 = arrive here without any swing. */
   set(p: Pose3, dt: number) {
     this.pose = p; const root = mul(move(p.p), turn(p.yaw)), LEG = 0.345 * this.lk;
@@ -99,11 +99,11 @@ export class Actor {
       const e = spot(sd * EX + ox, -0.022 + oy); if (!e) return; const w = Math.max(1, Math.round(ew * Math.min(1, e.k * 1.25))), h = Math.max(1, Math.round(eh * p.open)), x = Math.round(e.x - w / 2), y = Math.round(e.y - eh / 2) + (eh - h);
       if (p.mouth === "grin" && p.open < 0.5 && eh > 3) { const q = Math.max(3, Math.round(ew * 1.8)); for (let i = 0; i < q; i++) fb.set(x - Math.floor((q - w) / 2) + i, y - Math.round(Math.sin((i + 0.5) / q * Math.PI) * (eh > 6 ? 2 : 1)), INK); if (big) for (let i = 1; i < q - 1; i++) fb.set(x - Math.floor((q - w) / 2) + i, y - Math.round(Math.sin((i + 0.5) / q * Math.PI) * 2) + 1, INK); }
       else { fb.rect(x, y, w, h, INK); if (h === 1 && w < 4 && scale > 30) fb.rect(x - 1, y, w + 2, 1, INK); if (big && h > 4) { const g = Math.max(1, Math.round(ew * 0.4)); fb.rect(x + (p.lx > 0.3 ? w - g : 0) + (w > 3 ? 1 : 0) * (p.lx > 0.3 ? -1 : 1), y + 1, g, Math.max(1, Math.round(eh * 0.25)), 0xffffff); } }
-      if (scale > 38) { const b = spot(sd * EX + ox * 0.6, 0.074 + oy * 0.5 + p.brow * 0.016); if (b) { const bw = Math.max(2, Math.round(0.075 * scale * Math.min(1, b.k * 1.2))), tilt = p.brow < 0 ? -p.brow : 0, c = mix(this.s.skinC, INK, 0.62); for (let i = 0; i < bw; i++) { const inner = sd > 0 ? 1 - i / (bw - 1) : i / (bw - 1); fb.set(Math.round(b.x - bw / 2) + i, Math.round(b.y - inner * tilt * 0.045 * scale), c); if (big) fb.set(Math.round(b.x - bw / 2) + i, Math.round(b.y - inner * tilt * 0.045 * scale) + 1, c); } } }
+      if (scale > 38) { const b = spot(sd * EX + ox * 0.6, 0.062 + oy * 0.5 + p.brow * 0.014); if (b) { const bw = Math.max(2, Math.round(0.075 * scale * Math.min(1, b.k * 1.2))), tilt = p.brow < 0 ? -p.brow : 0, c = mix(this.s.skinC, INK, 0.62); for (let i = 0; i < bw; i++) { const inner = sd > 0 ? 1 - i / (bw - 1) : i / (bw - 1); fb.set(Math.round(b.x - bw / 2) + i, Math.round(b.y - inner * tilt * 0.045 * scale), c); if (big) fb.set(Math.round(b.x - bw / 2) + i, Math.round(b.y - inner * tilt * 0.045 * scale) + 1, c); } } }
     });
     const m = spot(p.lx * 0.012, -0.112); if (m && p.mouth) {
       const w = Math.max(2, Math.round((p.mouth === "o" ? 0.045 : p.mouth === "flat" || p.mouth === "sad" ? 0.07 : 0.10) * scale * Math.min(1, m.k * 1.15))), x = Math.round(m.x - w / 2), y = Math.round(m.y), C = 0x9a3f48;
-      if (p.mouth === "o") { const h = Math.max(1, Math.round(0.05 * scale)); fb.rect(x, y, w, h, C); }
+      if (p.mouth === "o") { const h = Math.max(1, Math.round(0.05 * scale)); for (let j = 0; j < h; j++) { const cut = h > 3 && (j === 0 || j === h - 1) ? 1 : 0; fb.rect(x + cut, y + j, w - cut * 2, 1, h > 3 && j >= h - 2 ? 0xd06a68 : 0x7a2c3c); } }
       else if (p.mouth === "flat") fb.rect(x, y, w, 1, INK);
       else if (p.mouth === "grin") { const h = Math.max(1, Math.round(0.05 * scale)); for (let j = 0; j < h; j++) fb.rect(x + Math.floor(j * j / (h * 0.9)), y + j, Math.max(1, w - 2 * Math.floor(j * j / (h * 0.9))), 1, j === 0 && big ? 0xfff4e8 : C); }
       else for (let i = 0; i < w; i++) { const c = Math.abs(i - (w - 1) / 2) / ((w - 1) / 2 || 1), d = Math.round(c * c * Math.max(1, 0.03 * scale)); fb.set(x + i, y + (p.mouth === "smile" ? -d : d) + (p.mouth === "smile" ? 1 : 0), INK); }

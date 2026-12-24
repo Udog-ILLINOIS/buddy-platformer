@@ -70,14 +70,14 @@ export class Film {
   shots: Shot[]; r = new R3(FW, FH); fb = new Fb(FW, FH, 0); i = -1; t = 0; frame = 0; actors: Actor[] = []; done = false;   // t: ticks of 1/60 s inside the shot
   /** k is a sound, or "@voice 69" for a note of the score. */
   onSound: (k: string, vol?: number) => void = () => {}; name: string; ends: number[] = [];
-  private locked = false; private cues: [number, string, number][] = [];
+  private locked = false; private drawn = -1; private cues: [number, string, number][] = [];
   constructor(shots: Shot[], name = "") { this.shots = shots; this.name = name; let a = 0; for (const s of shots) this.ends.push(a += Math.round(s.dur * 60)); this.go(0); }
   get length() { return this.ends[this.ends.length - 1]; }
   get shot() { return this.shots[this.i]; }
   go(i: number) {
     this.i = i; this.t = 0; const s = this.shot;
     this.cues = [...(s.snd ?? []).map(([a, k, q]): [number, string, number] => [a, k, q ?? 1]), ...(s.cast ?? []).flatMap(c => falls(c, s.dur).map((f): [number, string, number] => [f.t, f.foot === 2 ? "land" : "step", c.who ? 0.7 : 1])), ...notesFor(this.name, s.name).map((n): [number, string, number] => [n.t, `@${n.voice} ${n.m}`, n.vol])]; this.actors = (s.cast ?? []).map(c => new Actor(c.who, c.mem ?? 0, c.grown ? GROWN[c.who] : undefined)); this.pose(0, 0);
-    this.locked = typeof s.cam !== "function" && typeof s.look !== "function"; if (this.locked) this.ground(0);
+    this.locked = typeof s.cam !== "function"; this.drawn = -1; if (this.locked) this.ground(0);
   }
   private wind(c: Part, t: number): V { return !c.wind ? [0, 0, 0] : typeof c.wind === "function" ? c.wind(t) : c.wind; }
   private pose(t: number, dt: number) { (this.shot.cast ?? []).forEach((c, i) => { this.actors[i].wind = this.wind(c, t); this.actors[i].set(poseAt(c, t), dt); }); }
@@ -90,9 +90,9 @@ export class Film {
     this.pose(Math.floor(this.t / 4) * 4 / 60, 1 / 60); void t;
   }
   draw(): Fb {
-    const s = this.shot, t = Math.floor(this.t / 2) * 2 / 60, fb = this.fb; s.sky(fb, t);
+    const s = this.shot, half = Math.floor(this.t / 2), t = half * 2 / 60, fb = this.fb; if (half === this.drawn) return fb; this.drawn = half; s.sky(fb, t);
     if (!s.flat) {
-      if (this.locked) this.r.again(); else this.ground(t);
+      if (this.locked) { this.r.again(); if (typeof s.look === "function") this.r.look = s.look(t); } else this.ground(t);   // lamps may change over a kept room, the sun may not
       s.live?.(this.r, t, this); for (const a of this.actors) a.draw(this.r); this.r.shade(fb, INK);
       (s.cast ?? []).forEach((c, i) => { const now = poseAt(c, t), a = this.actors[i], keep = a.pose; a.pose = { ...keep, open: now.open, lx: now.lx, ly: now.ly, brow: now.brow, mouth: now.mouth }; a.face(this.r, fb); a.pose = keep; });
     }
