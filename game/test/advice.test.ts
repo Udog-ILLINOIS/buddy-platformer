@@ -171,7 +171,7 @@ test("Let me down: doing what the help says takes you to the door", () => {
 
 test("There and back: doing what the help says takes you to the door", () => {
   for (const slow of [0, 20, 45]) for (const long of [0, 90, 200]) for (const off of [0, 5]) { const l: string[] = [], w = obey("There and back", slow, (s, w) => { note(l, s, w);
-    return /go to the mirror|back to the mirror|closer to the middle/.test(s) ? [w.man.x > 9 * 16 + 3 ? LEFT : RIGHT, 0] : /right here: press .watch., walk/.test(s) ? [...hold(LEFT, off), 0, 0, WATCH, 0, 0] : /now walk right/.test(s) ? hold(RIGHT, long || 1) : /now press .watch/.test(s) ? [WATCH, 0] : /right here: press .watch. twice/.test(s) ? CALL
+    return /a little to the (left|right)/.test(s) ? [/right/.test(s) ? RIGHT : LEFT, 0] : /go to the mirror|back to the mirror/.test(s) ? [w.man.x > 9 * 16 + 3 ? LEFT : RIGHT, 0] : /right here: press .watch., walk/.test(s) ? [...hold(LEFT, off), 0, 0, WATCH, 0, 0] : /now hold right/.test(s) ? hold(RIGHT, long || 1) : /now press .watch/.test(s) ? [WATCH, 0] : /right here: press .watch. twice/.test(s) ? CALL
     : /from its edge jump/.test(s) ? w.man.y > 180 ? w.man.x > 5.5 * 16 ? w.man.x > 8.2 * 16 ? [LEFT] : [...hold(LEFT | JUMP, 16), ...hold(LEFT, 4), ...hold(0, 20)] : hold(RIGHT, 5) : [...hold(JUMP, 26), ...hold(0, 20)] : /press .go/.test(s) ? [GO, ...hold(0, 10)] : /go in, and stop/.test(s) ? hold(RIGHT, 40) : /go through!/.test(s) ? [RIGHT] : null; }, 6000); assert.ok(w.done, `${slow} ${long} ${off}\n${seen(l)}`); }
 });
 
@@ -190,4 +190,13 @@ test("Up the clock: doing what the help says takes you to the door", () => {
     return /to the wooden steps on the left/.test(s) ? [LEFT] : /right here: press .watch., climb/.test(s) ? [WATCH, 0, 0] : /climb both/.test(s) ? [...hold(RIGHT, 6), ...hold(RIGHT | JUMP, jump), ...hold(RIGHT, 8), ...hold(0, 25), ...hold(LEFT | JUMP, jump), ...hold(LEFT, 14), ...hold(0, 25), WATCH, 0] : /until you are under/.test(s) ? [RIGHT]
     : /right here: press .watch. twice/.test(s) ? CALL : /jump straight up/.test(s) ? [...hold(JUMP, 14), ...hold(0, 40)] : /press .go/.test(s) ? [GO, ...hold(0, 20)] : /hold right until you land/.test(s) ? hold(RIGHT | JUMP, 60) : /through the door/.test(s) || w.man.x > 300 && w.man.y < 120 ? [RIGHT] : null; }, 6000, (s, w) => 0);
     for (let i = 0; i < 60 && !w.done; i++) w.step(RIGHT); assert.ok(w.done, `${slow} ${jump}\n${seen(l)}`); }
+});
+
+test("a walk that is long enough is never called too short", () => {
+  for (const n of [78, 85, 95, 130]) { const w = after("Kite", `5,12 w R${n} w`); w.slow = true; w.step(0); assert.match(COACH.Kite(w) ?? "", /they know the walk/, `Kite ${n}`); }
+  for (const n of [95, 110]) for (const [room, first] of [["Stage door", "2,12"], ["Break a leg", "2,10 1,8 4,7"]]) { const w = after(room, `${first} w R${n} w`); w.slow = true; w.step(0); assert.doesNotMatch(COACH[room](w) ?? "", /press .watch. and hold right|hold right for two seconds/, `${room} ${n}`); }
+});
+
+test("Kite: the words stay the same while you hop about on the planks", () => {
+  const w = after("Kite", "5,12 w R30 w 4,10"); w.slow = true; const seen = new Set<string>(); for (let i = 0; i < 160; i++) { w.step(i % 50 < 6 ? JUMP : 0); seen.add(COACH.Kite(w) ?? ""); } assert.equal(seen.size, 1, [...seen].join(" / "));
 });
