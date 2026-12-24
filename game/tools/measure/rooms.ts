@@ -28,12 +28,12 @@ class Clumsy extends Player {
   override to(c: number, r: number) {
     const goal = c * T + 8, ty = r * T + T;
     for (const d of [this.jig(this.off), this.jig(this.off), 0]) {   // a spot you can't stand on: try nearer
-      const tx = goal + d, p = search(this.w, w => w.man.ground && Math.abs(w.man.x + 5 - tx) <= 2 && Math.abs(w.man.y + 14 - ty) < 2 && Math.abs(w.man.vx) < 0.1, tx, ty, 40000);
+      const tx = goal + d, p = search(this.w, w => w.man.ground && Math.abs(w.man.x + 5 - tx) <= 2 && Math.abs(w.man.y + 14 - ty) < 2 && Math.abs(w.man.vx) < 0.1, tx, ty, 20000);
       if (p) { for (const a of p) this.press(a); this.idle(3 + Math.floor(this.r() * 20)); return; }
     }
     throw new Error(`can't get to ${c},${r}`);
   }
-  override exit() { super.exit(80000); }
+  override exit() { super.exit(30000); }
   override run(k: number, n: number) { super.run(k, Math.max(4, n + this.jig(Math.min(8, n * 0.25)))); }
   override tap(k: number) { this.idle(Math.floor(this.r() * 12)); super.tap(k); }
 }

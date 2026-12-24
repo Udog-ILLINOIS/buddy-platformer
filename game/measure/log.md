@@ -2,31 +2,31 @@
 
 | time | stream | guess | before | after | kept? |
 |---|---|---|---|---|---|
-| 12-24 02:10 | rooms | the first table needs a baseline from players too: six blind players, one per floor, 34 rooms | - | 31 of 34 cleared; stuck in 4-5, 5-3 and 6-2; hints only in 1-5 (2), 4-1 (2), 4-5 (2), 6-2 (2) | baseline |
-| 12-24 02:10 | rooms | 6-2 looked broken to its player: is it? | twin falls on the first jump, every time | tape fixed, and a test that the way your twin shows really works | kept |
-| 12-24 02:15 | sim | wind that holds you still at its top, and lets you jump off, ends the misses in 4-1 and 4-5 | 10 falls in 4-1, 4-5 given up | see round 2 | kept for now |
-| 12-24 02:15 | sim | a button pressed from anywhere on its tile, a mirror as wide as it is drawn: fewer near misses | 5-1 works first time 79% | 96% | kept |
-| 12-24 02:20 | rooms | natural stops (a wall, a gate, a wide button) after each lesson, so an error doesn't grow with every repeat | works first time: 3-1 17%, 3-4 46%, 4-4 4%, 5-2 42% | 83%, 83%, 83%, 92% | kept |
-| 12-24 02:20 | rooms | "Come along" (call from afar) before "Come up here", which needs it | 1-5 took 21 calls and 2 hints | see round 2 | kept for now |
-| 12-24 02:20 | rooms | cut "Wind up": waiting for a platform, no twin, 3 of 10 | 35 rooms | 34 | cut |
-| 12-24 02:20 | rooms | "Low bridge" and "Ferry" are one idea: merge them, blue block in the first ferry | Ferry 4 of 10, Low bridge 5 of 10, stuck for good in 67% of messy starts | see round 2 | merged, 33 rooms |
-| 12-24 02:20 | rooms | "Hall of springs" (3 of 10, given up) out, "The copying game" in: twins on two sides of a glass moving at the same moment | 3 of 10 | see round 2 | kept for now |
-| 12-24 02:20 | words | "2 lessons. it can be done with one" lay over the next room's button and read as its rule (5 of 6 players) | bottom, no room named | top right, "last room: ..." | kept |
-| 12-24 02:20 | pictures | amber steps read as wooden planks (4 of 6 players) | tan bar | bright pane with light falling through | kept for now |
-| 12-24 02:55 | rooms | round 2 of players (4 new ones) on the changes above | 1-5 "Come up here" 21 calls 2 hints; 4-1 22 calls; 5-1 20 calls; 5-3 given up | 7 calls; 5 calls; 11 calls; 2 calls, 7 of 10 | kept: call order, wind, wide mirror, the copying game |
-| 12-24 02:55 | rooms | 4-5 "Don't look down" with calm wind | given up, 4 of 10 | given up again, 3 of 10, "cut it" | cut |
-| 12-24 02:55 | rooms | Operator: a faster lift and two buttons side by side | 7 calls, 7 of 10 | 20 calls, 4 of 10: two buttons read as "up" and "down" | failed; now one wide button, and the lift goes up while it is held and comes home after |
-| 12-24 02:55 | rooms | "Baton" is "Your turn, my turn" made longer (both players) | 5 to 6 of 10 | - | cut |
-| 12-24 03:10 | rooms | "Thin ice" solves itself on sight: put solid floor over the button, so they have to walk below what you walk above | 3 of 10 | 6 of 10 | kept |
-| 12-24 03:10 | rooms | new "Stand still": you are the step for them | - | 9 of 10, clarity 8, best room of its floor | kept |
-| 12-24 03:10 | rooms | new "Wait for me": standing still is part of a lesson | - | 6 of 10; the way back over the spikes killed the player 5 times | kept, pit made smaller |
-| 12-24 03:10 | rooms | new "Let go": the second [go] is there to stop the wind | - | 7 of 10, clarity 8 | kept |
-| 12-24 03:10 | rooms | new "It used to be here": they walk an old way, you hold it together | - | 6 of 10, clarity 9 | kept |
-| 12-24 03:10 | rooms | "There and back" could be done without the mirror: amber under the red button | 5 of 10, "the mirror is decoration" | 7, then 9 of 10 | kept |
-| 12-24 03:10 | rooms | "Ferry" with a blue block to climb over | 4 of 10 | 7, then 8 of 10 | kept |
-| 12-24 03:25 | rooms | "Hold the wind" teaches what "Let go" teaches with a twist | 4 of 10 | - | cut |
-| 12-24 03:25 | rooms | "They go first" is "press K and walk right" (3 to 4 of 10): start with "Do as they do", now with a turn in its path | 3 of 10 | see round 4 | cut |
-| 12-24 03:25 | sim | toes 3 px under an edge still make it (jumps to 2-tile steps and out of 5-4 kept failing on execution) | 5-4 about 5 misses, 3-5 two failed lessons | see round 4 | kept for now |
-| 12-24 03:25 | pictures | the photo card came up in the middle of a climb (5 players): show it at the door, when both are safe | 5 complaints | see round 4 | kept for now |
-| 12-24 03:25 | pictures | help boxes covered doors and buttons: they now look for the spot that hides least | 4 complaints | see round 4 | kept for now |
-| 12-24 03:25 | rooms | a weaker player (haiku) on floor 1: 1-1 and 1-4 lost on jumps, and the 1-1 hint described the old room | 2 of 5 cleared | see round 4 | easier first jumps, hint fixed |
+| 12-24 01:50 | rooms | the first table needs a baseline from players too: six blind players, one per floor, 34 rooms | - | 31 of 34 cleared; stuck in 4-5, 5-3 and 6-2; hints only in 1-5 (2), 4-1 (2), 4-5 (2), 6-2 (2) | baseline |
+| 12-24 01:50 | rooms | 6-2 looked broken to its player: is it? | twin falls on the first jump, every time | tape fixed, and a test that the way your twin shows really works | kept |
+| 12-24 01:50 | sim | wind that holds you still at its top, and lets you jump off, ends the misses in 4-1 and 4-5 | 10 falls in 4-1, 4-5 given up | see round 2 | kept for now |
+| 12-24 01:50 | sim | a button pressed from anywhere on its tile, a mirror as wide as it is drawn: fewer near misses | 5-1 works first time 79% | 96% | kept |
+| 12-24 01:57 | rooms | natural stops (a wall, a gate, a wide button) after each lesson, so an error doesn't grow with every repeat | works first time: 3-1 17%, 3-4 46%, 4-4 4%, 5-2 42% | 83%, 83%, 83%, 92% | kept |
+| 12-24 01:57 | rooms | "Come along" (call from afar) before "Come up here", which needs it | 1-5 took 21 calls and 2 hints | see round 2 | kept for now |
+| 12-24 01:57 | rooms | cut "Wind up": waiting for a platform, no twin, 3 of 10 | 35 rooms | 34 | cut |
+| 12-24 01:57 | rooms | "Low bridge" and "Ferry" are one idea: merge them, blue block in the first ferry | Ferry 4 of 10, Low bridge 5 of 10, stuck for good in 67% of messy starts | see round 2 | merged, 33 rooms |
+| 12-24 01:57 | rooms | "Hall of springs" (3 of 10, given up) out, "The copying game" in: twins on two sides of a glass moving at the same moment | 3 of 10 | see round 2 | kept for now |
+| 12-24 01:57 | words | "2 lessons. it can be done with one" lay over the next room's button and read as its rule (5 of 6 players) | bottom, no room named | top right, "last room: ..." | kept |
+| 12-24 01:57 | pictures | amber steps read as wooden planks (4 of 6 players) | tan bar | bright pane with light falling through | kept for now |
+| 12-24 02:05 | rooms | round 2 of players (4 new ones) on the changes above | 1-5 "Come up here" 21 calls 2 hints; 4-1 22 calls; 5-1 20 calls; 5-3 given up | 7 calls; 5 calls; 11 calls; 2 calls, 7 of 10 | kept: call order, wind, wide mirror, the copying game |
+| 12-24 02:05 | rooms | 4-5 "Don't look down" with calm wind | given up, 4 of 10 | given up again, 3 of 10, "cut it" | cut |
+| 12-24 02:05 | rooms | Operator: a faster lift and two buttons side by side | 7 calls, 7 of 10 | 20 calls, 4 of 10: two buttons read as "up" and "down" | failed; now one wide button, and the lift goes up while it is held and comes home after |
+| 12-24 02:05 | rooms | "Baton" is "Your turn, my turn" made longer (both players) | 5 to 6 of 10 | - | cut |
+| 12-24 02:12 | rooms | "Thin ice" solves itself on sight: put solid floor over the button, so they have to walk below what you walk above | 3 of 10 | 6 of 10 | kept |
+| 12-24 02:12 | rooms | new "Stand still": you are the step for them | - | 9 of 10, clarity 8, best room of its floor | kept |
+| 12-24 02:12 | rooms | new "Wait for me": standing still is part of a lesson | - | 6 of 10; the way back over the spikes killed the player 5 times | kept, pit made smaller |
+| 12-24 02:12 | rooms | new "Let go": the second [go] is there to stop the wind | - | 7 of 10, clarity 8 | kept |
+| 12-24 02:12 | rooms | new "It used to be here": they walk an old way, you hold it together | - | 6 of 10, clarity 9 | kept |
+| 12-24 02:12 | rooms | "There and back" could be done without the mirror: amber under the red button | 5 of 10, "the mirror is decoration" | 7, then 9 of 10 | kept |
+| 12-24 02:12 | rooms | "Ferry" with a blue block to climb over | 4 of 10 | 7, then 8 of 10 | kept |
+| 12-24 02:16 | rooms | "Hold the wind" teaches what "Let go" teaches with a twist | 4 of 10 | - | cut |
+| 12-24 02:16 | rooms | "They go first" is "press K and walk right" (3 to 4 of 10): start with "Do as they do", now with a turn in its path | 3 of 10 | see round 4 | cut |
+| 12-24 02:16 | sim | toes 3 px under an edge still make it (jumps to 2-tile steps and out of 5-4 kept failing on execution) | 5-4 about 5 misses, 3-5 two failed lessons | see round 4 | kept for now |
+| 12-24 02:16 | pictures | the photo card came up in the middle of a climb (5 players): show it at the door, when both are safe | 5 complaints | see round 4 | kept for now |
+| 12-24 02:16 | pictures | help boxes covered doors and buttons: they now look for the spot that hides least | 4 complaints | see round 4 | kept for now |
+| 12-24 02:16 | rooms | a weaker player (haiku) on floor 1: 1-1 and 1-4 lost on jumps, and the 1-1 hint described the old room | 2 of 5 cleared | see round 4 | easier first jumps, hint fixed |

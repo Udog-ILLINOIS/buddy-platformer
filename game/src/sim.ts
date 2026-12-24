@@ -14,7 +14,7 @@ export const PH = {
   jump: 4.25, up: 0.21875, down: 0.28125, hang: 0.125, maxFall: 4.5,
   spring: 6.5, coyote: 6, buffer: 7, w: 10, h: 14,
   tapeMax: 720, gateHold: 12, crumble: 32, crumbleSlow: 70, regrow: 150,
-  wind: 0.53125, windMax: 2.5, hover: 4, mirror: 14, lip: 3,
+  wind: 0.53125, windMax: 2.5, hover: 4, mirror: 14, lip: 3, head: 2,
 };
 
 export interface Plat { x: number; y: number; w: number; dx: number; dy: number; period: number; sig?: string }
@@ -209,7 +209,7 @@ export class World {
     const cand = (top: number, id: number) => { if (top >= y0 && top <= y1 && (!best || top < best[0])) best = [top, id]; };
     this.plats.forEach((p, i) => { if (!b.drop && b.x + b.w > p.px && b.x < p.px + p.w * T) cand(p.py, 100 + i); });
     const o = this.other(b);
-    if (o && !b.drop && b.x + b.w > o.x + 1 && b.x < o.x + o.w - 1 && o.on !== b.id) cand(o.y, o.id);
+    if (o && !b.drop && b.x + b.w > o.x - PH.head && b.x < o.x + o.w + PH.head && o.on !== b.id) cand(o.y, o.id);   // a head is a little wider than it looks
     return best;
   }
 
