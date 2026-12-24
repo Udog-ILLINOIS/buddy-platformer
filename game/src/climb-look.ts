@@ -2,12 +2,13 @@
 import { Fb, mix, bayer, hash, text, textC, textW } from "./gfx.ts";
 import { hero, HX, HY } from "./hero.ts";
 import { LOOKS, AMBER, BLUE, paintBack, pips, rich, richW, wrap, VW, VH, type HudKeys } from "./scene.ts";
+import { INK, PAPER, board, bubble, cut, heading } from "./ui.ts";
 import { C, CLIMB_TALK, TELL, type Climb } from "./climb.ts";
 import { T, type Body } from "./sim.ts";
 import { SIG } from "./scene.ts";
 
 const FLOOR = ["wood", "iron"];
-const INK = 0x1a1220, PAPER = 0xfff0d8, TALL = VH + 70;
+const TALL = VH + 70;
 interface Bit { x: number; y: number; vx: number; vy: number; life: number; max: number; c: number; big: boolean }
 
 export class ClimbLook {
@@ -86,7 +87,7 @@ export class ClimbLook {
     if (!c.over) {
       if (c.state !== "with") { fb.disc(bx, by, 13 + Math.sin(this.t / 10), AMBER, 0.18); if (c.state === "lost" || c.state === "stay") { const n = c.near, mx = m.x + 5, my = m.y + 7 - cam; for (let i = 1; i < 12; i++) if ((i + Math.floor(this.t / 6)) % 3) fb.rect(Math.round(bx + (mx - bx) * i / 12), Math.round(by + (my - by) * i / 12 - Math.sin(i / 12 * 3.14) * 10), 2, 2, n ? AMBER : 0xc8b8c8, n ? 0.7 : 0.35); } }
       this.body(c, b, 1, cam); if (c.carried) fb.disc(Math.round(m.x) + 5, Math.round(m.y - cam) + 7, 14, AMBER, 0.25); this.body(c, m, 0, cam);
-      if (c.state === "lost" || c.state === "stay") { const cost = !c.near, y = Math.max(28, Math.min(VH - 14, by - 26)), s = c.state === "stay" && !cost ? "[watch]" : cost ? "[watch] 1 light" : "[watch] call", w = richW(s, keys), x = Math.max(18, Math.min(VW - 18 - w, bx - (w >> 1))); fb.rect(x - 3, y - 4, w + 6, 14, INK, 0.75); rich(fb, s, x, y, keys, cost ? 0xffb0a0 : PAPER); if (by > VH) { fb.rect(bx - 2, VH - 6, 5, 2, AMBER); fb.rect(bx - 1, VH - 4, 3, 2, AMBER); } }
+      if (c.state === "lost" || c.state === "stay") { const cost = !c.near, y = Math.max(28, Math.min(VH - 14, by - 26)), s = c.state === "stay" && !cost ? "[watch]" : cost ? "[watch] 1 light" : "[watch] call", w = richW(s, keys), x = Math.max(18, Math.min(VW - 18 - w, bx - (w >> 1))); cut(fb, x - 3, y - 4, w + 6, 14, INK, 0.85); rich(fb, s, x, y, keys, cost ? 0xffb0a0 : PAPER); if (by > VH) { fb.rect(bx - 2, VH - 6, 5, 2, AMBER); fb.rect(bx - 1, VH - 4, 3, 2, AMBER); } }
     }
     for (const p of this.bits) fb.rect(Math.round(p.x), Math.round(p.y - cam), p.big && p.life > p.max * 0.4 ? 2 : 1, p.big && p.life > p.max * 0.4 ? 2 : 1, p.c, Math.min(1, p.life / p.max * 2));
     const my = c.mist - cam; if (my < VH + 14) for (let x = 0; x < VW; x++) { const e = my + Math.sin(x / 19 + this.t / 40) * 4 + Math.sin(x / 7 - this.t / 31) * 2; for (let y = Math.max(0, Math.floor(e)); y < VH; y++) fb.blend(x, y, mix(L.sky[1], 0xffffff, 0.35), Math.min(0.9, 0.35 + (y - e) / 26)); }
@@ -96,16 +97,16 @@ export class ClimbLook {
     if (c.steps < 200) { const h = c.state === "with" ? "[go] stay there   [watch] come" : "[watch] come"; rich(fb, h, Math.round(VW / 2 - richW(h, keys) / 2) + 10, 4, keys, 0xb8a8b0); }
     for (let i = 0; i < C.full; i++) { const x = VW - 12 - (C.full - 1 - i) * 13, on = i < c.light, big = on && this.pop > 12 ? 1 : 0; fb.disc(x, 6, 4 + big, on ? AMBER : 0x4a3a48); if (on) fb.disc(x, 6, 2, 0xfff0c0); }
     if (c.light < C.full) for (let i = 0; i < C.need; i++) fb.rect(VW - 78 + i * 6, 5, 4, 3, i < c.spark ? 0xfff0a0 : 0x4a3a48);
-    const say = (l: string, col = PAPER) => { wrap(l, 300, keys).forEach((q, i, all) => { const w = Math.max(...all.map(z => richW(z, keys))) + 12, x = Math.round((VW - w) / 2); if (!i) fb.rect(x, 17, w, all.length * 12 + 3, INK, 0.85); rich(fb, q, x + 6, 21 + i * 12, keys, col); }); };
+    const say = (l: string, col = PAPER) => { wrap(l, 300, keys).forEach((q, i, all) => { const w = Math.max(...all.map(z => richW(z, keys))) + 12, x = Math.round((VW - w) / 2); if (!i) board(fb, x - 2, 16, w + 4, all.length * 12 + 6); rich(fb, q, x + 6, 21 + i * 12, keys, col); }); };
     if (this.no) say("too far, and no light left. go down to them, or find fireflies"); else if (this.tell.t) say(this.tell.s);
-    else if (this.said.t) { const [who, l] = CLIMB_TALK[this.said.n % CLIMB_TALK.length], w = textW(l) + 24, x = Math.round((VW - w) / 2); fb.rect(x, 18, w, 13, INK, 0.85); fb.disc(x + 8, 24, 3, who ? AMBER : BLUE); text(fb, l, x + 16, 22, who ? 0xffe2bc : 0xd8ecff); }
+    else if (this.said.t) { const [who, l] = CLIMB_TALK[this.said.n % CLIMB_TALK.length], b0 = who ? b : m, w = textW(l) + 12, hx = Math.round(b0.x) + 5, x = Math.max(18, Math.min(VW - 18 - w, hx - (w >> 1))), y = Math.max(18, Math.min(VH - 40, Math.round(b0.y - cam) - 24)); if (!c.carried) bubble(fb, l, who, x, y, hx); }
     return fb;
   }
   drawOver(c: Climb, best: number, t: number, items: { label: string }[], sel: number, keys: HudKeys): Fb {
     const fb = this.draw(c, 0, keys), k = Math.min(1, t / 30); fb.rect(0, 0, VW, VH, INK, 0.62 * k); if (t < 24) return fb;
     const y0 = 66 + Math.round(Math.sin(t / 26) * 2); fb.disc(VW / 2, y0 - 6, 24, AMBER, 0.12); fb.disc(VW / 2, y0 - 6, 17, AMBER, 0.12);   // nobody falls alone: they float down together
     for (const w of [0, 1] as const) fb.blit(hero({ who: w, move: "down", step: 0, arm: "none", wig: Math.floor(t / 9) % 2, blink: false, look: 0, breath: 0, glad: true }), VW / 2 - 14 + w * 16 - HX, y0 - 14 - HY, { flip: w === 1 });
-    textC(fb, `${c.steps} steps`, VW / 2, 92, PAPER, 3, INK); const now = c.steps > best;
+    board(fb, VW / 2 - 110, 82, 220, 60 + items.length * 13 + 6); heading(fb, `${c.steps} steps`, VW / 2, 92); const now = c.steps > best;
     textC(fb, now ? best ? `your highest yet. it was ${best}` : "your first climb" : `your best is ${best}`, VW / 2, 116, now ? 0xffd860 : 0xb8a8b0); textC(fb, c.why, VW / 2, 129, 0xb8a8b0);
     items.forEach((m, i) => textC(fb, i === sel ? `> ${m.label} <` : m.label, VW / 2, 152 + i * 13, i === sel ? 0xffffff : 0x9a8898));
     return fb;

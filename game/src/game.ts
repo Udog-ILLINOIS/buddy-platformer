@@ -1,7 +1,6 @@
 // Everything between the browser and the world: screens, menus, moving between rooms, saving.
 // It draws into a pixel buffer and takes plain key bits, so it also runs without a browser.
-import { Fb, mix, bayer, hash, text, textC, textW } from "./gfx.ts";
-import { hero, HX, HY, type Pose } from "./hero.ts";
+import { Fb, mix, text, textC, textW } from "./gfx.ts";
 import { ROOMS, ZONES, type Room } from "./levels.ts";
 import { floor, zoneAt, MEMORY, STRETCH, type Floor } from "./endless.ts";
 import { NIGHT, LANDING, TALES, MORNING, newNight, burn, firefly, glow, up as climb, choose, speed, starts, today, seedOf, type Night } from "./night.ts";
@@ -9,14 +8,17 @@ import { amberEdges, moonlight, drawFirefly, drawHud, drawLanding, drawOver, str
 import { Climb } from "./climb.ts";
 import { ClimbLook } from "./climb-look.ts";
 import { TALK, ROOF, type Line } from "./story.ts";
-import { CALLS, HINTS, HOW, COACH, STAY, cue, keyed } from "./hints.ts";
-import { Scene, VW, VH, LOOKS, paintBack, rich, richW, wrap } from "./scene.ts";
+import { CALLS, HINTS, COACH, STAY, cue, keyed } from "./hints.ts";
+import { Scene, VW, VH, LOOKS, rich, richW, wrap } from "./scene.ts";
 import { GO, WATCH, World, LEFT, RIGHT, JUMP, DOWN, USE } from "./sim.ts";
 import { blank, fresh, type Save, type Note } from "./save.ts";
 import { Film } from "./cine/film.ts";
 import { FILMS } from "./cine/films.ts";
 import { Watcher, report } from "./notes.ts";
-import { PHOTOS, photo, print, thumb, PW, PH } from "./photos.ts";
+import { PHOTOS, print, thumb, PW, PH } from "./photos.ts";
+import { INK, PAPER, DIM, WARM, TRIM, M, board, bubble, cut, dissolve, ease, heading, star } from "./ui.ts";
+import { drawTower, helpLine, logo, signpost, towerIcon, type Progress } from "./tower.ts";
+import { drawAlbum, drawKeys, drawLast, drawRules } from "./pages.ts";
 
 export interface Host {
   save(s: Save): void; sfx(k: string, who?: number, pan?: number, vol?: number, rate?: number): void; volumes(m: number, e: number): void;
@@ -25,12 +27,9 @@ export interface Host {
 }
 interface Item { label: string; value?: () => string; act?: () => void; side?: (d: number) => void; off?: boolean }
 export const UP = 1 << 10, OK = 1 << 11, BACK = 1 << 12, RESTART = 1 << 13, PAUSE = 1 << 14, HINT = 1 << 15, UNDO = 1 << 16;   // menu keys, beside the world's own
-const S1 = 60, INK = 0x1a1220, PAPER = 0xfff0d8, DIM = 0x9a8898;
+const S1 = 60, BARS = 18;   // BARS: the black strips of a film
 type Screen = "title" | "play" | "pause" | "rooms" | "settings" | "controls" | "how" | "photos" | "end" | "cut" | "night" | "nightover" | "climb" | "climbover";
 const CARD = 520;   // a new floor and what it was to them
-
-/** A small five-pointed star, 7 x 7. */
-function star(fb: Fb, x: number, y: number, c: number) { ["...#...", "..###..", "#######", ".#####.", "..###..", ".##.##.", ".#...#."].forEach((r, j) => [...r].forEach((v, i) => { if (v === "#") fb.set(x + i, y + j, c); })); }
 
 export class Game {
   fb = new Fb(VW, VH, 0); scene = new Scene(); save: Save; host: Host;
@@ -42,19 +41,10 @@ export class Game {
   past: { w: World; lessons: number }[] = []; rewinding = 0;   // half a minute to go back through
   lessons = 0; out = 0; outLen = 1; toast = { t: 0, s: "", star: false }; shot = { t: 0, room: "" }; copied = 0;
   zone = 5;    // which music
-  private titleBg = new Fb(VW, VH, 0);
+  private last = { screen: "title" as Screen, pic: new Fb(VW, VH, 0), t: -99, film: -99, sel: 0, selT: 0, seen: -99 };   // the screen before this one, when it changed, and when a picture was last drawn
 
   constructor(save: Save, host: Host) {
     this.save = save; this.host = host; this.w = new World(ROOMS[0]); this.scene.enter(this.w);
-    for (let y = 0; y < VH; y++) for (let x = 0; x < VW; x++) {
-      const bands = [0x12132c, 0x3d275c, 0xa9608a, 0xfaa998, 0xfde0bc], v = (y / 168) * 5 + (bayer(x, y) - 0.5) * 0.5;
-      this.titleBg.p[y * VW + x] = bands[Math.max(0, Math.min(4, Math.floor(v)))];
-    }
-    this.titleBg.disc(292, 150, 26, 0xfff2d4);
-    for (let i = 0; i < 60; i++) this.titleBg.blend(Math.floor(hash(i, 1) * VW), Math.floor(hash(i, 2) * 70), 0xffffff, 0.4 + hash(i, 3) * 0.6);
-    for (let y = 22; y < 180; y++) { const k = y < 44 ? (y - 22) * 0.42 : 9 + (y > 48 && y < 54 ? 2 : 0) + (y - 44) * 0.035; for (let x = Math.round(292 - k); x <= 292 + k; x++) this.titleBg.set(x, y, 0x271a33); }
-    for (let i = 0; i < 6; i++) this.titleBg.rect(290 + (i % 2) * 5 - 3, 54 + i * 19, 3, 5, i ? 0x5a3a48 : 0xffd27a);
-    for (let x = 0; x < VW; x++) { const h = 178 - Math.floor(hash(x, 4) * 5); this.titleBg.rect(x, h, 1, VH - h, 0x191022); }
     this.syncKeys();
   }
   syncKeys() { const k = (a: string) => this.host.keyName(a); this.scene.keys = { move: `${k("left")} ${k("right")}`, jump: k("jump"), watch: k("watch"), go: k("go"), use: k("use"), hint: k("hint"), undo: k("undo"), restart: k("restart"), down: k("down") }; }
@@ -149,7 +139,7 @@ startClimb(seed = Math.floor(Math.random() * 1e9)) { this.night = null; this.cli
     const started = Object.keys(s.cleared).length > 0;
     switch (this.screen) {
       case "title": return [
-        { label: started ? (s.finished && s.at === "1-1" ? "climb again" : "continue") : "start", act: () => { this.night = null; const r = ROOMS.find(r => r.id === s.at) ?? ROOMS[0]; if (!started) this.play("intro", () => this.enter(r)); else this.enter(r); } },
+        { label: started ? (s.finished && s.at === "1-1" ? "climb again" : "continue") : "start", value: () => started ? s.finished && s.at === "1-1" ? "" : s.at : "", act: () => { this.night = null; const r = ROOMS.find(r => r.id === s.at) ?? ROOMS[0]; if (!started) this.play("intro", () => this.enter(r)); else this.enter(r); } },
         ...(started ? [{ label: "rooms", act: () => { go("rooms")(); this.sel = Math.max(0, ROOMS.findIndex(r => r.id === s.at)); } }] : []),
         ...(started ? [{ label: "photos", act: go("photos"), value: () => `${s.memories.length} of ${PHOTOS.length}` }] : []),
         { label: "endless climb", act: () => this.startClimb(), off: s.cleared["2-1"] === undefined, value: () => s.cleared["2-1"] !== undefined ? (s.high ? `best ${s.high}` : "") : "after room 2-1" },
@@ -320,24 +310,29 @@ startClimb(seed = Math.floor(Math.random() * 1e9)) { this.night = null; this.cli
 
   // ---------------------------------------------------------------- drawing
   draw(): Fb {
-    const fb = this.fb;
+    const fb = this.fb, l = this.last;
+    if (l.screen !== this.screen) { const live = this.t > l.seen && this.t - l.seen < 9; l.pic.copy(fb); if (l.screen === "cut" && live) l.film = this.t; l.screen = this.screen; l.t = l.selT = live ? this.t : -99; l.sel = this.sel; }   // whoever draws only now and then (tests, tools) gets whole pictures else if (l.sel !== this.sel) { l.sel = this.sel; l.selT = this.t; }
+    l.seen = this.t;
     switch (this.screen) {
       case "play": this.drawPlay(); break;
       case "climb": this.drawClimb(); break;
       case "pause": if (this.climb) this.drawClimb(); else this.drawPlay(); break;
       case "climbover": this.overT++; fb.copy(this.look.drawOver(this.climb!, this.high, this.overT, this.items(), this.sel, this.scene.keys)); break;
       case "nightover": this.overT++; this.sel = Math.min(this.sel, 3); drawOver(fb, this.night!, this.room as Floor, this.save.best, this.best, this.overT, this.scene.keys, this.items().map(i => ({ label: i.label, value: i.value?.() ?? "" })), this.sel); break;
-      case "cut": if (this.film) { fb.copy(this.film.draw()); if (this.skip > 6) { const s = "hold to skip", x = VW - 14 - textW(s); text(fb, s, x, VH - 12, PAPER); fb.rect(x, VH - 5, Math.round(textW(s) * Math.min(1, this.skip / 50)), 1, 0xffc070); } } else fb.rect(0, 0, VW, VH, 0x0a0810); break;
-      case "end": this.drawEnd(); break;
-      case "rooms": this.drawRooms(); break;
-      case "photos": this.drawPhotos(); break;
+      case "cut": if (this.film) { fb.copy(this.film.draw()); if (this.skip > 6) { const s = "hold to skip", x = VW - M - textW(s); text(fb, s, x, VH - 12, PAPER); fb.rect(x, VH - 5, Math.round(textW(s) * Math.min(1, this.skip / 50)), 1, WARM); } } else fb.rect(0, 0, VW, VH, 0x0a0810); break;
+      case "end": drawLast(fb, this.endT, this.t, this.save); break;
+      case "rooms": drawKeys(fb, this.save, this.sel, this.t, this.scene.keys, i => this.unlocked(i)); break;
+      case "photos": drawAlbum(fb, this.sel % PHOTOS.length, this.save, this.t, this.scene.keys, i => this.unlocked(i)); break;
       default: if (this.from === "pause" && this.screen !== "title") { if (this.climb) this.drawClimb(); else this.drawPlay(); } else this.drawTitle();
     }
     if (this.screen === "pause") this.panel("paused");
     if (this.screen === "settings") this.panel("settings");
     if (this.screen === "controls") this.panel("controls");
-    if (this.screen === "how") this.drawHow();
+    if (this.screen === "how") drawRules(fb, this.scene.keys);
     if (this.screen === "night") { this.panel("night climb"); const l = ["the tower is different every night, and a lamp only burns so long.", "tonight's tower is the same for everyone."]; l.forEach((q, i) => textC(fb, q, VW / 2, 190 + i * 11, PAPER, 1, INK)); }
+    const bars = this.screen === "play" ? Math.round(BARS * Math.max(1 - ease((this.t - l.film) / 44), this.zoneCard && !this.night ? ease(Math.min(this.zoneCard / 30, (CARD - this.zoneCard) / 20)) : 0)) : 0;   // a film ends by opening its bars onto the room; a new floor closes them for a moment
+    if (bars) { fb.rect(0, 0, VW, bars, 0x0a0810); fb.rect(0, VH - bars, VW, bars, 0x0a0810); }
+    const n = l.film === l.t ? 26 : 14; if (this.t - l.t < n && !this.slide) dissolve(fb, l.pic, (this.t - l.t + 1) / n);
     return fb;
   }
   /** The room at night, without the lamp and the words. */
@@ -361,7 +356,7 @@ startClimb(seed = Math.floor(Math.random() * 1e9)) { this.night = null; this.cli
     }
     if (this.rewinding && this.screen === "play") {   // an old film, run backwards
       fb.copy(f); for (let y = 0; y < VH; y++) { const tear = (y + this.t * 5) % 72 < 5 ? 3 : 0, line = y % 3 === 0; for (let x = 0; x < VW; x++) { const c = f.p[y * VW + Math.min(VW - 1, x + tear)], g = ((c >> 16) * 0.35 + ((c >> 8) & 255) * 0.5 + (c & 255) * 0.15) | 0; fb.p[y * VW + x] = mix(c, (Math.min(255, g * 1.08 + 12) << 16) | (g << 8) | Math.floor(g * 0.8), line ? 0.8 : 0.62); } }
-      textC(fb, this.past.length ? "< < rewind" : "the start", VW / 2, 20, PAPER, 1, INK); fb.rect(VW / 2 - 45, 30, 90, 3, INK); fb.rect(VW / 2 - 44, 31, Math.round(88 * this.past.length / 900), 1, 0xffc070); return;
+      board(fb, VW / 2 - 52, 16, 104, 22); textC(fb, this.past.length ? "< < rewind" : "the start", VW / 2, 21, PAPER); fb.rect(VW / 2 - 44, 31, 88, 2, INK); fb.rect(VW / 2 - 44, 31, Math.round(88 * this.past.length / 900), 2, WARM); return;
     }
     const sh = this.scene.shake, ox = sh ? Math.round(Math.sin(this.t * 2.1) * sh / 4) : 0, oy = sh ? Math.round(Math.cos(this.t * 2.7) * sh / 4) : 0;
     if (!ox && !oy) fb.copy(f); else for (let y = 0; y < VH; y++) for (let x = 0; x < VW; x++) fb.p[y * VW + x] = f.p[Math.max(0, Math.min(VH - 1, y + oy)) * VW + Math.max(0, Math.min(VW - 1, x + ox))];
@@ -373,22 +368,23 @@ startClimb(seed = Math.floor(Math.random() * 1e9)) { this.night = null; this.cli
       else if (this.hint) { const k = this.scene.keys, ls = wrap(keyed((this.room as Floor).hint), 270, k), h = ls.length * 13 + 6, y = this.w.man.y < 96 ? VH - 14 - h : 30, wd = Math.max(...ls.map(l => richW(l, k))) + 16, x = Math.round((VW - wd) / 2); fb.rect(x, y, wd, h, INK, 0.88); ls.forEach((l, i) => rich(fb, l, x + 8, y + 5 + i * 13, k)); }
       else if (n.n === 0 && this.roomTime < 900 && this.best < STRETCH && !this.toast.t) { const l = "three fireflies bring gifts, every fifth floor. [hint] helps, for a little light."; const wd = richW(l, this.scene.keys) + 12, x = Math.round((VW - wd) / 2); fb.rect(x, 26, wd, 15, INK, 0.85); rich(fb, l, x + 6, 30, this.scene.keys); }
     } else if (this.zoneCard) {
-      const a = Math.min(1, this.zoneCard / 30, (CARD - this.zoneCard) / 20), z = ZONES[this.room.zone], ls = z.tell.map(s => wrap(s, 300, this.scene.keys)), h = 56 + ls.flat().length * 11 + 6, y0 = Math.round((VH - h) / 2);
-      fb.rect(0, y0, VW, h, INK, a * 0.95); textC(fb, z.name, VW / 2, y0 + 9, mix(INK, PAPER, a), 3); textC(fb, z.sub, VW / 2, y0 + 31, mix(INK, 0xffb060, a));
-      let y = y0 + 48; ls.forEach((l, i) => { const k = Math.max(0, Math.min(a, (CARD - this.zoneCard - 30 - i * 70) / 30)); for (const s of l) { textC(fb, s, VW / 2, y, mix(INK, 0xd8ecff, k)); y += 11; } y += 4; });
-    } else if (this.card > 20) { const a = Math.min(1, (this.card - 20) / 25); text(fb, `${this.room.id}  ${this.room.name}`, 6, 2 + (this.save.settings.prompts ? 13 : 0), mix(LOOKS[this.room.zone].wall, PAPER, a), 1, INK); }
+      const a = ease(Math.min(this.zoneCard / 30, (CARD - this.zoneCard) / 20)), z = ZONES[this.room.zone], L = LOOKS[this.room.zone], ls = z.tell.map(s => wrap(s, 262, this.scene.keys)), h = Math.max(82, 48 + ls.reduce((n, l) => n + l.length * 11 + 4, 0)), y0 = Math.round((VH - h) / 2), cx = 218;
+      fb.rect(0, y0, VW, h, INK, a * 0.94); for (const [q, c] of [[-1, INK], [0, L.lip], [h - 1, L.lip], [h, INK]] as const) fb.rect(Math.round(VW / 2 * (1 - a)), y0 + q, Math.round(VW * a), 1, c);
+      if (a === 1) towerIcon(fb, 38, y0 + Math.round((h - 67) / 2), this.room.zone, this.t); textC(fb, z.name, cx, y0 + 9, PAPER, 2, INK, a); textC(fb, z.sub, cx, y0 + 25, L.lipHi, 1, INK, a);
+      let y = y0 + 40; ls.forEach((l, i) => { const k = ease(Math.min(a, (CARD - this.zoneCard - 30 - i * 70) / 30)); for (const s of l) { if (k > 0) textC(fb, s, cx, y, 0xd8ecff, 1, INK, k); y += 11; } y += 4; });
+    } else if (this.card > 20) { const a = Math.min(1, (this.card - 20) / 25); text(fb, `${this.room.id}  ${this.room.name}`, M, this.save.settings.prompts ? 18 : M, PAPER, 1, INK, a); }
     if (this.screen === "play") this.drawHelp();
-    if (this.toast.t && !this.zoneCard) { const s = this.toast.s, a = Math.min(1, this.toast.t / 20), ww = textW(s) + (this.toast.star ? 22 : 12), x = this.night ? Math.round((VW - ww) / 2) : VW - ww - (this.pic ? 31 : 4), y = this.night ? 26 : 14; fb.rect(x, y, ww, 13, INK, 0.85 * a); if (this.toast.star) star(fb, x + 5, y + 3, 0xffd860); text(fb, s, x + (this.toast.star ? 16 : 6), y + 4, mix(INK, this.toast.star ? 0xffe8a0 : PAPER, a)); }
+    if (this.toast.t && !this.zoneCard) { const s = this.toast.s, a = Math.min(1, this.toast.t / 20), ww = textW(s) + (this.toast.star ? 22 : 12), x = this.night ? Math.round((VW - ww) / 2) : VW - ww - (this.pic ? 34 : M), y = this.night ? 26 : 16 - Math.round((1 - ease(this.toast.t / 20)) * 4); board(fb, x, y, ww, 13, 0.94 * a); if (this.toast.star) star(fb, x + 5, y + 3, 0xffd860); text(fb, s, x + (this.toast.star ? 16 : 6), y + 4, mix(INK, this.toast.star ? 0xffe8a0 : PAPER, a)); }
     if (this.screen === "play" && !this.zoneCard && !this.out) {
       const line = this.talk && this.talk.t >= 0 ? this.lines[this.talk.n] : this.waved ? [...ROOF].reverse().find(([at]) => this.waved > at && this.waved < at + 120)?.[1] : undefined;
       if (line) this.speech(line);
     }
     if (this.shot.t) this.drawShot();
     if (!this.night && !this.zoneCard && !this.shot.t && this.pic) {   // is there a photo in this room, and do you have it?
-      const has = this.w.got || this.save.memories.includes(this.room.id); thumb(fb, has ? this.room.name : "", VW - 27, 15);
-      if (!has && this.roomTime < 60 * 8) { const at = this.pic, s = "a photo", x = Math.max(4, Math.min(VW - 4 - textW(s), at.x * 16 + 8 - (textW(s) >> 1))), y = at.y * 16 + 18; fb.rect(x - 3, y - 3, textW(s) + 6, 11, INK, 0.75); text(fb, s, x, y, 0xfff0a0); }
+      const has = this.w.got || this.save.memories.includes(this.room.id); thumb(fb, has ? this.room.name : "", VW - M - 25, 17);
+      if (!has && this.roomTime < 60 * 8) { const at = this.pic, s = "a photo", x = Math.max(4, Math.min(VW - 4 - textW(s), at.x * 16 + 8 - (textW(s) >> 1))), y = at.y * 16 + 18; board(fb, x - 5, y - 4, textW(s) + 10, 13, 0.9); text(fb, s, x, y, 0xfff0a0); }
     }
-    if (this.save.settings.timer) { const f = (n: number) => `${Math.floor(n / 3600)}:${((n % 3600) / 60).toFixed(1).padStart(4, "0")}`; const s = `${f(this.roomTime)}   ${f(this.save.time)}`; text(fb, s, VW - 6 - textW(s), VH - 9, PAPER, 1, INK); }
+    if (this.save.settings.timer) { const f = (n: number) => `${Math.floor(n / 3600)}:${((n % 3600) / 60).toFixed(1).padStart(4, "0")}`; const s = `${f(this.roomTime)}   ${f(this.save.time)}`; board(fb, VW - M - textW(s) - 10, VH - 18, textW(s) + 10, 13, 0.9); text(fb, s, VW - M - 5 - textW(s), VH - 14, PAPER); }
   }
   /** The words over the room: what the keys do now, what to do next, and any hint asked for. */
   /** Where this room's photo hangs. */
@@ -397,7 +393,7 @@ startClimb(seed = Math.floor(Math.random() * 1e9)) { this.night = null; this.cli
     const fb = this.fb, keys = this.scene.keys, w = this.w, hints = HINTS[this.room.name] ?? [];
     if (this.save.settings.prompts && !this.night && !this.shot.t) {
       const c = cue(w, !!this.room.roof);
-      if (!this.room.roof) { fb.rect(0, 0, VW, 12, INK, 0.8); rich(fb, c, 5, 3, keys); if (hints.length) { const h = "[undo] rewind [hint] hint"; rich(fb, h, VW - 5 - richW(h, keys), 3, keys, DIM); } }
+      if (!this.room.roof) { fb.rect(0, 0, VW, 13, 0x2a1c28, 0.92); fb.rect(0, 13, VW, 1, INK); fb.rect(0, 12, VW, 1, TRIM, 0.7); rich(fb, c, M, 4, keys); if (hints.length) { const h = "[undo] rewind  [hint] hint"; rich(fb, h, VW - M + 1 - richW(h, keys), 4, keys, DIM); } }
     }
     if (this.night || this.zoneCard || this.out || (this.shot.t && !this.hint)) return;
     this.said = null;
@@ -407,12 +403,12 @@ startClimb(seed = Math.floor(Math.random() * 1e9)) { this.night = null; this.cli
     if (this.room.name === "Watch me" && !w.on("a") && w.mode !== "go") { const b = w.buttons[0], x = b.x * 16 + 8, y = b.y * 16 - 14 + Math.round(Math.sin(this.t / 9) * 2); for (let i = 0; i < 6; i++) { fb.rect(x - 7 + i, y + i, 14 - i * 2, 2, INK); } for (let i = 0; i < 5; i++) fb.rect(x - 5 + i, y + i, 10 - i * 2, 1, 0xff7080); }   // the first button of all: this is it
     if (!body) return;
     const head = this.hint ? `hint ${this.hint} of ${hints.length}` : "", foot = this.hint < hints.length ? "[hint] go on" : "[hint] close";
-    const lines = wrap(body, 270, keys), wd = Math.max(...lines.map(l => richW(l, keys)), head ? 150 : 0) + 16, h = lines.length * 13 + 5 + (head ? 13 : 0);
+    const lines = wrap(body, 270, keys), wd = Math.max(...lines.map(l => richW(l, keys)), head ? 150 : 0) + 16, h = lines.length * 13 + 5 + (head ? 14 : 0);
     const [x, y] = this.spot(body, wd, h);
     const under = [w.man, w.bud].some(b => b.x + 14 > x && b.x < x + wd && b.y + 18 > y && b.y - 8 < y + h);   // it never jumps about: you show through it
-    fb.rect(x, y, wd, h, INK, under ? 0.45 : 0.88); fb.frame(x + 1, y + 1, wd - 2, h - 2, head ? 0xffc070 : 0x6f4a46);
-    if (head) { text(fb, head, x + 8, y + 6, 0xffc070); rich(fb, foot, x + wd - 8 - richW(foot, keys), y + 6, keys, DIM); }
-    lines.forEach((l, i) => rich(fb, l, x + 8, y + 6 + (head ? 13 : 0) + i * 13, keys));
+    board(fb, x, y, wd, h, under ? 0.5 : 0.94, head ? WARM : TRIM);
+    if (head) { text(fb, head, x + 8, y + 6, WARM); rich(fb, foot, x + wd - 8 - richW(foot, keys), y + 6, keys, DIM); }
+    lines.forEach((l, i) => rich(fb, l, x + 8, y + 6 + (head ? 14 : 0) + i * 13, keys));
   }
   private box = { s: "", x: 0, y: 0 };
   /** Where a box of words hides the least: not the door, the buttons or either twin. It stays there while the words stay. */
@@ -424,90 +420,38 @@ startClimb(seed = Math.floor(Math.random() * 1e9)) { this.night = null; this.cli
       for (const b of [w.man, w.bud]) if (on(b.x + 5, b.y + 3)) c += 12; return c;
     };
     if (this.box.s === key) return [this.box.x, this.box.y];
-    let best = Infinity; for (const y of [28, 64, VH - 20 - h]) for (const x of [Math.round((VW - wd) / 2), 18, VW - 18 - wd]) { const c = cost(x, y) + (y > 28 ? 1.5 : 0); if (c < best - 0.01) { best = c; this.box = { s: key, x, y }; } }
+    let best = Infinity; for (const y of [32, 64, VH - 20 - h]) for (const x of [Math.round((VW - wd) / 2), 18, VW - 18 - wd]) { const c = cost(x, y) + (y > 32 ? 1.5 : 0); if (c < best - 0.01) { best = c; this.box = { s: key, x, y }; } }
     return [this.box.x, this.box.y];
-  }
-  private drawHow() {
-    const fb = this.fb, keys = this.scene.keys, x = 34, w = VW - 68;
-    fb.rect(0, 0, VW, VH, INK, 0.55); fb.rect(x, 8, w, 200, INK); fb.rect(x + 1, 9, w - 2, 198, 0x33222f); fb.frame(x + 3, 11, w - 6, 194, 0x6f4a46);
-    textC(fb, "how to play", VW / 2, 18, 0xffc070, 2);
-    let y = 38; HOW.forEach((s, i) => { for (const l of wrap(s, w - 32, keys)) { rich(fb, l, x + 16, y, keys, i === 0 ? 0xffc070 : PAPER); y += 13; } y += i === 0 || i === 4 ? 6 : 2; });
-    textC(fb, "> back", VW / 2, 194, 0xffffff);
   }
   private side = { s: "", f: 0.5, up: 0 };
   private speech([id, s]: Line) {
     const fb = this.fb, w = this.w, b = id ? w.bud : w.man; if (id ? w.budDead : w.dead) return;
-    const ww = textW(s) + 10, hx = Math.round(b.x) + 5, at = (f: number) => Math.max(4, Math.min(VW - 4 - ww, Math.round(hx - ww * f)));
+    const ww = textW(s) + 12, hx = Math.round(b.x) + 5, at = (f: number) => Math.max(4, Math.min(VW - 4 - ww, Math.round(hx - ww * f)));
     if (this.side.s !== s) {   // beside or above the speaker, wherever it hides fewest steps and buttons, and there it stays
-      const hid = (f: number, up: number) => { let n = up / 40; const x = at(f), y = Math.max(16, Math.round(b.y) - 30 - up); w.grid.forEach((row, j) => row.forEach((ch, i) => { if ("-=ab*Ed".includes(ch) && i * 16 + 16 > x && i * 16 < x + ww && j * 16 + 6 > y - 2 && j * 16 < y + 13) n++; })); return n; };
+      const hid = (f: number, up: number) => { let n = up / 40; const x = at(f), y = Math.max(18, Math.round(b.y) - 32 - up); w.grid.forEach((row, j) => row.forEach((ch, i) => { if ("-=ab*Ed".includes(ch) && i * 16 + 16 > x && i * 16 < x + ww && j * 16 + 6 > y - 2 && j * 16 < y + 15) n++; })); return n; };
       let best = Infinity; for (const up of [0, 12, 24, 36]) for (const f of [0.5, 0.9, 0.1]) { const n = hid(f, up); if (n < best - 0.001) { best = n; this.side = { s, f, up }; } }
     }
-    const x = at(this.side.f), y = Math.max(16, Math.round(b.y) - 30 - this.side.up), c = id ? 0xffe2bc : 0xd8ecff, tail = Math.max(2, Math.round(b.y) - 30 - y + 2);
-    fb.rect(x - 1, y - 1, ww + 2, 13, INK); fb.rect(hx - 2, y + 11, 5, tail, INK); fb.rect(x, y, ww, 11, c); text(fb, s, x + 5, y + 3, INK);
-    fb.rect(hx - 1, y + 10, 3, tail, c); fb.set(hx, y + 10 + tail, c); fb.set(hx, y + 11 + tail, INK);
+    const y = Math.max(18, Math.round(b.y) - 32 - this.side.up); bubble(fb, s, id, at(this.side.f), y, hx, Math.max(2, Math.round(b.y) - 30 - y));
   }
   /** A memory, just found: it slides in, stays long enough to read, and goes. */
   private drawShot() {
     const fb = this.fb, p = PHOTOS.find(x => x.room === this.shot.room); if (!p) return;
-    const t = 420 - this.shot.t, e = Math.min(1, t / 24, this.shot.t / 24), k = 1 - (1 - e) ** 3, x = Math.round((VW - PW) / 2), y = Math.round(-PH - 30 + k * (PH + 80));
-    const ls = wrap(p.line, PW + 20, this.scene.keys), h = ls.length * 9 + 6; fb.rect(x - 12, y + PH + 12, PW + 24, h, INK, 0.88); ls.forEach((l, i) => textC(fb, l, x + PW / 2, y + PH + 16 + i * 9, PAPER)); print(fb, p.room, x, y);
-    if (t > 90 && this.shot.t > 24) { const s = "[jump]"; rich(fb, s, Math.round(x + PW / 2 - richW(s, this.scene.keys) / 2), y + PH + 16 + h, this.scene.keys, DIM); }
+    const t = 420 - this.shot.t, e = Math.min(1, t / 24, this.shot.t / 24), k = ease(e), x = Math.round((VW - PW) / 2), y = Math.round(-PH - 30 + k * (PH + 80));
+    const ls = wrap(p.line, PW + 20, this.scene.keys), h = ls.length * 10 + 9; board(fb, x - 14, y + PH + 13, PW + 28, h, 0.94); ls.forEach((l, i) => textC(fb, l, x + PW / 2, y + PH + 19 + i * 10, PAPER)); print(fb, p.room, x, y);
+    if (t > 90 && this.shot.t > 24) { const s = "[jump]"; rich(fb, s, Math.round(x + PW / 2 - richW(s, this.scene.keys) / 2), y + PH + 18 + h, this.scene.keys, DIM); }
   }
-  /** The album, one page at a time. */
-  private drawPhotos() {
-    const fb = this.fb, n = this.sel % PHOTOS.length, p = PHOTOS[n], r = ROOMS.find(q => q.name === p.room), has = !!r && this.save.memories.includes(r.id);
-    paintBack(fb, 0, LOOKS[0], 9); fb.rect(0, 0, VW, VH, INK, 0.6); textC(fb, "what they remember", VW / 2, 8, PAPER, 2);
-    const x = (VW - PW * 2) / 2, y = 30;
-    if (has) { fb.rect(x - 5, y - 1, PW * 2 + 14, PH * 2 + 14, 0x000000, 0.35); fb.rect(x - 7, y - 5, PW * 2 + 14, PH * 2 + 14, 0xf4ead8); const f = photo(p.room)!; for (let j = 0; j < PH * 2; j++) for (let i = 0; i < PW * 2; i++) fb.set(x + i, y + j, f.get(i >> 1, j >> 1)); }
-    else { fb.frame(x, y, PW * 2, PH * 2, 0x6a5a70); textC(fb, r && this.unlocked(ROOMS.indexOf(r)) ? `there is a photo in ${r.id}` : "not yet", VW / 2, y + 62, DIM); }
-    if (has) wrap(p.line, 300, this.scene.keys).forEach((l, i) => textC(fb, l, VW / 2, 178 + i * 10, PAPER, 1, INK));
-    textC(fb, `<   ${n + 1} of ${PHOTOS.length}   >`, VW / 2, VH - 11, 0xffc070);
-  }
-  private figure(who: 0 | 1, x: number, y: number, o: Partial<Pose> = {}, flip = false) {
-    this.fb.blit(hero({ who, move: "stand", step: 0, arm: "none", wig: Math.floor(this.t / 9) % 2, blink: (this.t + who * 77) % 210 < 6, look: 0, breath: Math.floor((this.t + who * 30) / 36) % 2, glad: false, ...o }), x - HX, y - 14 - HY, { flip });
-  }
+  private get progress(): Progress { const s = this.save, seen = ROOMS.filter((r, i) => i && this.unlocked(i) || s.cleared[r.id] !== undefined).map(r => r.zone), begun = Object.keys(s.cleared).length > 0, done = s.finished && s.at === "1-1"; return { top: begun ? Math.max(0, ...seen) : -1, at: ROOMS.find(r => r.id === s.at)?.zone ?? 0, done }; }
   private drawTitle() {
-    const fb = this.fb; fb.copy(this.titleBg);
-    if (this.t % 240 < 200) fb.rect(287, 54, 3, 5, 0xffe6a0);
-    const wave = this.t % 520 > 380;
-    this.figure(0, 62, 181, { arm: wave && this.t % 520 < 460 ? "wave" : "none" }); this.figure(1, 90, 181, { arm: this.t % 520 > 440 ? "wave" : "none" }, true);
-    textC(fb, "twins", 116, 34, 0xfff0d0, 7, 0x12132c);
-    if (this.screen !== "title") return;
-    const it = this.items(); this.sel = Math.min(this.sel, it.length - 1);
-    it.forEach((m, i) => { const y = 84 + i * 12, on = i === this.sel, c = m.off ? 0x74406c : on ? 0xffffff : 0x3a1f48; if (on) { text(fb, ">", 56 + Math.round(Math.sin(this.t / 8)), y, 0xffffff, 1, 0x3a1f48); } text(fb, m.label, 66, y, c, 1, on ? 0x3a1f48 : -1); const v = m.value?.(); if (v) text(fb, v, 74 + textW(m.label), y, m.off ? 0x74406c : 0xc05a5a); });
-    const k = (a: string) => this.host.keyName(a); textC(fb, `${k("jump")} choose   ${k("watch")} ${k("go")} to work with your twin`, VW / 2, 204, 0x7a5a78);
+    const fb = this.fb, on = this.screen === "title"; drawTower(fb, this.progress, this.t); logo(fb, 24, 26, 6); if (!on) return;
+    const it = this.items(); this.sel = Math.min(this.sel, it.length - 1); signpost(fb, it.map(m => ({ label: m.label, value: m.value?.() ?? "", off: m.off })), this.sel, this.t, this.t - this.last.selT);
+    helpLine(fb, "[jump] choose    [watch] [go] to work with your twin", 204, this.scene.keys, richW);
   }
-  private panel(title: string, sub = "") {
-    const fb = this.fb, it = this.items(), h = 34 + it.length * 12 + (sub ? 10 : 0), w = 176, x = (VW - w) / 2, y = Math.round((VH - h) / 2);
-    fb.rect(0, 0, VW, VH, INK, 0.55); fb.rect(x, y, w, h, INK); fb.rect(x + 1, y + 1, w - 2, h - 2, 0x33222f); fb.frame(x + 3, y + 3, w - 6, h - 6, 0x6f4a46);
-    textC(fb, title, VW / 2, y + 10, 0xffc070, 2); if (sub) textC(fb, sub, VW / 2, y + 23, DIM);
+  /** A board let down on two ropes. */
+  private panel(title: string) {
+    const fb = this.fb, it = this.items(), h = 38 + it.length * 13, w = 188, x = (VW - w) / 2, y = Math.round((VH - h) / 2) - Math.round((1 - ease((this.t - this.last.t) / 16)) * 14);
+    fb.rect(0, 0, VW, VH, INK, 0.55); for (const q of [x + 22, x + w - 24]) { fb.rect(q - 1, 0, 4, y + 6, INK); fb.rect(q, 0, 2, y + 5, 0x9a7858); for (let j = 0; j < y + 4; j += 4) fb.rect(q, j, 1, 2, 0xc8a878); }
+    cut(fb, x + 3, y + 4, w, h, INK, 0.4); board(fb, x, y, w, h); for (const q of [x + 23, x + w - 23]) { fb.disc(q, y + 6, 2.4, INK); fb.disc(q, y + 6, 1.4, 0xe0b060); } heading(fb, title, VW / 2, y + 10);
     this.sel = Math.min(this.sel, it.length - 1);
-    it.forEach((m, i) => { const yy = y + 26 + (sub ? 10 : 0) + i * 12, on = i === this.sel, c = m.off ? 0x5f4a58 : on ? 0xffffff : PAPER; if (on) { fb.rect(x + 8, yy - 3, w - 16, 11, 0x5a3a40); } text(fb, m.label, x + 16, yy, c); const v = m.value?.(); if (v) text(fb, v, x + w - 16 - textW(v), yy, on ? 0xffc070 : DIM); });
-  }
-  private drawRooms() {
-    const fb = this.fb, z = ROOMS[this.sel].zone; paintBack(fb, z, LOOKS[z], 7); fb.rect(0, 0, VW, VH, INK, 0.6);
-    textC(fb, "rooms", VW / 2, 10, PAPER, 2);
-    ZONES.forEach((zn, zi) => {
-      const y = 32 + zi * 27, L = LOOKS[zi], rs = ROOMS.filter(r => r.zone === zi), any = rs.some(r => this.unlocked(ROOMS.indexOf(r)));
-      text(fb, any ? zn.name : "- - -", 26, y + 6, any ? PAPER : 0x5f4a58);
-      rs.forEach((r, i) => {
-        const n = ROOMS.indexOf(r), x = 132 + i * 27, open = this.unlocked(n), done = this.save.cleared[r.id] !== undefined, on = n === this.sel;
-        fb.rect(x, y, 22, 17, on ? 0xffffff : INK); fb.rect(x + 1, y + 1, 20, 15, open ? (done ? L.lip : mix(L.wall, L.lip, 0.35)) : 0x241a28);
-        if (open) textC(fb, `${i + 1}`, x + 11, y + 6, done ? INK : PAPER); if (open && r.map.some(m => m.includes("*"))) { const got = this.save.memories.includes(r.id); fb.rect(x + 13, y + 1, 8, 7, got ? 0xfff4d8 : INK); if (got) { fb.rect(x + 14, y + 2, 6, 4, 0x8ab0c8); fb.rect(x + 14, y + 4, 3, 2, 0xe0a060); } else fb.frame(x + 13, y + 1, 8, 7, this.t % 60 < 40 ? 0xffe080 : 0xa89050); } if ((this.save.few[r.id] ?? 9) <= 1) star(fb, x + 1, y + 1, 0xfff0a0);
-      });
-    });
-    const r = ROOMS[this.sel], b = this.save.cleared[r.id];
-    textC(fb, `${r.id}  ${r.name}${b ? `   ${(b / 60).toFixed(1)}s` : ""}${r.map.some(m => m.includes("*")) ? this.save.memories.includes(r.id) ? "   photo found" : "   a photo is still there" : ""}`, VW / 2, 197, 0xffc070);
-    const need = ROOMS.filter(q => q.needsBuddy !== false), got = need.filter(q => (this.save.few[q.id] ?? 9) <= 1).length; star(fb, VW / 2 - 78, 206, 0xffd860); textC(fb, `${got} of ${need.length}: show them only once`, VW / 2 + 4, 207, DIM);
-  }
-  private drawEnd() {
-    const fb = this.fb, t = this.endT, s = this.save; paintBack(fb, 5, LOOKS[5], 3); fb.rect(0, 186, VW, 30, 0x171431); fb.rect(0, 186, VW, 1, 0xffe0d0);
-    this.figure(0, 168, 186, { move: "sit" }); this.figure(1, 190, 186, { move: "sit", mem: 1 });
-    const line = (at: number, str: string, y: number, c: number, k = 1) => { if (t > at) textC(fb, str, VW / 2, y, mix(0x3a2c56, c, Math.min(1, (t - at) / 40)), k, INK); };
-    line(30, "twins", 14, 0xfff0d0, 4); line(70, "raised at an inn, one person on dad's stage, two sets of footsteps to grandma.", 42, PAPER); line(100, "you showed them the way. they remembered the rest", 54, 0xffc090);
-    PHOTOS.forEach((p, i) => { const r = ROOMS.find(q => q.name === p.room)!, x = 13 + i * 52; if (t < 130 + i * 14) return; const has = s.memories.includes(r.id); thumb(fb, has ? p.room : "", x, 72, 2); if (!has) textC(fb, r.id, x + 24, 87, DIM); });   // who they are, in seven pictures: a gap says where it still hangs
-    const mins = Math.floor(s.time / 3600), mem = ROOMS.filter(r => r.map.some(m => m.includes("*"))).length;
-    line(140, `${mins} minute${mins === 1 ? "" : "s"}   ${s.deaths} fall${s.deaths === 1 ? "" : "s"}${mem && s.memories.length ? `   ${s.memories.length} of ${mem} memories` : ""}${s.pats ? `   ${s.pats} pats` : ""}`, 122, PAPER);
-    if (t > 200 && t % 60 < 40) textC(fb, "thank you for playing", VW / 2, 138, PAPER);
+    it.forEach((m, i) => { const yy = y + 31 + i * 13, on = i === this.sel, out = on ? Math.round(3 * ease((this.t - this.last.selT) / 8)) : 0; if (on) { cut(fb, x + 8, yy - 4, w - 16, 13, 0x6a4238); fb.rect(x + 9, yy - 4, w - 18, 1, 0x9a6650); text(fb, ">", x + 12, yy, WARM); } text(fb, m.label, x + 18 + out, yy, m.off ? 0x7a6670 : on ? 0xffffff : PAPER); const v = m.value?.(); if (v) text(fb, v, x + w - 16 - textW(v), yy, on ? WARM : DIM); });
   }
 }
