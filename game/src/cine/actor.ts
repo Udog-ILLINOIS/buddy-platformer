@@ -129,3 +129,8 @@ export function bend(a: V, b: V, la: number, lb: number, hint: V): V {
   const d = v.sub(b, a), l = Math.min(v.len(d), (la + lb) * 0.999), u = v.norm(d), x = (la * la - lb * lb + l * l) / (2 * l || 1), y = Math.sqrt(Math.max(0, la * la - x * x));
   let h = v.sub(hint, v.mul(u, v.dot(hint, u))); h = v.norm(h); return v.add(a, v.add(v.mul(u, x), v.mul(h, y)));
 }
+/** Two hands that hold each other: one thumb and three fingers over the back of the other hand. `side`: 1 seen from in front, -1 from behind. */
+export function clasp(r: R3, a: V, b: V, side: number) {
+  if (v.len(v.sub(a, b)) > 0.15) return; const m = v.lerp(a, b, 0.5), z = 0.058 * side;
+  for (let i = 0; i < 3; i++) r.limb(v.add(m, [0.05, 0.032 - i * 0.034, z * 0.8]), v.add(m, [-0.035, 0.026 - i * 0.034, z]), 0.02, 0.018, { c: 0xf4d0ac, group: 1, part: 60 + i }, 5, false);
+}
