@@ -47,3 +47,14 @@ test("Stage door: shut in together on the right, you can let yourselves out and 
   for (const t of `2,10 8,8 w t5 w 2,12 14,12 w t5 w 10,12 w t5 w ${r.solution}`.split(" ")) p.play(t);
   assert.ok(p.w.done);
 });
+
+test("Wait for me: the lesson may start anywhere, and the help knows it", () => {
+  for (const from of ["4,12", "2,12", "7,12"]) {
+    const w = after("Wait for me", `${from} w R${from === "2,12" ? 78 : from === "7,12" ? 28 : 60} t150 R65 t180 L150 w`); w.before = 9999;
+    assert.match(COACH["Wait for me"](w)!, /they know the way: red, green, yellow/, `shown from ${from}`);
+  }
+  const p = new Player(ROOMS.find(r => r.name === "Wait for me")!);
+  for (const t of "4,12 w R60 t150 R65 t180 L150 w 4,12 w t5 w 2,10 3,8 g".split(" ")) p.play(t);
+  for (let i = 0; i < 700 && !p.w.done; i++) p.w.step(RIGHT);
+  assert.ok(p.w.done, "shown from the start, then only holding right");
+});

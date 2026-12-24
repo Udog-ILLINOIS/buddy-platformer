@@ -318,6 +318,8 @@ export class Scene {
     const fb = this.fb, W = 150, x0 = (VW - W) / 2, y0 = 14, k = W / PH.tapeMax, live = this.world.mode === "watch";
     fb.rect(x0 - 3, y0 - 1, W + 6, 11, INK, 0.75);
     const row = (bit: number, y: number, h: number, c: Col) => { let s = -1; for (let i = 0; i <= tape.length; i++) { const on = i < tape.length && (tape[i] & bit) !== 0; if (on && s < 0) s = i; if (!on && s >= 0) { fb.rect(x0 + Math.floor(s * k), y0 + y, Math.max(1, Math.round((i - s) * k)), h, c, live || at < 0 || i <= at ? 1 : 0.55); s = -1; } } };
+    // standing still is a move too, once you have begun: a dotted line, or it looks as if nothing was learned
+    const first = tape.findIndex(m => m); if (first >= 0) for (let px = Math.ceil(first * k); px < Math.floor(tape.length * k); px += 3) { const i = Math.min(tape.length - 1, Math.round(px / k)); if (i > first && !tape[i]) fb.rect(x0 + px, y0 + 6, 2, 1, 0xd8c8b8, live || at < 0 || i <= at ? 1 : 0.55); }
     row(RIGHT, 5, 3, 0xffa85a); row(LEFT, 5, 3, 0x7ac0f0); row(JUMP, 1, 3, 0xfff0c0); row(USE, 0, 9, 0xf4e060);
     if (live) { fb.rect(x0 + Math.round(tape.length * k), y0, 1, 9, hurry && this.t % 20 < 10 ? 0xff6060 : 0xffffff); fb.disc(x0 - 7, y0 + 4, 2, this.t % 40 < 26 ? 0xff5050 : 0x702028); }
     else if (at >= 0) fb.rect(x0 + Math.round(at * k), y0, 1, 9, 0xffffff);

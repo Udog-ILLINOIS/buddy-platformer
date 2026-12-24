@@ -1,7 +1,7 @@
 // The words that explain things. [watch], [go]... become the player's own keys.
 //   COACH  what to press next, shown until the idea has landed (the first rooms of each new thing)
 //   HINTS  asked for with the hint key, one at a time: first what stops you, last how to do it
-import { JUMP, type World } from "./sim.ts";
+import { GO, JUMP, LEFT, RIGHT, type World } from "./sim.ts";
 
 export const HOW = [
   "your twin lost their memory. what you show them comes back.",
@@ -25,6 +25,20 @@ const called = (w: World) => w.mode === "watch" && !w.rec.some(k => k);
 /** Where the dotted line ends, worked out only when something moved. */
 let endKey = "", endAt: { x: number; y: number } | undefined;
 const endOf = (w: World) => { const k = `${w.level.id} ${Math.round(w.bud.x)} ${Math.round(w.bud.y)} ${Math.round(w.man.x)} ${Math.round(w.man.y)} ${w.tape.length}`; if (k !== endKey) { endKey = k; endAt = w.preview().at(-1); } return endAt; };
+/** Wait for me: where would they have to stand for what they know to go over red, green and yellow, long enough? Tried out once per lesson. */
+let startKey = "", startAt: number | null = null;
+const startOf = (w: World) => {
+  const key = `${w.level.id} ${w.tape.length} ${w.tape[0]} ${w.tape.reduce((a, k, i) => (a * 31 + k * (i + 1)) % 1000003, 7)}`;
+  if (key === startKey) return startAt;
+  startKey = key; startAt = null; let best = 1e9;
+  for (let x = 17; x < 18 * 16; x += 8) {
+    let red = 0, green = 0, yellow = 0;   // on the flat floor a lesson is only its steps, so nobody has to be moved
+    const v = w.clone(); v.man.x = 17; v.man.y = 6 * 16; v.bud.x = x; v.bud.y = 12 * 16 + 2; v.bud.vx = 0; v.budDead = 0; v.mode = "wait"; v.step(0); v.step(GO);
+    for (let i = 0; i < w.tape.length + 20; i++) { v.step(0); if (v.on("a") && !green) red++; if (v.on("b") && red) green++; if (v.on("d") && green) yellow++; }
+    const at = Math.abs(x - w.bud.x); if (green > 40 && yellow > 4 && (red > 40 || x > 140) && at < best) { best = at; startAt = x; }
+  }
+  return startAt;
+};
 const CAME = "they came, and still know it. press [watch] again.";
 const onButton = (w: World, c: string) => w.buttons.some(b => b.c === c && w.bud.x + 10 > b.x * 16 && w.bud.x < b.x * 16 + 16 && Math.abs(w.bud.y + 14 - (b.y + 1) * 16) < 3);
 
@@ -109,17 +123,21 @@ export const COACH: Record<string, (w: World) => string | null> = {
     if (w.tape.length < 180) return "right here: press [watch], drop down on the left, hold right for four seconds, press [watch].";
     return ledge(w.bud) ? (endOf(w)?.y ?? 999) < 150 ? "the dotted line doesn't come down from the ledge. stand further left, and press [watch] twice." : "press [go]. when they step on the red button, hold right and don't let go." : "right here: press [watch] twice. they come up, and still know the way.";
   },
-  "Wait for me": w => {
+  "Wait for me": w => {   // any lesson that goes red, wait, green, wait, yellow will do, wherever it began
     if (!stuck(w) || w.mode === "go") return null;
-    const red = Math.abs(w.man.x - 163) < 14 && w.man.y > 180, long = w.tape.length > 260;
-    if (called(w) && long) return CAME;
+    const up = w.man.y < 160 && w.man.x > 3.5 * 16, red = 10.2 * 16, start = w.tape.length > 200 ? startOf(w) : null;
     if (w.mode === "watch") {
-      if (Math.abs(w.bud.x - 163) > 14) return "not from here: press [watch], and go to the red button first.";
-      return w.man.x > 16.4 * 16 ? "stand here and count to three. then walk all the way back to the yellow button." : w.rec.length > 180 ? "back to the yellow button, and press [watch] there." : "walk right, onto the green button.";
+      if (called(w) && start !== null) return Math.abs(w.bud.x - start) < 14 ? CAME : "press [watch]. their way began somewhere else.";
+      if (w.bud.y < 160 || w.bud.x > red + 14) return "not from here: press [watch], and start further left, down on the floor.";
+      let x = w.bud.x, far = x; for (const k of w.rec) { x += k & RIGHT ? 1.78 : k & LEFT ? -1.78 : 0; far = Math.max(far, x); }
+      const n = w.rec.length, seen = w.man.x > 16.4 * 16 || far > 16.2 * 16 && w.rec.some(k => k & LEFT);   // have they seen you on the green button?
+      if (!seen) return w.man.x < red - 14 ? "walk onto the red button, and count to three there. they learn the waiting too." : w.on("a") || w.man.x < red + 14 ? "count to three on the red button, then walk on to the green one. they learn the waiting too." : "walk right, onto the green button.";
+      return w.man.x > 16.4 * 16 ? "stand here and count to three. then walk all the way back to the yellow button." : w.man.x > 2.6 * 16 ? "all the way back, to the yellow button." : n > 0 ? "now press [watch]." : null;
     }
-    if (!long) return red ? "right here: press [watch], walk to the green button, count to three, walk back to the yellow one." : "you go up through the doors, they hold the buttons down here. show them how: first go and stand on the red button.";
-    if (w.man.y < 160 && w.man.x > 6 * 16) return w.man.x > 9.5 * 16 ? null : "wait at the green door and press [go]. they walk, the doors open one by one.";
-    return w.bud.y > 180 && Math.abs(w.bud.x - 163) < 14 ? "they hold the red door. climb up on the left and go through it." : red ? "right here: press [watch] twice. they come, and still know the way." : "first go and stand on the red button, then press [watch] twice there.";
+    if (start === null) return "you go up through the doors, they hold the buttons down here. press [watch] and show them how: red, count to three, green, count to three, yellow.";
+    if (w.bud.y < 160 || Math.abs(w.bud.x - start) > 14) return up ? w.man.x > 5.5 * 16 ? null : "they know the way, but not from where they are now. go down and call them there." : Math.abs(w.man.x - start) < 10 ? "right here: press [watch] twice. they come, and still know the way." : `they know the way. it starts a little further ${w.man.x < start ? "right" : "left"}: press [watch] twice there.`;
+    if (!up) return "they know the way: red, green, yellow. climb up on the left, to the red door.";
+    return w.on("a") && w.man.x < 5.5 * 16 ? "they hold the red door open. go through, and wait at the green one." : w.man.x < 9.5 * 16 ? "press [go], and go through each door as it opens." : null;
   },
   "Break a leg": w => {
     if ([...w.crumble.values()].some(k => k < 0)) return "the hole closes again after a few seconds. be on the ledge right under it when they walk over.";
