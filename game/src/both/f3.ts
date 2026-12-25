@@ -3,16 +3,22 @@ import type { Level } from "../sim.ts";
 const X = "########################", o = "#......................#";
 const L = (id: string, name: string, map: string[], more: Partial<Level> = {}): Level => ({ id, name, zone: 2, duo: "same", map, ...more });
 export const ROOMS: Level[] = [
-  // One button opens the gate for the other, who opens the next one. Holding right is enough.  By hand: R300
-  L("f3-01", "After you", [X, X, X,
-    "#.........B............#",
-    "#.........B............#",
-    "#..Q.....aB...........E#",
-    X, X, X,
-    "#............A.........#",
-    "#............A.........#",
-    "#..P.........A.......bE#",
-    X, X]),
+  // Holding right only runs into two gates. Left first: blue's button lets orange through, orange drops onto the button that lets blue through, then a jump brings orange out. Star: the wrong way first.
+  L("f3-01", "After you", [
+    "########################",
+    "########################",
+    "########################",
+    "#.....A.....*###########",
+    "#.....A......###########",
+    "#....EA..Q...###########",
+    "#b######################",
+    "########################",
+    "########################",
+    "#............B.........#",
+    "#............B.........#",
+    "#a..P........B........E#",
+    "########################",
+    "########################"]),
   // The block keeps orange on the button while blue crosses. Jump too early and the bridge is gone. Star: jump straight up on the bridge.  By hand: R110 RJ20 R110
   L("f3-02", "Don't let go", [X, X, o, o, o,
     "#..Q....a#............E#",
@@ -69,18 +75,31 @@ export const ROOMS: Level[] = [
     "#.....======A..........#",
     "#.P.Q.......A........Ea#",
     X, X]),
-  // Two ferries, each moved by the other's button. Walk, stop, walk, stop, walk.  By hand: R20 .100 R28 .90 R100
-  L("f3-07", "Your turn", [X, o, o, o,
+  // Two rafts, each moved by the other's button, now twice as fast. Star: a small hop on the raft (a big one makes blue leave the button too long).
+  L("f3-07", "Your turn", [
+    "########################",
+    "#......................#",
+    "#......................#",
+    "#.........*............#",
     "#..Q..............bb..E#",
     "####^^^^^^^^^^^^^#######",
-    X, X, o, o, o,
+    "########################",
+    "########################",
+    "#......................#",
+    "#......................#",
+    "#......................#",
     "#..P.aa...............E#",
     "#######...........######",
-    "#######...........######"], { plats: [{ x: 4, y: 5, w: 3, dx: 10, dy: 0, period: 200, sig: "a" }, { x: 7, y: 12, w: 3, dx: 8, dy: 0, period: 180, sig: "b" }] }),
-  // Orange jumps from key to key, and blue's stones appear under the same jumps.  By hand: R12 RJ22 R20 RJ22 R20 RJ22 R20 RJ22 R60
-  L("f3-08", "Piano", [X, o, o,
+    "#######...........######"], { plats: [{ x: 4, y: 5, w: 3, dx: 10, dy: 0, period: 110, sig: "a" }, { x: 7, y: 12, w: 3, dx: 8, dy: 0, period: 100, sig: "b" }] }),
+  // Star: play the middle key twice.
+  L("f3-08", "Piano", [
+    "########################",
+    "#......................#",
+    "#......................#",
     "#Q...aaa..bbb..ddd....E#",
-    X, o, o,
+    "########################",
+    "#......................#",
+    "#..........*...........#",
     "#P.....................#",
     "###....................#",
     "###..111...............#",
