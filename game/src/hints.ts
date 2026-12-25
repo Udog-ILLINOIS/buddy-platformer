@@ -453,6 +453,16 @@ export const STAY = new Set(["Up and over", "The top shelf", "Stage door", "Dres
 export const CALLS = new Set(["Leg up", "Come up here"]);
 
 export const HINTS: Record<string, string[]> = {
+  "Quick change": ["the button is up there, the door is down here. one of you has to be in each place.", "go through the wardrobe ([down]), stand on the button and call them. then go back the way you came."],
+  "Wound up": ["the button is behind blue glass. you can't go there, and they don't have to walk.", "stand on the belt just before the glass and call them. then leave them there: the belt does the rest."],
+  "First frost": ["they slide on after the last step. too long a walk, and they end in the spikes; too short, and they stop before the button.", "show them a walk of about half a second, call them to the blue glass, and look where the dotted line ends. press [go] when it ends on the button."],
+  "Both of us": ["the way out is too high from the middle of the scales, and the pan sinks when you are on it alone.", "your twin has to pull the other pan down. show them a small step to the right, and call them to the edge of the first pit.", "jump over the pit and press [go]. your pan goes up. jump on it, and at once on to the door."],
+  "Closing time": ["the button is on the shelf, and the shelf is too high for one jump.", "call them, climb on their head, jump up. on the button, call them again, and go down to the gate."],
+  "Opening night": ["amber glass, up there behind the wardrobe. so only they can reach the button.", "stand at the wardrobe and show them: [down], then keep walking right for two seconds. you fall through the glass, but keep walking.", "then call them to the wardrobe, wait at the gate, and press [go]."],
+  "Midnight": ["the belts below carry your twin from button to button. you can't get down there: that glass is blue, it holds you, not them.", "first show them two steps to the right. then call them onto the glass. they fall, and ride to the red button.", "go through the red gate, and press [go] between the two gates: the steps take them onto the next belt."],
+  "Storm": ["the wind here blows while they stand on the button behind the glass, on the ice.", "show them a walk of a bit more than half a second, call them to the blue glass, and check where the dotted line ends."],
+  "House of glass": ["they have to go left, over the amber glass. you can't show them that. but there is a mirror.", "at the mirror, show them a long walk to the right, against the gate if you have to: a second and a half. call them back to the mirror, and press [go]."],
+  "The last stair": ["wardrobe, mirror, amber glass: from the wardrobe they must go left, and you can only show them right.", "stand between the wardrobe and the mirror. show them [down], then right for two seconds. call them back there, wait at the gate, press [go]."],
   "Come in": ["hold [move] to run and [jump] to jump. up the steps, to the doorway on the right."],
   "Watch me": ["someone has to stay on the button while you go through the door.", "stand left of the button. press [watch], walk onto the button, press [watch] again.", "walk to the door and press [go]. when your twin is on the button, go through."],
   "Leg up": ["your twin's head is a step.", "stand next to the wall. press [watch] twice without moving. step away, jump on their head, then jump up."],
@@ -484,15 +494,27 @@ export const HINTS: Record<string, string[]> = {
   "Keep up": ["the floor is there for you only while they have just stood on it. watching first and going alone doesn't work.", "press [go]. they take a run-up from the wall. then do what they do half a second later: right over two floors, up the wind, wait for them there, then left again."],
 };
 
+/** The long floors have hints for every part: from which column on. */
+export const LATER: Record<string, [number, string[]][]> = {
+  "Closing time": [[16, ["the button is in a hole, and the hole is too deep to jump out of alone.", "jump in, stand on the button, call them, and leave over their head. they stay on it."]], [30, ["too high even from their head. they have to jump as well, and the spikes keep them a step away from the wall.", "show them a jump on the spot. call them right before the spikes, stand on their head, press [go], and jump again at the top of their jump, to the right."]]],
+  "Opening night": [[18, ["your twin has to carry you over the glass, and jump the gap in it with you on their head.", "the planks above are as long as the first piece of glass: practise there. short walk, long jump, and then on walking against the wall.", "call them to the edge, stand on their head, press [go], and keep still. if they jump too early or too late, change the length of the first walk."]], [34, ["blue glass holds you. it does not hold them.", "call them onto the blue glass: they fall through it. they still know how to walk right, so press [go], and they end on the button."]]],
+  "Midnight": [[18, ["this button is on a belt. whoever stands still is carried off it.", "they must walk against the belt the whole time. show them that right here: walk against the wall for four or five seconds.", "call them to the button, press [go], and hurry up and over to the yellow gate while they walk."]], [38, ["the lift is one jump too low.", "call them while you stand on the lift. at the top, use their head."]]],
+  "Storm": [[7, ["down there one of you flies and the other holds the button. they need a very long walk for that.", "show them now, along this roof: right, for two seconds, and don't stop for the edge."]], [18, ["you hold the green button, they walk into the wind. it carries them over the spikes.", "call them next to you, stand on the button and press [go]. at the other end they stand on the red button, and the red wind lifts you.", "is their walk too short? push against the wall on the left of the roof above, or against any wall, to show a longer one."]], [24, ["ice takes a long run-up.", "start all the way on the left, and jump at the very edge."]]],
+  "House of glass": [[17, ["the scales again, but now the first pan is on the left of the mirror.", "what they know still works. call them to the mirror, jump over to the far edge, and press [go]. your pan goes up: jump, and jump on."]], [35, ["the last glass is for them alone. let them carry you.", "here is no mirror, so they walk right again. call them to the edge, stand on their head, press [go]."]]],
+  "The last stair": [[17, ["the button is on a belt again, and the green wind blows only while somebody is on it.", "show them a long walk against the wall, four seconds. call them there, press [go], and go over the top into the wind. keep to the right."]], [32, ["the scales, one last time: they pull one pan down, and yours goes up.", "what they know is still a walk to the right. call them to the edge of the pit, jump over it, press [go], and take the high pan before it sinks."]]],
+};
+export function hintsAt(room: string, col: number): string[] { let h = HINTS[room] ?? []; for (const [c, l] of LATER[room] ?? []) if (col >= c) h = l; return h; }
+
 /** What the keys do at this moment, for the line along the top. */
 export function cue(w: World, roof: boolean): string {
   if (roof || w.dead) return "";
   if (w.mode === "watch") return w.rec.some(k => k) ? "showing them...   [watch] stop   [go] stop, and they start" : "showing them: now move   or [watch] again: just come here";
   if (w.mode === "go") return w.own ? "your twin is showing the way   [go] stop" : "your twin does the moves you showed   [go] stop";
+  if (w.man.ground && w.robeAt(w.man)) return "[down] through the wardrobe   [watch] show your twin" + (w.tape.length ? "   [go]" : "");
   if (w.own) return "[go] your twin shows the way   [watch] show new moves";
   return (w.tape.length ? "[go] your twin does your moves   [watch] show new moves" : "[watch] show your twin");
 }
 
 /** Help that says "call them" also says how: whoever comes back after a week, or skips a room, has forgotten it. */
 export const keyed = (s: string) => s.includes("[watch] twice") ? s : s.replace(/\bcall them( away)?/, m => `${m} ([watch] twice)`);
-for (const l of Object.values(HINTS)) l.forEach((s, i) => { l[i] = keyed(s); });
+for (const l of [...Object.values(HINTS), ...Object.values(LATER).flatMap(p => p.map(q => q[1]))]) l.forEach((s, i) => { l[i] = keyed(s); });

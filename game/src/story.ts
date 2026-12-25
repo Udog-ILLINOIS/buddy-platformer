@@ -25,3 +25,4 @@ export const TALK: Record<string, Line[]> = {
 };
 /** On the roof, after you wave back: frame, line. */
 export const ROOF: [number, Line][] = [[40, [1, "that was ours. the wave."]], [170, [0, "yes."]], [250, [1, "i know who i am."]]];
+

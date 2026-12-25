@@ -65,6 +65,7 @@ export const SFX: Record<string, () => Float32Array> = {
   match: () => { let l = 0; return render(0.5, t => { l += (noise() - l) * 0.45; return l * Math.min(1, t * 30) * Math.exp(-t * 8) + sine(t * 660) * 0.2 * Math.exp(-t * 6); }); },
   lampout: () => notes([[0, 523], [0.28, 392], [0.56, 330], [0.9, 262]], sine, 3, 2),   // quiet, not a punishment
   menu: () => notes([[0, 660]], tri, 30, 0.1), pick: () => notes([[0, 660], [0.06, 990]], tri, 18, 0.2),
+  robe: () => notes([[0, 392], [0.06, 294]], tri, 16, 0.25), unrobe: () => notes([[0, 294], [0.06, 440]], tri, 14, 0.3), lamp: () => notes([[0, 523], [0.12, 784], [0.24, 1047]], sine, 4, 1.4),
   reveal: () => notes([[0, 1175]], sine, 16, 0.2), no: () => notes([[0, 247]], tri, 14, 0.2),
 };
 const GAIN: Record<string, number> = { step: 0.12, wood: 0.17, iron: 0.17, grass: 0.24, glass: 0.17, head: 0.34, thud: 0.4, bump: 0.26, skid: 0.13, shut: 0.36, poof: 0.3, land: 0.3, jump: 0.2, jump1: 0.16, wind: 0.9, press: 0.42, release: 0.45, die: 0.4, memory: 0.24, menu: 0.2, rewind: 0.16, star: 0.22, paper: 0.35, door: 0.5, flap: 0.4, pencil: 0.35, laugh: 0.2, laugh2: 0.2, low: 0.3, match: 0.3, lampout: 0.26 };

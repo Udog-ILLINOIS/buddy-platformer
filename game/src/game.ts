@@ -7,8 +7,8 @@ import { NIGHT, LANDING, TALES, MORNING, newNight, burn, firefly, glow, up as cl
 import { amberEdges, moonlight, drawFirefly, drawHud, drawLanding, drawOver, stripWord, glassRims, upSigns } from "./night-look.ts";
 import { Climb } from "./climb.ts";
 import { ClimbLook } from "./climb-look.ts";
-import { TALK, ROOF, type Line } from "./story.ts";
-import { CALLS, HINTS, COACH, STAY, cue, keyed } from "./hints.ts";
+import { TALK, ROOF, ALONG, type Line } from "./story.ts";
+import { CALLS, HINTS, COACH, hintsAt, STAY, cue, keyed } from "./hints.ts";
 import { Scene, VW, VH, rich, richW, wrap } from "./scene.ts";
 import { GO, WATCH, World, LEFT, RIGHT, JUMP, DOWN, USE } from "./sim.ts";
 import { blank, fresh, type Save, type Note } from "./save.ts";
@@ -54,7 +54,7 @@ export class Game {
   enter(room: Room, slide = false) {
     const old = slide ? this.snapshot() : null;
     this.room = room; this.w = new World(room); this.scene.enter(this.w);
-    this.slide = old ? { old, t: 0 } : null;
+    this.slide = old ? { old, t: 0 } : null; this.camp = null; this.told = 0;
     this.screen = "play"; this.roomTime = 0; this.waved = 0; this.stuck = 0; this.hint = 0; this.past = []; this.rewinding = 0; this.lessons = 0; this.out = 0; this.slip = 0; this.lost = 0; this.fell = 0; this.scrap = 0; this.halt = 0; this.here = 0; this.read = this.acted = 0; this.lines = this.night ? [] : TALK[room.name] ?? this.rest; this.rest = []; this.talk = this.lines.length && this.save.cleared[room.id] === undefined ? { n: 0, t: -40 } : null; this.shot = { t: 0, room: "" }; this.zone = room.zone; this.card = 150;
     this.zoneCard = !this.night && room.id.endsWith("-1") && room.zone >= 0 ? CARD : 0;
     if (!this.night) { this.said = null; this.watcher.enter(this.note(), !!this.save.cleared[room.id]); this.save.at = room.id; this.host.save(this.save); }
@@ -68,7 +68,10 @@ export class Game {
   private note(): Note { return this.save.notes[this.night ? "night" : this.room.id] ??= blank(); }
   private watcher = new Watcher();
   notes(): string { return report(this.save); }
-  restart() { if (this.past.length) this.note().resets++; const tape = this.w.level.lead ? [] : this.w.tape, before = this.w.before + this.w.frame + 240, slow = this.w.slow; this.w = new World(this.room, tape); this.w.before = before; this.w.slow = slow; const t = this.scene; t.enter(this.w); this.host.sfx("back"); }   // the past stays: a reset can be rewound too
+  camp: World | null = null; private told = 0;   // the world as it was when the last lamp was lit; how many of the things said along the way are said
+  restart() { if (this.past.length) this.note().resets++;
+    if (this.camp) { const tape = this.w.tape, own = this.w.own; this.w = this.camp.clone(); this.w.tape = tape; this.w.own = own; this.w.man.prev = 127; this.scene.enter(this.w); this.host.sfx("back"); return; }   // from the last lamp, both of you, and they keep what they know
+    const tape = this.w.level.lead ? [] : this.w.tape, before = this.w.before + this.w.frame + 240, slow = this.w.slow; this.w = new World(this.room, tape); this.w.before = before; this.w.slow = slow; const t = this.scene; t.enter(this.w); this.host.sfx("back"); }   // the past stays: a reset can be rewound too
   private leave() {
     if (this.night) {
       const n = this.night, s = this.save;
@@ -232,8 +235,8 @@ startClimb(seed = Math.floor(Math.random() * 1e9)) { this.night = null; this.cli
     if ((press & RESTART) && !this.night) { this.restart(); return; }
     if ((press & RESTART) && this.night) { this.restart(); }
     if (press & HINT && this.night) { const n = this.night; if (!n.offer) { if (!n.hinted) { n.hinted = true; n.light = Math.max(S1, n.light - NIGHT.hint); this.note().hints++; } this.hint = this.hint ? 0 : 120 + 5 * (this.room as Floor).hint.length; this.host.sfx("menu"); } }   // it closes by itself once read: it lay over the room. opening it again is free
-    if (press & HINT && !this.night && this.hint && this.live()) { this.read = Math.min(this.hint + 1, HINTS[this.room.name]!.length); this.hint = this.acted = 0; this.note().hints++; this.host.sfx("menu"); }   // first the idea, then help for the very spot you are in; after that the general ones, and back to it every time
-    else if (press & HINT && !this.night) { this.hint = !this.hint && this.read ? this.read : (this.hint + 1) % ((HINTS[this.room.name]?.length ?? 0) + 1); this.read = this.acted = 0; if (this.hint) this.note().hints++; this.host.sfx("menu"); }
+    if (press & HINT && !this.night && this.hint && this.live()) { this.read = Math.min(this.hint + 1, this.hints().length); this.hint = this.acted = 0; this.note().hints++; this.host.sfx("menu"); }   // first the idea, then help for the very spot you are in; after that the general ones, and back to it every time
+    else if (press & HINT && !this.night) { this.hint = !this.hint && this.read ? this.read : (this.hint + 1) % (this.hints().length + 1); this.read = this.acted = 0; if (this.hint) this.note().hints++; this.host.sfx("menu"); }
     // an open hint hides the help that knows where you are, so it makes room once you have been at it for a while; the hint key brings the same one back
     if (this.hint && !this.night && (keys & (LEFT | RIGHT | JUMP | DOWN) || this.w.mode === "go") && ++this.acted > (COACH[this.room.name]?.(this.w) ? 300 : 900)) { this.read = this.hint; this.hint = 0; }
     if (this.talk && !this.zoneCard && !(keys & UNDO)) { const l = this.lines; if (++this.talk.t > 60 + l[this.talk.n][1].length * 4) { this.talk.t = -14; if (++this.talk.n >= l.length) this.talk = null; } }
@@ -260,9 +263,12 @@ startClimb(seed = Math.floor(Math.random() * 1e9)) { this.night = null; this.cli
       w.man.wave = 0; if (Math.abs(w.man.x - w.bud.x) > 1) w.man.face = w.bud.x < w.man.x ? -1 : 1; w.ev = w.ev.filter(e => e.t !== "wave"); w.ev.push({ t: "pat", x: w.bud.x + 5, y: w.bud.y, who: 1 }); this.save.pats++;
     }
     for (const e of w.ev) { if (e.t === "here") this.here++; if (e.t === "learned") { this.lessons++; note.lessons++; } if (e.t === "memory" && !this.night) this.shot.room = this.room.name; }
+    if (w.ev.some(e => e.t === "lamp")) { this.camp = w.clone(); this.stuck = 0; this.hint = this.read = 0; this.toast = { t: 170, star: false, s: "a lamp is lit: [restart] goes back to here" }; }
+    const along = ALONG[this.room.name]; if (along && this.told < along.length && w.man.ground && w.man.x >= along[this.told][0] * 16) { const l = along[this.told++][1]; if (this.save.cleared[this.room.id] === undefined) { this.lines = l; this.talk = { n: 0, t: -10 }; } }
+    if (this.hint && this.hint > this.hints().length) this.hint = 0;
     if (this.room.roof) this.roof(press);
     s.tick(); if (!this.save.settings.shake) s.shake = 0;
-    for (const h of s.sounds) if (h.k !== "press" && h.k !== "release" || this.roomTime > 2) this.host.sfx(h.k, h.who, (h.x / VW) * 1.2 - 0.6, h.vol, h.rate);
+    for (const h of s.sounds) if (h.k !== "press" && h.k !== "release" || this.roomTime > 2) this.host.sfx(h.k, h.who, ((h.x - s.cam) / VW) * 1.2 - 0.6, h.vol, h.rate);
     if (this.night && !this.night.offer) {
       const n = this.night, was = n.kept.length; if (this.hint) this.hint--; if (this.flare) this.flare--; if (w.ev.some(e => e.t === "shrug")) this.toast = { t: 150, s: "you have not shown them anything on this floor yet", star: false };
       const at = (b: { x: number; y: number }) => w.level.map[(b.y + 7) >> 4]?.[(b.x + 5) >> 4];
@@ -301,6 +307,8 @@ startClimb(seed = Math.floor(Math.random() * 1e9)) { this.night = null; this.cli
   /** Asked twice: from now on the help that knows where you are speaks up. False when it has nothing to say. */
   private live() { const w = this.w, was = w.slow; w.slow = true; if ((w.mode === "wait" || w.mode === "follow") && COACH[this.room.name]?.(w)) return true; w.slow = was; return false; }
   private early = 0;
+  /** The hints for where you are: on a long floor every part has its own. */
+  hints(): string[] { return hintsAt(this.room.name, this.w.man.x / 16); }
   /** The words in the box, as last drawn. */
   said: string | null | undefined = null;
   read = 0; acted = 0;   // the hint that closed by itself, and for how long you have been doing something since it opened
@@ -398,7 +406,7 @@ startClimb(seed = Math.floor(Math.random() * 1e9)) { this.night = null; this.cli
     if (this.shot.t) this.drawShot();
     if (!this.night && !this.zoneCard && !this.shot.t && this.pic) {   // is there a photo in this room, and do you have it?
       const has = this.w.got || this.save.photos.includes(this.room.name); thumb(fb, has ? this.room.name : "", VW - M - 25, 17);
-      if (!has && this.roomTime < 60 * 8) { const at = this.pic, s = "a photo", x = Math.max(4, Math.min(VW - 4 - textW(s), at.x * 16 + 8 - (textW(s) >> 1))), y = at.y * 16 + 18; board(fb, x - 5, y - 4, textW(s) + 10, 13, 0.9); text(fb, s, x, y, 0xfff0a0); }
+      if (!has && this.roomTime < 60 * 8) { const at = this.pic, s = "a photo", x = Math.max(4, Math.min(VW - 4 - textW(s), at.x * 16 - this.cam + 8 - (textW(s) >> 1))), y = at.y * 16 + 18; board(fb, x - 5, y - 4, textW(s) + 10, 13, 0.9); text(fb, s, x, y, 0xfff0a0); }
     }
     if (this.save.settings.timer) { const f = (n: number) => `${Math.floor(n / 3600)}:${((n % 3600) / 60).toFixed(1).padStart(4, "0")}`; const s = `${f(this.roomTime)}   ${f(this.save.time)}`; board(fb, VW - M - textW(s) - 10, VH - 18, textW(s) + 10, 13, 0.9); text(fb, s, VW - M - 5 - textW(s), VH - 14, PAPER); }
     if (this.class.length && !this.zoneCard && this.screen === "play") this.class[0].draw(fb, this.scene.keys, this.class.length > 1 ? "[jump] next" : "[jump] go on", this.classN > 1 ? `${this.classN - this.class.length + 1} of ${this.classN}` : "", this.classT / 16);
@@ -407,7 +415,7 @@ startClimb(seed = Math.floor(Math.random() * 1e9)) { this.night = null; this.cli
   /** Where this room's photo hangs. */
   private get pic() { const y = this.room.map.findIndex(r => r.includes("*")); return y < 0 ? null : { x: this.room.map[y].indexOf("*"), y }; }
   private drawHelp() {
-    const fb = this.fb, keys = this.scene.keys, w = this.w, hints = HINTS[this.room.name] ?? [];
+    const fb = this.fb, keys = this.scene.keys, w = this.w, hints = this.hints();
     if (this.save.settings.prompts && !this.night && !this.shot.t) {
       const c = cue(w, !!this.room.roof);
       if (!this.room.roof) { fb.rect(0, 0, VW, 12, INK, 0.8); rich(fb, c, 5, 3, keys); if (hints.length) { const h = "[undo] rewind  [hint] hint"; rich(fb, h, VW - 5 - richW(h, keys), 3, keys, DIM); } }
@@ -415,14 +423,14 @@ startClimb(seed = Math.floor(Math.random() * 1e9)) { this.night = null; this.cli
     if (this.class.length || this.night || this.zoneCard || this.out || (this.shot.t && !this.hint)) return;
     this.said = null;
     const coach = this.roomTime < 60 * 9 || w.slow || STAY.has(this.room.name) ? COACH[this.room.name]?.(w) : null, late = w.mode !== "go" && (this.stuck > 60 * 60 && this.stuck < 60 * 66 || w.loops > 5 && !this.note().hints && this.stuck % 1200 < 420);
-    if (this.room.roof) { if (!this.waved && this.roomTime > 60 * 5) { const s = "[use] wave back", x = Math.round(w.man.x) + 5 - Math.round(richW(s, keys) / 2); rich(fb, s, x, Math.round(w.man.y) - 30 + Math.round(Math.sin(this.t / 20)), keys); } return; }   // they have waved a few times: here is your hand
+    if (this.room.roof) { if (!this.waved && this.roomTime > 60 * 5) { const s = "[use] wave back", x = Math.round(w.man.x - this.cam) + 5 - Math.round(richW(s, keys) / 2); rich(fb, s, x, Math.round(w.man.y) - 30 + Math.round(Math.sin(this.t / 20)), keys); } return; }   // they have waved a few times: here is your hand
     const body = this.said = this.hint ? hints[this.hint - 1] : this.fell && this.save.settings.prompts ? this.room.lead ? "they fell, and you carried them back. press [go] and try again. forgot the way? [restart] brings it back." : "the boards broke under them. they are rotten: they hold a walk, not a stop." : this.lost && this.save.settings.prompts ? "you fell. they learned it up to the edge." : this.halt && this.save.settings.prompts ? "you stopped them halfway. press [go] once more, and they start again from the first step." : this.scrap && this.save.settings.prompts ? "now they know only those few steps. to get the old moves back, hold [undo] until before you showed them." : this.slip && !coach && this.save.settings.prompts ? "slipped? hold [undo] to rewind." : coach ?? ((w.frame > 60 * 20 || this.here > 1 && w.frame > 600 || w.deaths > 2) && !w.tape.length && w.mode === "wait" && !CALLS.has(this.room.name) && this.room.needsBuddy !== false ? "your twin only does what you show them. press [watch], do the moves, press [watch]." : late && hints.length ? "stuck? press [hint] for a hint." : null);
     if (this.room.name === "Watch me" && !w.on("a") && w.mode !== "go") { const b = w.buttons[0], x = b.x * 16 + 8, y = b.y * 16 - 14 + Math.round(Math.sin(this.t / 9) * 2); for (let i = 0; i < 6; i++) { fb.rect(x - 7 + i, y + i, 14 - i * 2, 2, INK); } for (let i = 0; i < 5; i++) fb.rect(x - 5 + i, y + i, 10 - i * 2, 1, 0xff7080); }   // the first button of all: this is it
     if (!body) return;
     const head = this.hint ? `hint ${this.hint} of ${hints.length}` : "", foot = this.hint < hints.length ? "[hint] go on" : "[hint] close";
     const lines = wrap(body, 270, keys), wd = Math.max(...lines.map(l => richW(l, keys)), head ? 150 : 0) + 16, h = lines.length * 13 + 5 + (head ? 14 : 0);
     const [x, y] = this.spot(body, wd, h);
-    const under = [w.man, w.bud].some(b => b.x + 14 > x && b.x < x + wd && b.y + 18 > y && b.y - 8 < y + h);   // it never jumps about: you show through it
+    const under = [w.man, w.bud].some(b => b.x - this.cam + 14 > x && b.x - this.cam < x + wd && b.y + 18 > y && b.y - 8 < y + h);   // it never jumps about: you show through it
     board(fb, x, y, wd, h, under ? 0.5 : 0.94, head ? WARM : TRIM);
     if (head) { text(fb, head, x + 8, y + 6, WARM); rich(fb, foot, x + wd - 8 - richW(foot, keys), y + 6, keys, DIM); }
     lines.forEach((l, i) => rich(fb, l, x + 8, y + 6 + (head ? 14 : 0) + i * 13, keys));
@@ -430,22 +438,24 @@ startClimb(seed = Math.floor(Math.random() * 1e9)) { this.night = null; this.cli
   private box = { s: "", x: 0, y: 0 };
   /** Where a box of words hides the least: not the door, the buttons or either twin. It stays there while the words stay. */
   private spot(s: string, wd: number, h: number): [number, number] {
-    const w = this.w, m = 10, key = this.room.id + s;
+    const w = this.w, m = 10, key = this.room.id + s, cam = this.cam;
     const cost = (x: number, y: number) => {
       const on = (cx: number, cy: number) => cx > x - m && cx < x + wd + m && cy > y - m && cy < y + h + m; let c = 0;
-      w.grid.forEach((row, j) => row.forEach((ch, i) => { if (on(i * 16 + 8, j * 16 + 4)) c += ch === "E" ? 9 : "abd*mS".includes(ch) ? 5 : "ABD".includes(ch) ? 5 : "=-ouic".includes(ch) ? 1 : ch === "#" ? 0.2 : 0; }));
-      for (const b of [w.man, w.bud]) if (on(b.x + 5, b.y + 3)) c += 12; return c;
+      w.grid.forEach((row, j) => row.forEach((ch, i) => { if (on(i * 16 + 8 - cam, j * 16 + 4)) c += ch === "E" ? 9 : "abd*mS".includes(ch) ? 5 : "ABD".includes(ch) ? 5 : "=-ouic".includes(ch) ? 1 : ch === "#" ? 0.2 : 0; }));
+      for (const b of [w.man, w.bud]) if (on(b.x - cam + 5, b.y + 3)) c += 12; return c;
     };
     if (this.box.s === key) return [this.box.x, this.box.y];
     let best = Infinity; for (const y of [32, 64, VH - 20 - h]) for (const x of [Math.round((VW - wd) / 2), 18, VW - 18 - wd]) { const c = cost(x, y) + (y > 32 ? 1.5 : 0); if (c < best - 0.01) { best = c; this.box = { s: key, x, y }; } }
     return [this.box.x, this.box.y];
   }
+  /** How far the picture has moved along a long floor. */
+  private get cam() { return Math.round(this.scene.cam); }
   private side = { s: "", f: 0.5, up: 0 };
   private speech([id, s]: Line) {
     const fb = this.fb, w = this.w, b = id ? w.bud : w.man; if (id ? w.budDead : w.dead) return;
-    const ww = textW(s) + 12, hx = Math.round(b.x) + 5, at = (f: number) => Math.max(4, Math.min(VW - 4 - ww, Math.round(hx - ww * f)));
+    const cam = this.cam, ww = textW(s) + 12, hx = Math.max(12, Math.min(VW - 12, Math.round(b.x - cam) + 5)), at = (f: number) => Math.max(4, Math.min(VW - 4 - ww, Math.round(hx - ww * f)));
     if (this.side.s !== s) {   // beside or above the speaker, wherever it hides fewest steps and buttons, and there it stays
-      const hid = (f: number, up: number) => { let n = up / 40; const x = at(f), y = Math.max(18, Math.round(b.y) - 32 - up); w.grid.forEach((row, j) => row.forEach((ch, i) => { if ("-=ab*Ed".includes(ch) && i * 16 + 16 > x && i * 16 < x + ww && j * 16 + 6 > y - 2 && j * 16 < y + 15) n++; })); return n; };
+      const hid = (f: number, up: number) => { let n = up / 40; const x = at(f), y = Math.max(18, Math.round(b.y) - 32 - up); w.grid.forEach((row, j) => row.forEach((ch, i) => { if ("-=ab*Ed".includes(ch) && i * 16 - cam + 16 > x && i * 16 - cam < x + ww && j * 16 + 6 > y - 2 && j * 16 < y + 15) n++; })); return n; };
       let best = Infinity; for (const up of [0, 12, 24, 36]) for (const f of [0.5, 0.9, 0.1]) { const n = hid(f, up); if (n < best - 0.001) { best = n; this.side = { s, f, up }; } }
     }
     const y = Math.max(18, Math.round(b.y) - 32 - this.side.up); bubble(fb, s, id, at(this.side.f), y, hx, Math.max(2, Math.round(b.y) - 30 - y));

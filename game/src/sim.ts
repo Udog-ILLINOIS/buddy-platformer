@@ -14,10 +14,11 @@ export const PH = {
   jump: 4.25, up: 0.21875, down: 0.28125, hang: 0.125, maxFall: 4.5,
   spring: 6.5, coyote: 6, buffer: 7, w: 10, h: 14,
   tapeMax: 720, gateHold: 12, crumble: 32, trail: 150, regrow: 90, rotten: 270,
+  belt: 0.75, iceAccel: 0.0625, ice: 0.03125, scale: 0.5,
   wind: 0.53125, windMax: 2.5, hover: 4, mirror: 24, lip: 3, head: 4,
 };
 
-export interface Plat { x: number; y: number; w: number; dx: number; dy: number; period: number; sig?: string }
+export interface Plat { x: number; y: number; w: number; dx: number; dy: number; period: number; sig?: string; pan?: number }   // pan: hangs on one rope with platform number `pan`: the heavier one sinks by dy
 export interface Sign { x: number; y: number; text: string }
 export interface Level {
   id: string; name: string; zone: number; map: string[];
@@ -38,7 +39,7 @@ export interface Body {
   coyote: number; buffer: number; rising: boolean; prev: number;
   drop: number; wave: number; safeX: number; safeY: number; ghost: boolean; air: boolean;   // air: in the wind
 }
-interface PlatState extends Plat { px: number; py: number; ox: number; oy: number; t: number }
+interface PlatState extends Plat { px: number; py: number; ox: number; oy: number; t: number; off: number }
 
 /** "R40 RJ20 .10": hold these keys for this many frames (L R J D U, "." = nothing). */
 export function parseMoves(s: string): number[] {
@@ -87,6 +88,8 @@ export class World {
   deaths = 0;
   ev: Ev[] = [];
   buttons: { x: number; y: number; c: string }[] = [];
+  lamps: { x: number; y: number }[] = []; lit = 0;   // the lamps of the long floors: lit (a bit each) once both of you have stood there, and you start again from there
+  robes = new Map<string, [number, number][]>();     // the wardrobes, two of each kind
 
   constructor(level: Level, tape: number[] = []) {
     this.level = level;
@@ -99,12 +102,14 @@ export class World {
       if (ch === "P") { this.place(this.man, c, r); this.grid[r][c] = "."; }
       else if (ch === "Q") { bx = c; by = r; this.grid[r][c] = "."; }
       else if (ch === "a" || ch === "b" || ch === "d") this.buttons.push({ x: c, y: r, c: ch });
+      else if (ch === "l") this.lamps.push({ x: c, y: r });
+      else if (ch === "h" || ch === "g") this.robes.set(ch, [...this.robes.get(ch) ?? [], [c, r]]);
     }
     if (bx >= 0) this.place(this.bud, bx, by);
     else { this.bud.x = this.man.x - 14; this.bud.y = this.man.y; if (this.hits(this.bud, this.bud.x, this.bud.y)) this.bud.x = this.man.x + (level.follow ? 14 : 0); }
     this.homeX = this.startX = this.bud.x; this.homeY = this.startY = this.bud.y;
     this.bud.safeX = this.bud.x; this.bud.safeY = this.bud.y;
-    for (const p of level.plats ?? []) this.plats.push({ ...p, px: p.x * T, py: p.y * T, ox: 0, oy: 0, t: 0 });
+    for (const p of level.plats ?? []) this.plats.push({ ...p, px: p.x * T, py: p.y * T, ox: 0, oy: 0, t: 0, off: 0 });
     this.tape = tape.slice();
     if (level.lead) { this.tape = parseMoves(level.lead); this.own = true; }
     if (level.follow) this.mode = "follow";
@@ -124,7 +129,7 @@ export class World {
     w.crumble = new Map(this.crumble); w.seen = new Set(this.seen);
     w.got = this.got; w.done = this.done; w.frame = this.frame; w.trail = this.trail.length ? this.trail.slice() : [];
     w.dead = this.dead; w.budDead = this.budDead; w.stray = this.stray; w.deaths = this.deaths;
-    w.ev = []; w.buttons = this.buttons;
+    w.ev = []; w.buttons = this.buttons; w.lamps = this.lamps; w.lit = this.lit; w.robes = this.robes;
     return w;
   }
 
@@ -141,7 +146,7 @@ export class World {
   solidTile(c: number, r: number, who: number): boolean {   // who: 0 man, 1 buddy, 2 key
     const ch = this.cell(c, r);
     switch (ch) {
-      case "#": return true;
+      case "#": case "_": case ">": case "<": return true;   // _ ice, > < belts
       case "A": case "B": case "D": return !this.on(CH[ch]);
       case "1": case "2": case "3": return this.on(CH[ch]);
       case "c": return (this.crumble.get(r * this.cols + c) ?? 0) >= 0;   // rotten boards: they hold until someone walks on them
@@ -223,19 +228,21 @@ export class World {
   protected control(b: Body, inp: number) {
     const press = inp & ~b.prev;
     const dir = (inp & RIGHT ? 1 : 0) - (inp & LEFT ? 1 : 0);
+    const ice = b.ground && this.under(b) === "_", grip = ice ? PH.ice : b.ground ? PH.friction : PH.airFriction;
     if (dir) {
       b.face = dir;
-      const a = b.ground ? PH.accel : PH.airAccel;
-      if (b.vx * dir < 0) b.vx += dir * (a + (b.ground ? PH.friction : PH.airFriction));
+      const a = ice ? PH.iceAccel : b.ground ? PH.accel : PH.airAccel;
+      if (b.vx * dir < 0) b.vx += dir * (a + grip);
       else b.vx += dir * a;
       if (Math.abs(b.vx) > PH.run) b.vx = Math.sign(b.vx) * PH.run;
     } else {
-      const f = b.ground ? PH.friction : PH.airFriction;
+      const f = grip;
       b.vx = Math.abs(b.vx) <= f ? 0 : b.vx - Math.sign(b.vx) * f;
     }
     if (press & JUMP) b.buffer = PH.buffer; else if (b.buffer) b.buffer--;
     b.coyote = b.ground || b.air ? PH.coyote : Math.max(0, b.coyote - 1);   // you can also jump off the wind
     if (b.drop) b.drop--;
+    if ((press & DOWN) && b.ground && this.robe(b)) return void (b.prev = inp);
     if ((press & DOWN) && b.ground && this.standsOnThin(b)) { b.drop = 8; b.ground = false; b.on = -2; b.coyote = 0; }
     if (b.buffer && b.coyote) {
       b.vy = -PH.jump; b.buffer = 0; b.coyote = 0; b.ground = false; b.on = -2; b.rising = true;
@@ -257,6 +264,16 @@ export class World {
     }
     if (air && !b.air) this.emit("wind", b.x + b.w / 2, b.y + b.h, b.id);
     b.air = air;
+  }
+  /** The tile this body stands on, under its middle ("" on a platform, a head or in the air). */
+  under(b: Body): string { return b.on === -1 ? this.cell(Math.floor((b.x + b.w / 2) / T), Math.floor((b.y + b.h + 1) / T)) : ""; }
+  /** The wardrobe this body stands in front of. */
+  robeAt(b: Body): string { const ch = this.cell(Math.floor((b.x + b.w / 2) / T), Math.floor((b.y + b.h / 2) / T)); return ch === "h" || ch === "g" ? ch : ""; }
+  /** In at one wardrobe, out at the other of its kind. */
+  private robe(b: Body): boolean {
+    const k = this.robeAt(b); if (!k) return false;
+    const c = Math.floor((b.x + b.w / 2) / T), to = this.robes.get(k)!.find(([x]) => x !== c) ?? this.robes.get(k)!.find(([x, y]) => x !== c || y !== Math.floor((b.y + b.h / 2) / T)); if (!to) return false;
+    this.emit("robe", b.x + 5, b.y + 7, b.id); b.x = to[0] * T + 3; b.y = to[1] * T + T - b.h; b.vx = b.vy = 0; b.on = -1; this.emit("unrobe", b.x + 5, b.y + 7, b.id); return true;
   }
   /** Is the middle of this body in a wind that is blowing? */
   windy(b: Body): boolean { return this.blows(this.cell(Math.floor((b.x + b.w / 2) / T), Math.floor((b.y + b.h / 2) / T))); }
@@ -302,7 +319,7 @@ export class World {
           let q = c; while (this.cell(q - 1, r) === ch) q--;
           for (; this.cell(q, r) === ch; q++) { this.seen.add(r * this.cols + q); this.emit("reveal", q * T + 8, r * T); }
         }
-        if (ch === "#" || ch === "-") firm = true;
+        if (ch === "#" || ch === "-" || ch === "_") firm = true;
       }
       if (firm && this.solidish(b)) { b.safeX = b.x; b.safeY = b.y; }
     }
@@ -310,7 +327,7 @@ export class World {
   /** Both feet on lasting ground and no spikes beside: a good place to come back to. */
   private solidish(b: Body): boolean {
     const r = Math.floor((b.y + b.h) / T);
-    for (const x of [b.x, b.x + b.w - 1]) { const ch = this.cell(Math.floor(x / T), r); if (ch !== "#" && ch !== "-") return false; }
+    for (const x of [b.x, b.x + b.w - 1]) { const ch = this.cell(Math.floor(x / T), r); if (ch !== "#" && ch !== "-" && ch !== "_") return false; }
     const r2 = r - 1, c = Math.floor((b.x + b.w / 2) / T);
     return this.cell(c, r2) !== "^" && this.cell(c - 1, r2) !== "^" && this.cell(c + 1, r2) !== "^";
   }
@@ -378,7 +395,13 @@ export class World {
     this.frame++; if (this.frame + this.before > 900 && !this.tape.length) this.slow = true;
     const man = this.man, bud = this.bud;
 
+    const load = (i: number) => [man, bud].reduce((n, b) => n + (!b.ghost && b.ground && b.on === 100 + i ? 1 + (this.other(b)?.on === b.id ? 1 : 0) : 0), 0);
+    const loads = this.plats.map((p, i) => p.pan === undefined ? 0 : load(i));
+    this.plats.forEach((p, i) => { if (p.pan === undefined) return;   // the scales: whoever is heavier goes down, and the other pan up
+      const want = Math.sign(loads[i] - loads[p.pan]) * p.dy * T; p.off += Math.sign(want - p.off) * Math.min(PH.scale, Math.abs(want - p.off));
+      const ny = p.y * T + p.off; p.ox = 0; p.oy = ny - p.py; p.py = ny; });
     for (const p of this.plats) {
+      if (p.pan !== undefined) continue;
       if (!p.sig) p.t++; else p.t = Math.max(0, Math.min(p.period / 2, p.t + (this.on(p.sig) ? 1 : -1)));   // a lift with a button goes there while it is held, and comes home when it isn't
       // smooth back and forth, snapped to 1/64 so replays stay exact
       const k = (1 - Math.cos((p.t / p.period) * Math.PI * 2)) / 2;
@@ -390,6 +413,10 @@ export class World {
       const v = b.vx; this.moveX(b, p.ox); b.vx = v;
       const ny = p.py - b.h;
       if (!this.hits(b, b.x, ny)) b.y = ny;
+    }
+
+    for (const b of [bud, man]) if (b.ground && b.on === -1 && !(b.id ? this.budDead : this.dead)) {   // the belts carry whoever stands on them
+      const ch = this.under(b); if (ch === ">" || ch === "<") { const v = b.vx; this.moveX(b, ch === ">" ? PH.belt : -PH.belt); b.vx = v; }
     }
 
     if (this.dead) {
@@ -450,6 +477,8 @@ export class World {
       if (this.on(c) !== was) this.emit(this.on(c) ? "press" : "release", 0, 0, undefined, c);
     }
 
+    this.lamps.forEach((l, i) => { if (this.lit & 1 << i || this.dead || this.budDead || bud.ghost || !man.ground || !bud.ground) return;
+      if ([man, bud].every(b => Math.abs(b.x + 5 - l.x * T - 8) < 30 && Math.abs(b.y - l.y * T) < 14)) { this.lit |= 1 << i; this.emit("lamp", l.x * T + 8, l.y * T); } });
     for (const b of [man, bud]) {
       if (b.ghost || (b.id === 0 ? this.dead : this.budDead)) continue;
       if (b.y > this.rows * T + 4 || this.onSpikes(b)) {
@@ -495,11 +524,11 @@ export class World {
     const w = this.clone(), out: { x: number; y: number }[] = [];
     w.man.prev = 0;
     w.step(GO);
-    for (let i = 0; i < this.tape.length + 50; i++) {
+    for (let i = 0; i < this.tape.length + 300; i++) {
       w.step(0);
       if (w.budDead) { out.push({ x: w.bud.x + 5, y: w.bud.y + 7 }); break; }
       if (i % 5 === 0) out.push({ x: w.bud.x + 5, y: w.bud.y + 7 });
-      if (w.mode === "wait" && w.bud.ground && w.bud.vx === 0) break;
+      if (w.mode === "wait" && w.bud.ground && w.bud.vx === 0 && !"<>".includes(w.under(w.bud) || ".") || i > this.tape.length + 50 && !w.bud.ground) break;
     }
     out.push({ x: w.bud.x + 5, y: w.bud.y + 7 });
     return out;

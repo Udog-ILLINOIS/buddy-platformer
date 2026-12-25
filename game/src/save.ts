@@ -13,7 +13,11 @@ export const BINDS: Record<string, string[]> = {
   left: ["KeyA", "ArrowLeft"], right: ["KeyD", "ArrowRight"], down: ["KeyS", "ArrowDown"], jump: ["Space", "KeyW", "ArrowUp", "KeyZ"],
   watch: ["KeyJ", "KeyX"], go: ["KeyK", "KeyC"], use: ["KeyL", "KeyV"], restart: ["KeyR"], hint: ["KeyH"], undo: ["KeyU", "Backspace"], pause: ["Escape", "KeyP"],
 };
-const ROOMSET = 3;   // goes up when rooms are replaced
+const ROOMSET = 4;   // goes up when rooms are replaced
+/** The rooms of set 3, floor by floor: since then rooms were only added, so everything won there is carried over by name. */
+const THREE = [["Come in", "Watch me", "Leg up", "Up and over", "Come up here", "The top shelf"], ["Amber", "Understudy", "Ferry", "Stage door", "Break a leg", "Dress rehearsal"], ["Wait for me", "Right on time", "The cookie jar", "Up the clock"], ["Let go", "Headwind", "Gusts", "Kite"], ["The other way round", "The copying game", "Mirror stair", "Hold on tight", "There and back"], ["It used to be here", "After you", "One more thing", "Keep up", "The roof"]];
+const renumber = (id: string) => ROOMS.find(r => r.name === THREE[+id[0] - 1]?.[+id.slice(2) - 1])?.id;
+const moved = <V>(o: Record<string, V> | undefined) => Object.fromEntries(Object.entries({ ...o }).flatMap(([id, v]) => { const n = renumber(id); return n ? [[n, v]] : []; })) as Record<string, V>;
 export const fresh = (): Save => ({ notes: {}, few: {}, pats: 0, rooms: ROOMSET, at: "1-1", cleared: {}, photos: [], taught: [], finished: false, best: 0, high: 0, told: [], tonight: { date: "", best: 0 }, tales: 0, solved: [], deaths: 0, time: 0, settings: { music: 0.6, effects: 0.8, shake: true, prompts: true, speed: 1, timer: false, binds: structuredClone(BINDS) } });
 /** Anything missing or broken in a stored save falls back to the default. */
 export function read(text: string | null): Save {
@@ -21,6 +25,7 @@ export function read(text: string | null): Save {
   if (!text) return d;
   try {
     const s = JSON.parse(text) as Partial<Save>;
+    if (s && s.rooms === 3) { s.cleared = moved(s.cleared); s.few = moved(s.few); s.notes = moved(s.notes); s.at = renumber(String(s.at)) ?? "1-1"; s.rooms = ROOMSET; }
     const cleared = { ...s.cleared };
     if (s.rooms !== ROOMSET) {   // the same number is another room now: back to the first room of the floor you were on, with everything below the highest floor open
       const cap = s.rooms === 2 ? 6 : 4, num = (id: unknown) => Math.min(cap, Math.max(1, Number(String(id)[0]) || 1)), ids = Object.keys(cleared), top = s.finished === true ? 7 : Math.max(num(s.at), ...ids.map(num));
