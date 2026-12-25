@@ -23,3 +23,7 @@ test("today's five: five rooms turned round, one clock, a star a day, a streak",
   assert.equal(s.at, at); assert.equal(streak(s.days, day), 2); assert.equal(g.save.done[a[0]].t, 100);
 });
 test("every star can be had, and home again with it", () => { for (const l of ALL.filter(HAS_STAR)) { const v = WAYS[l.id].star; assert.ok(v, `${l.id}: no way to the star`); const w = new World(l); for (const k of [...parseMoves(v), ...Array(90).fill(0)]) if (!w.done && w.failed < 0) w.step(k); assert.ok(w.done && w.got, l.id); } });
+test("a jump from the other's head, in the air, takes blue and orange equally high", () => {
+  const high = (a: string, b: string) => { const m = ["#".repeat(24), ...Array(10).fill("#" + ".".repeat(22) + "#"), `#....${a}${".".repeat(17)}#`, `#....${b}${".".repeat(17)}#`, "#".repeat(24)]; let best = 0; for (let t = 18; t < 40; t++) { const w = new World({ id: "x", name: "x", zone: 0, duo: "same", map: m }); for (let i = 0; i < 20; i++) w.step(0); const top = a === "P" ? w.man : w.bud, y = top.y; for (let i = 0; i < 90; i++) { w.step(i < t - 1 || (i >= t && i < t + 20) ? JUMP : 0); best = Math.max(best, y - top.y); } } return best; };
+  assert.equal(high("P", "Q"), high("Q", "P")); assert.ok(high("P", "Q") > 70);
+});

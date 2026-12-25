@@ -436,10 +436,12 @@ export class World {
     const moves = this.dead ? 0 : input & MOVES;
 
     // Buddy
+    let first = false;
     if (this.mode === "duo") {
       const d = this.level.duo!; let k = moves;
       if (d === "echo") { this.trail.push(moves); k = this.trail.length > (this.level.delay ?? 45) ? this.trail.shift()! : 0; }
       if (second >= 0) k = second & MOVES;
+      if (man.y < bud.y - 8) { this.control(man, input & MOVES); this.physics(man); first = true; }   // whoever is higher moves first: then a jump from a head is the same for both
       this.control(bud, d === "turned" ? turned(k) : k); this.physics(bud);
     } else if (this.mode === "watch") {
       if (man.ground) this.firm = this.rec.length;
@@ -462,7 +464,7 @@ export class World {
       this.control(bud, k); this.physics(bud);
     }
     // You
-    if (!this.dead) { this.control(man, input & (MOVES | WATCH | GO)); this.physics(man); }
+    if (!this.dead && !first) { this.control(man, input & (MOVES | WATCH | GO)); this.physics(man); }
 
     // crumbling floors
     for (const [i, t] of this.crumble) {
