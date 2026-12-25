@@ -23,6 +23,8 @@ export interface Sign { x: number; y: number; text: string }
 export interface Level {
   id: string; name: string; zone: number; map: string[];
   plats?: Plat[]; signs?: Sign[];
+  duo?: "same" | "turned" | "echo";   // your keys move both of you: at once, at once but mirrored, or your twin a beat late
+  delay?: number;     // with echo: how many frames late
   follow?: boolean;   // only the landings of the old night climb: Buddy trails after you, copying a beat late. No room of the tower does this: they all have one set of rules
   roof?: boolean;     // the last room: its lamp waits for the end of the story
   gap?: number;   // frames until broken boards grow back, where the way round is long
@@ -31,7 +33,7 @@ export interface Level {
   lead?: string;      // the last zone: moves he still remembers, so he knows them before you show any. e.g. "R40 RJ20 .10"
 }
 
-export type Mode = "wait" | "watch" | "go" | "follow";
+export type Mode = "wait" | "watch" | "go" | "follow" | "duo";
 export interface Ev { t: string; x: number; y: number; who?: number; s?: string }
 
 export interface Body {
@@ -85,6 +87,8 @@ export class World {
   slow = false;   // 15 seconds in and nothing shown yet: the help has started, and goes on until the door
   before = 0;   // time spent in this room before it was restarted: who restarts still wants the help
   trail: number[] = [];       // follow mode: your recent keys
+  failed = -1;                // duo: who fell. The room starts again for both: nobody is left behind
+  home = 0;                   // duo: who stands at a door (1 you, 2 your twin)
   dead = 0; budDead = 0; stray = 0;   // stray: how long your follower has been far from you
   deaths = 0;
   ev: Ev[] = [];
@@ -112,6 +116,7 @@ export class World {
     this.tape = tape.slice();
     if (level.lead) { this.tape = parseMoves(level.lead); this.own = true; }
     if (level.follow) this.mode = "follow";
+    if (level.duo) this.mode = "duo";
   }
 
   protected place(b: Body, c: number, r: number) { b.x = c * T + 3; b.y = r * T + T - b.h; b.safeX = b.x; b.safeY = b.y; }
@@ -128,7 +133,7 @@ export class World {
     w.crumble = new Map(this.crumble); w.seen = new Set(this.seen);
     w.got = this.got; w.done = this.done; w.frame = this.frame; w.trail = this.trail.length ? this.trail.slice() : [];
     w.dead = this.dead; w.budDead = this.budDead; w.stray = this.stray; w.deaths = this.deaths;
-    w.ev = []; w.buttons = this.buttons; w.lamps = this.lamps; w.lit = this.lit;
+    w.failed = this.failed; w.home = this.home; w.ev = []; w.buttons = this.buttons; w.lamps = this.lamps; w.lit = this.lit;
     return w;
   }
 
@@ -325,7 +330,7 @@ export class World {
   // ---------------------------------------------------------------- showing and copying
   private buddyKeys(manInput: number) {
     const press = manInput & ~this.man.prev;
-    if (this.mode === "follow") return;
+    if (this.mode === "follow" || this.mode === "duo") return;
     if (press & WATCH) {
       if (this.mode === "watch") this.endWatch();
       else if (!this.dead) {
@@ -371,6 +376,7 @@ export class World {
   }
   /** Nobody dies here: whoever falls is caught by the other and carried back. */
   private caught(b: Body) {
+    if (this.mode === "duo") { if (this.failed < 0) { this.failed = b.id; this.deaths++; this.emit("caught", b.x + b.w / 2, b.y + b.h / 2, b.id); } return; }
     this.emit("caught", b.x + b.w / 2, b.y + b.h / 2, b.id);
     if (b.id === 0) {
       this.deaths++; this.dead = CARRY;
@@ -381,7 +387,7 @@ export class World {
   // ---------------------------------------------------------------- one frame
   step(input: number) {
     this.ev = [];
-    if (this.done) return;
+    if (this.done || this.failed >= 0) return;
     this.frame++; if (this.frame + this.before > 900 && !this.tape.length) this.slow = true;
     const man = this.man, bud = this.bud;
 
@@ -427,7 +433,11 @@ export class World {
     const moves = this.dead ? 0 : input & MOVES;
 
     // Buddy
-    if (this.mode === "watch") {
+    if (this.mode === "duo") {
+      const d = this.level.duo!; let k = moves;
+      if (d === "echo") { this.trail.push(moves); k = this.trail.length > (this.level.delay ?? 45) ? this.trail.shift()! : 0; }
+      this.control(bud, d === "turned" ? turned(k) : k); this.physics(bud);
+    } else if (this.mode === "watch") {
       if (man.ground) this.firm = this.rec.length;
       if (!moves && !this.rec.length) { /* standing before the first move is cut off anyway: waiting for a platform must not use up the lesson */ } else if (this.rec.length < PH.tapeMax) this.rec.push(moves); else this.endWatch();
       if (bud.on >= 100 || !bud.ground) { bud.vy = Math.min(PH.maxFall, bud.vy + PH.down); this.physics(bud); }
@@ -469,6 +479,7 @@ export class World {
 
     if (!this.level.roof) this.lamps.forEach((l, i) => { if (this.lit & 1 << i || this.dead || this.budDead || bud.ghost || !man.ground || !bud.ground) return;
       if ([man, bud].every(b => Math.abs(b.x + 5 - l.x * T - 8) < 30 && Math.abs(b.y - l.y * T) < 14)) { this.lit |= 1 << i; this.emit("lamp", l.x * T + 8, l.y * T); } });
+    this.home = 0;
     for (const b of [man, bud]) {
       if (b.ghost || (b.id === 0 ? this.dead : this.budDead)) continue;
       if (b.y > this.rows * T + 4 || this.onSpikes(b)) {
@@ -481,9 +492,11 @@ export class World {
         const ch = this.cell(c, r);
         if (ch === "*" && !this.got && (b.id === 0 || !this.level.lead)) { this.got = true; this.emit("memory", c * T + 8, r * T + 8, b.id); }
         if (ch === "f" && !this.got) { this.got = true; this.emit("light", c * T + 8, r * T + 8, b.id); }   // a firefly, on the night climb
-        if (ch === "E" && b.id === 0 && b.ground) { this.done = true; this.emit("exit", c * T + 8, r * T + 8); }
+        if (ch === "E" && this.mode === "duo") { if (b.ground) this.home |= b.id + 1; }
+        else if (ch === "E" && b.id === 0 && b.ground) { this.done = true; this.emit("exit", c * T + 8, r * T + 8); }
       }
     }
+    if (this.home === 3) { this.done = true; this.emit("exit", man.x + 5, man.y + 7); }
   }
   pressed(bt: { x: number; y: number }): boolean {
     const x = bt.x * T, y = bt.y * T + T - 4;   // a foot anywhere on the tile will do; a head from below, through thin glass, will not
