@@ -47,7 +47,8 @@ export class Scene {
   squash = [{ v: 0, k: 0 }, { v: 0, k: 0 }]; mem: Trail[] = [];
   /** What this frame sounds like. Made with the picture, so the two can't disagree. */
   sounds: Heard[] = []; private rings: Ring[] = []; private slam: Record<string, number> = { a: 0, b: 0, d: 0 }; private sprung = new Map<number, number>(); private prize = { t: 0, who: 0 }; private seen: World | null = null; private seenAt = -1;
-  shake = 0; ghosts: { p: Pose; x: number; y: number; f: boolean; t: number }[] = [];
+  /** With both moving at once: how long ago one of them fell. */
+  lost = 0; shake = 0; ghosts: { p: Pose; x: number; y: number; f: boolean; t: number }[] = [];
   path: { x: number; y: number }[] = []; pathT = 0; shown: { x: number; y: number }[] = [];
   gate: Record<string, number> = { a: 0, b: 0, d: 0 };
   /** What blue calls out while you teach. Only said aloud (`chatty`) on the first floor and in the lessons: later you both know. */
@@ -71,7 +72,7 @@ export class Scene {
 
   private fresh() { const w = this.world; this.mem = [trail(w.man), trail(w.bud)]; for (const s of this.squash) s.v = s.k = 0; this.rings = []; this.sounds = []; this.sprung.clear(); this.prize.t = 0; this.slam = { a: 0, b: 0, d: 0 }; }
   /** Time ran backwards: show this earlier world as it was. */
-  rewound(w: World) { this.world = w; this.parts = []; this.ghosts = []; this.path = []; this.pathT = 0; this.shake = 0; this.bubble.t = this.quip.t = 0; this.fresh(); this.cam += Math.max(-9, Math.min(9, this.aim() - this.cam)); for (const c of ["a", "b", "d"]) this.gate[c] = w.on(c) ? 1 : 0; }
+  rewound(w: World) { this.world = w; this.parts = []; this.ghosts = []; this.path = []; this.pathT = 0; this.lost = 0; this.bubble.t = this.quip.t = 0; this.fresh(); this.cam += Math.max(-9, Math.min(9, this.aim() - this.cam)); for (const c of ["a", "b", "d"]) this.gate[c] = w.on(c) ? 1 : 0; }
 
   // ---------------------------------------------------------------- things that happen
   burst(x: number, y: number, n: number, c: Col, speed = 1, g = 0.05, life = 24, r = 1) {
@@ -234,13 +235,18 @@ export class Scene {
     return { flow, rise, flap: Math.abs(flow) + Math.abs(rise) > 1 ? Math.floor(this.t / 4) % 4 : 0 };
   }
   /** Where to stand to be in the doorway nearest to x. */
-  private doorX(x: number): number { let best = x, d = 99; for (const row of this.world.grid) row.forEach((ch, c) => { if (ch === "E" && Math.abs(c * T + 3 - x) < d) { d = Math.abs(c * T + 3 - x); best = c * T + 3; } }); return best; }
+  private doorX(x: number, y = -1): number { let best = x, d = 99; this.world.grid.forEach((row, r) => { if (y < 0 || Math.floor((y + 7) / T) === r) row.forEach((ch, c) => { if (ch === "E" && Math.abs(c * T + 3 - x) < d) { d = Math.abs(c * T + 3 - x); best = c * T + 3; } }); }); return best; }
   person(b: Body, i: number) {
     const w = this.world, fb = this.fb;
     if (!this.out && (i === 0 ? w.dead : w.budDead)) {   // caught: a moment where it happened, then carried home in the other twin's light
       const at = this.place(b, i), c = i ? BLUE : AMBER, cx = Math.round(at.x) + 5, cy = Math.round(at.y) + 6 - OY, R = 14 * Math.min(1, (CARRY - (i ? w.budDead : w.dead)) / HOLD);
       fb.disc(cx, cy, R, c, 0.22); fb.disc(cx, cy, R * 0.8, c, 0.16); for (let q = 0; q < 28; q++) fb.blend(Math.round(cx + Math.cos(q / 28 * 6.283) * R), Math.round(cy + Math.sin(q / 28 * 6.283) * R), mix(c, 0xffffff, 0.4), 0.8);
       fb.blit(hero({ ...this.pose(b, i), sq: 0, move: "top", blink: at.k > 0, arm: "none" }), Math.round(at.x) - HX, Math.round(at.y) - HY - OY, { flip: b.face < 0 }); return;
+    }
+    if (w.mode === "duo" && w.failed >= 0 && this.lost > 1) return;   // gone in a puff: both of them, together
+    if (this.out && w.mode === "duo") {   // each into the door they stand at
+      const o = this.out, inn = Math.min(1, Math.max(0, o - 0.45) * 2.2), hop = o < 0.45 ? Math.abs(Math.sin(o / 0.45 * Math.PI * 2)) * 5 : 0, dx = this.doorX(b.x, b.y) - b.x;
+      fb.blit(hero({ ...this.pose(b, i), move: hop > 1 ? "top" : inn ? "walk" : "stand", step: Math.floor(this.t / 4) % 8, sq: 0, glad: true }), Math.round(b.x + dx * Math.min(1, o / 0.4)) - HX, Math.round(b.y - hop) - HY - OY, { flip: b.face < 0, a: 1 - inn }); return;
     }
     if (this.out) {   // leaving together: orange comes to the door, then both go in, side by side
       const o = this.out, far = Math.hypot(w.man.x - w.bud.x, w.man.y - w.bud.y) >= 28, come = far ? Math.min(1, o / 0.6) : Math.min(1, o / 0.35), k = come * come * (3 - 2 * come), fade = Math.max(0, 1 - Math.max(0, o - 0.8) * 5);

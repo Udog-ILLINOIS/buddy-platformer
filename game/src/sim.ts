@@ -385,7 +385,7 @@ export class World {
   }
 
   // ---------------------------------------------------------------- one frame
-  step(input: number) {
+  step(input: number, second = -1) {   // second: with two players, the keys of the other one
     this.ev = [];
     if (this.done || this.failed >= 0) return;
     this.frame++; if (this.frame + this.before > 900 && !this.tape.length) this.slow = true;
@@ -436,6 +436,7 @@ export class World {
     if (this.mode === "duo") {
       const d = this.level.duo!; let k = moves;
       if (d === "echo") { this.trail.push(moves); k = this.trail.length > (this.level.delay ?? 45) ? this.trail.shift()! : 0; }
+      if (second >= 0) k = second & MOVES;
       this.control(bud, d === "turned" ? turned(k) : k); this.physics(bud);
     } else if (this.mode === "watch") {
       if (man.ground) this.firm = this.rec.length;

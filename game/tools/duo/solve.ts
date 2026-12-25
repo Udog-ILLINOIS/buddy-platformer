@@ -43,7 +43,7 @@ function one(l: Level): number[] | null {
   interface N { w: World; up: N | null; a: number }
   const w0 = new World(l); w0.bud.ghost = true; w0.bud.x = -900; const park = (w: World) => { w.bud.x = -900; w.bud.y = 0; w.bud.vy = 0; };
   let front: N[] = [{ w: w0, up: null, a: 0 }]; const seen = new Set<string>([bk(w0.man)]);
-  for (let d = 0; d < 220 && front.length; d++) { const next: N[] = [];
+  for (let d = 0; d < 220 && front.length && seen.size < 25000; d++) { const next: N[] = [];
     for (const n of front) for (const a of ACTS) { const w = n.w.clone(); let hit = false; for (let i = 0; i < 7 && w.failed < 0 && !hit; i++) { w.step(a); park(w); hit = (w.home & 1) === 1; }
       if (w.failed >= 0) continue; if (hit) { const ks = [a]; for (let m: N | null = n; m?.up; m = m.up) ks.unshift(m.a); return ks.flatMap(k => Array(7).fill(k)); }
       const k = bk(w.man) + [...w.crumble.keys()].join(); if (seen.has(k)) continue; seen.add(k); next.push({ w, up: n, a }); }
