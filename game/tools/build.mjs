@@ -9,6 +9,6 @@ else {
   if (process.argv.includes("--one")) {   // everything in one page, to hand to a friend
     const js = readFileSync("dist/game.js", "utf8").replace(/<\/script/gi, "<\\/script"), page = readFileSync("dist/index.html", "utf8"), tag = '<script src="game.js"></script>';
     if (!page.includes(tag)) throw new Error(`index.html has no ${tag}`);
-    writeFileSync("dist/twins.html", page.replace(tag, () => `<script>${js}</script>`)); console.log("built dist/twins.html");
+    writeFileSync("dist/twins.html", page.replace(tag, () => `<script>${js}</script>`)); const one = readFileSync("dist/twins.html", "utf8"); writeFileSync("dist/films.html", one.replace("<script>", () => "<script>window.FILMS=true;</script><script>")); console.log("built dist/twins.html and dist/films.html");   // the films alone, to look at
   }
 }

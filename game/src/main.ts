@@ -101,6 +101,13 @@ function fit() {
 }
 addEventListener("resize", fit); fit(); canvas.focus();
 
+// films.html: all the films, one after the other, and round again. They wait for a key or a click, because a browser gives no sound before one.
+if ((window as unknown as { FILMS?: boolean }).FILMS) {
+  const all = ["intro", "halfway", "night", "ending"] as const; let n = 0; const next = (): void => { const k = all[n++ % all.length]; document.title = `Twins: film ${(n - 1) % all.length + 1} of ${all.length}`; game.play(k, next); };
+  const note = document.createElement("div"); note.textContent = "Click to play the films (hold a key to skip to the next)"; note.style.cssText = "position:fixed;inset:0;display:grid;place-items:center;background:#0a0810;color:#fff0d8;font:600 18px system-ui;cursor:pointer"; document.body.append(note);
+  const start = () => { removeEventListener("keydown", start); note.remove(); canvas.focus(); next(); }; addEventListener("keydown", start); note.onclick = start;
+}
+
 // The world runs at exactly 60 steps a second whatever the screen's refresh rate.
 let last = performance.now(), acc = 0;
 function loop(now: number) {
