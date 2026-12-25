@@ -1,8 +1,8 @@
-// The story, without a word. Orange fell and knows nobody, so they do whatever blue does. Every floor gives them one of the family back.
-// At the top orange goes first, and blue copies them. Each part is a few seconds, and any key ends it.
+// The story: acted out, with one short line at a time under it. Orange fell and knows nobody, so they do whatever blue does. Every floor gives them one of the family back.
+// At the top orange goes first, and blue copies them. Each part is a few seconds, and two presses skip it.
 import { World, type Level } from "../sim.ts"; import { Scene, VW, VH } from "../scene.ts"; import { Fb, mix, hash, text, textW, type Col } from "../gfx.ts"; import { INK, PAPER, ease } from "../ui.ts"; import { figure, drawTower } from "../tower.ts"; import { hat } from "./hats.ts"; import type { Pose } from "../hero.ts";
 export type Part = "fall" | "f1" | "f2" | "f3" | "f4" | "f5" | "end";
-export const LENGTH: Record<Part, number> = { fall: 790, f1: 460, f2: 460, f3: 460, f4: 460, f5: 460, end: 1100 };
+export const LENGTH: Record<Part, number> = { fall: 1010, f1: 460, f2: 460, f3: 460, f4: 460, f5: 460, end: 1100 };
 type Who = "blue" | "mum" | "dad" | "dog" | "me"; const FAMILY: Who[] = ["blue", "mum", "dad", "dog", "me"];
 const C: Record<Who, [Col, Col]> = { blue: [0x5aa2c8, 0xf4dcc4], mum: [0xb06ac0, 0xf4dcc4], dad: [0x5a9a60, 0xe8c8a8], dog: [0x9a6a40, 0xe8d0a8], me: [0xf28a3c, 0xf4dcc4] };
 /** A head, 10 x 9, as in a thought. known 0: only a grey shape. */
@@ -56,25 +56,39 @@ function near(fb: Fb, x: number, y: number, z = 2) {
 export interface Cue { at: number; k: string; who?: number }
 const BACK: Cue[] = [{ at: 74, k: "reveal" }, { at: 322, k: "memory" }, { at: 344, k: "jump", who: 1 }, { at: 360, k: "jump", who: 0 }];
 export const CUES: Record<Part, Cue[]> = {
-  fall: [{ at: 52, k: "jump", who: 0 }, { at: 60, k: "jump", who: 1 }, { at: 108, k: "jump", who: 0 }, { at: 116, k: "jump", who: 1 }, { at: 136, k: "jump", who: 0 }, { at: 144, k: "jump", who: 1 }, { at: 182, k: "crumble" }, { at: 252, k: "thud" }, { at: 402, k: "shrug", who: 1 }, { at: 552, k: "jump", who: 0 }, { at: 552, k: "jump", who: 1 }, { at: 584, k: "jump", who: 0 }, { at: 584, k: "jump", who: 1 }, { at: 624, k: "memory" }],
+  fall: [{ at: 162, k: "jump", who: 0 }, { at: 170, k: "jump", who: 1 }, { at: 218, k: "jump", who: 0 }, { at: 226, k: "jump", who: 1 }, { at: 246, k: "jump", who: 0 }, { at: 254, k: "jump", who: 1 }, { at: 292, k: "crumble" }, { at: 362, k: "thud" }, { at: 512, k: "shrug", who: 1 }, { at: 662, k: "jump", who: 0 }, { at: 662, k: "jump", who: 1 }, { at: 694, k: "jump", who: 0 }, { at: 694, k: "jump", who: 1 }, { at: 750, k: "jump", who: 0 }, { at: 750, k: "jump", who: 1 }, { at: 782, k: "jump", who: 0 }, { at: 782, k: "jump", who: 1 }, { at: 844, k: "memory" }],
   f1: BACK, f2: BACK, f3: BACK, f4: BACK, f5: BACK,
   end: [{ at: 300, k: "jump", who: 1 }, { at: 360, k: "jump", who: 0 }, { at: 478, k: "memory" }, { at: 486, k: "jump", who: 1 }, { at: 546, k: "jump", who: 0 }, { at: 655, k: "jump", who: 1 }, { at: 690, k: "jump", who: 0 }, { at: 790, k: "shut" }, { at: 800, k: "memory" }],
 };
 /** From frame, where to look (-1: the whole picture), and how fast to follow sideways. Close for faces, wide for who is where. */
 const CAM: Record<Part, [number, number, number, number?][]> = {
-  fall: [[0, -1, 0], [84, 290, 120], [128, 290, 70], [200, -1, 0], [262, 262, 150], [612, -1, 0], [612, 280, 150], [700, -1, 0]], f1: [], f2: [], f3: [], f4: [], f5: [],
+  fall: [[0, -1, 0], [12, 270, 150], [96, -1, 0], [194, 290, 120], [238, 290, 70], [310, -1, 0], [372, 262, 150], [920, -1, 0]], f1: [], f2: [], f3: [], f4: [], f5: [],
   end: [[0, -1, 0], [60, 60, 150], [124, 110, 140], [226, -1, 0], [292, 156, 140], [392, 230, 140], [790, -1, 0]] };
+/** What they say: from, to, who, the line. One line at a time, long enough to read, always about what is on the screen. */
+export const LINES: Record<Part, [number, number, Who, string][]> = {
+  fall: [[14, 104, "blue", "Mum and Dad are on the roof!"], [110, 200, "me", "Race you to the top!"], [296, 366, "blue", "Orange!"], [440, 506, "blue", "Are you all right?"], [512, 578, "me", "Who are you?"], [584, 658, "blue", "I'm Blue. I'm your twin!"], [664, 822, "blue", "They forgot me. But they copy everything I do!"], [832, 990, "blue", "Come on. Let's find our family."]],
+  f1: [[12, 74, "me", "I know this place."], [84, 292, "me", "We climbed on each other to get the biscuits."], [304, 416, "me", "You're Blue. You're my twin!"]],
+  f2: [[12, 74, "me", "I was on this stage."], [84, 292, "me", "Somebody clapped louder than anyone."], [304, 416, "me", "Mum! I remember Mum!"]],
+  f3: [[12, 74, "me", "I know this clock."], [84, 292, "me", "Somebody lifted me up to set it."], [304, 416, "me", "Dad! I remember Dad!"]],
+  f4: [[12, 74, "me", "I hear barking."], [84, 292, "me", "Somebody always stole my hat."], [304, 416, "me", "Our dog! I remember our dog!"]],
+  f5: [[12, 74, "me", "Who is that?"], [84, 292, "me", "They copy everything I do."], [304, 416, "me", "It's me. I'm Orange!"]],
+  end: [[20, 118, "mum", "There you are!"], [128, 222, "me", "I remember all of you."], [300, 392, "blue", "Now I do what you do!"], [410, 476, "me", "My hat!"], [524, 610, "mum", "We missed you."], [650, 712, "dad", "Up you go!"], [718, 788, "blue", "Everybody smile!"]] };
+function say(fb: Fb, p: Part, t: number) {
+  const l = LINES[p].find(q => t >= q[0] && t < q[1]); if (!l) return; const w = textW(l[3]) + 24, x = Math.round(VW / 2 - w / 2), y = 187; fb.rect(x - 1, y, w + 2, 15, INK); fb.rect(x, y - 1, w, 17, INK); head(fb, l[2], x + 4, y + 3); text(fb, l[3], x + 19, y + 4, mix(C[l[2]][0], 0xffffff, 0.45), 1);
+}
 export function draw(fb: Fb, p: Part, t: number, hats: number[]) {
   if (p === "fall") fall(fb, t, hats); else if (p === "end") end(fb, t, hats); else floor(fb, +p[1] - 1, t, hats);
   const cam = CAM[p].filter(c => t >= c[0]).pop(); if (cam && cam[1] >= 0) { const f = cam[3]; near(fb, f ? cam[1] + (t - cam[0]) * f : cam[1], cam[2]); }
-  if (t > 70 && p !== "end") { const w = "Any key goes on"; text(fb, w, VW - 8 - textW(w), 204, 0xd8c8d0, 1, INK); }
+  say(fb, p, t);
   const n = LENGTH[p], k = Math.min(1, t / 14, (n - t) / 14); if (k < 1) fb.rect(0, 0, VW, VH, 0x0a0810, 1 - Math.max(0, Math.round(k * 5) / 5));
 }
 /** They race up the wall of the house; orange falls, wakes, knows nobody, and does what blue does. */
 function fall(fb: Fb, t: number, hats: number[]) {
+  const out = t; t -= 110;   // first they come out of the house: the three rooms before this were inside it
   drawTower(fb, 0, true, false); grown(fb, "mum", 299, 61, t, { up: t < 180 && Math.floor(t / 12) % 2 === 0, flip: true }); grown(fb, "dad", 327, 61, t, { up: t < 180 && Math.floor(t / 15) % 2 === 0, flip: true }); const G = 181, L: [number, number, number][] = [[20, 214, 0], [52, 252, 0], [80, 276, 26], [108, 292, 52], [136, 284, 78], [164, 298, 100]], broke = t > 184;
   L.slice(2).forEach(([, x, y], i) => { const w = i === 3 && broke ? 14 : 30, X = i === 3 && broke ? x + 2 : x - 14; fb.rect(X, G - y, w, 3, INK); fb.rect(X + 1, G - y, w - 2, 1, 0xe0a868); });
   const run = (off: number) => (q: number): [number, number] => { q -= off; for (let i = L.length - 1; i > 0; i--) { const [a, x, y] = L[i - 1], [b, X, Y] = L[i]; if (q >= a && q < b) { const k = (q - a) / (b - a); return [x + (X - x) * k - off * 1.5, y + (Y - y) * k + (Y || y ? Math.sin(k * Math.PI) * 8 : 0)]; } } return q >= 164 ? [298 - off * 1.5, 100] : [go(q, -20, 20, 150, 214) - off * 1.5, 0]; };
+  if (t < 0) { twin(fb, 0, out, q => [go(q, 4, 88, 317, 182), 0], G, 1, hats, {}, out > 88 ? 1 : 0); if (out > 12) twin(fb, 1, out, q => [q < 88 ? go(q, 12, 88, 317, 200) : go(q, 88, 106, 200, 157), 0], G, 1, hats, {}, out > 106 ? 1 : 0); return; }
   if (t < 300) {
     twin(fb, 0, t, run(0), G, 0, hats, t > 190 ? { glad: false } : {}, t > 190 ? -1 : 0);
     const d = t - 184; if (d < 0) twin(fb, 1, t, run(8), G, 1, hats); else { const y = Math.max(0, 100 - Math.max(0, d - 14) ** 2 * 0.035), on = y > 0; figure(fb, t, 1, Math.round(286 - Math.min(d, 68) * 0.5), Math.round(G - y), { move: on ? "down" : "sit", blink: !on, mem: 0 }, on ? Math.floor(t / 6) % 2 === 0 : true); }
@@ -82,10 +96,11 @@ function fall(fb: Fb, t: number, hats: number[]) {
     if (t >= 252 && t < 268) for (let i = 0; i < 6; i++) fb.rect(252 + (i < 3 ? -1 : 1) * (4 + (t - 252) * (0.4 + (i % 3) * 0.2)), G - 2 - (i % 3), 2, 2, 0xe8c8b0, 1 - (t - 252) / 16);
     return;
   }
-  const b = (q: number): [number, number] => [q < 332 ? go(q, 300, 328, 306, 280) : q < 470 ? 280 : q < 492 ? go(q, 470, 492, 280, 298) : q < 512 ? 298 : q < 534 ? go(q, 512, 534, 298, 280) : q < 700 ? 280 : go(q, 700, 760, 280, 317), hop(q, 552) + hop(q, 584)];
-  const o = (q: number): [number, number] => [q < 700 ? 252 + b(q)[0] - 280 + (q < 470 ? 280 - b(q)[0] : 0) : go(q, 700, 770, 252, 312), hop(q, 552) + hop(q, 584)];
-  if (t < 762) twin(fb, 0, t, b, G, 0, hats, t > 344 && t < 392 ? { arm: "wave" } : {}, t > 332 && t < 470 || t > 540 && t < 700 ? -1 : 0); if (t < 772) twin(fb, 1, t, o, G, 0, hats, t < 404 ? { move: "sit", blink: t < 330 } : {}, t < 470 || t > 540 && t < 700 ? 1 : 0);
-  bub(fb, 256, 156, rise(t, 400, 462), ["blue", "?"]); bub(fb, 280, 156, rise(t, 622, 694), ["mum", "dad", "dog"]);
+  const hops = (q: number) => hop(q, 552) + hop(q, 584) + hop(q, 640) + hop(q, 672);
+  const b = (q: number): [number, number] => [q < 332 ? go(q, 300, 328, 306, 280) : q < 470 ? 280 : q < 492 ? go(q, 470, 492, 280, 298) : q < 512 ? 298 : q < 534 ? go(q, 512, 534, 298, 280) : q < 810 ? 280 : go(q, 810, 870, 280, 317), hops(q)];
+  const o = (q: number): [number, number] => [q < 810 ? 252 + b(q)[0] - 280 + (q < 470 ? 280 - b(q)[0] : 0) : go(q, 810, 880, 252, 312), hops(q)];
+  if (t < 872) twin(fb, 0, t, b, G, 0, hats, t > 344 && t < 392 ? { arm: "wave" } : {}, t > 332 && t < 470 || t > 540 && t < 810 ? -1 : 0); if (t < 882) twin(fb, 1, t, o, G, 0, hats, t < 404 ? { move: "sit", blink: t < 330 } : {}, t < 470 || t > 540 && t < 810 ? 1 : 0);
+  bub(fb, 256, 156, rise(t, 400, 462), ["blue", "?"]); bub(fb, 280, 156, rise(t, 726, 806), ["mum", "dad", "dog"]);
 }
 /** A place reminds orange of somebody: the same room, long ago. Each one is a different thing they used to do. */
 function floor(fb: Fb, n: number, t: number, hats: number[]) {

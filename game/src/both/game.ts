@@ -33,9 +33,11 @@ export class Game {
     this.save = save; this.host = host; this.first = !Object.keys(save.done).length;   // somebody new starts in the first room at once: the title is on its wall
     this.screen = this.first ? "play" : "title"; this.enter(ALL.find(l => l.id === save.at) ?? ALL[0], false);
   }
-  /** A part of the story, a few seconds long; any key ends it. Then: on with the game. */
-  tale: { p: Part; t: number; then: () => void } | null = null;
+  /** A part of the story, a few seconds long; two presses skip it, one alone may be an accident. Then: on with the game. */
+  tale: { p: Part; t: number; ask?: number; then: () => void } | null = null;
   tell(p: Part, then: () => void) { this.old.copy(this.fb); this.swap = 0; if (!this.save.films.includes(p)) this.save.films.push(p); this.host.save(this.save); this.tale = { p, t: 0, then }; this.screen = "tale"; }
+  /** The story so far, once more, from the title. */
+  private again() { const ps = (Object.keys(LENGTH) as Part[]).filter(p => this.save.films.includes(p)), on = (i: number) => { if (i < ps.length) this.tell(ps[i], () => on(i + 1)); else { this.screen = "title"; this.sel = 0; } }; on(0); }
   /** What is told after this room, if it has not been told yet. */
   private told(l: Level): Part | null { const f = FLOORS[l.zone].rooms, p: Part | null = l === ALL[2] ? "fall" : l === f[f.length - 1] ? (l.zone === FLOORS.length - 1 ? "end" : `f${l.zone + 1}` as Part) : null; return p && !this.save.films.includes(p) ? p : null; }
   /** Today's five, while it is being played. t: all the frames so far, falls and all. */
@@ -77,7 +79,7 @@ export class Game {
     const copied = this.copied && this.t - this.copied < 120, players: Item = { label: "Players", value: () => s.two ? "2" : "1", turn: () => { s.two = !s.two; this.host.save(s); }, go: () => { s.two = !s.two; this.host.save(s); } };
     const pct = (k: "music" | "effects", label: string): Item => ({ label, value: () => `${Math.round(s[k] * 10)}`, turn: d => { s[k] = Math.max(0, Math.min(1, Math.round(s[k] * 10 + d) / 10)); this.host.volumes(s.music, s.effects); this.host.save(s); } });
     switch (this.screen) {
-      case "title": this.run = null; return [{ label: "Play", go: () => { this.enter(ALL.find(l => l.id === s.at) ?? ALL[0]); this.screen = "play"; } }, { label: "Today's five", value: () => ready(s) ? streak(s.days, this.today) ? `${streak(s.days, this.today)}` : "" : "", go: () => { if (ready(s)) this.startFive(); else { this.host.sfx("shrug", 0, 0, 0.6); this.nudge = 120; } } }, { label: "Rooms", go: go("rooms", this.index()) }, ...(this.host.touch ? [] : [{ label: "Two players", value: () => s.two ? "on" : "off", turn: players.turn, go: players.go }]), { label: "Hats", go: go("hats") }, { label: "Settings", go: go("settings") }];
+      case "title": this.run = null; return [{ label: "Play", go: () => { this.enter(ALL.find(l => l.id === s.at) ?? ALL[0]); this.screen = "play"; } }, { label: "Today's five", value: () => ready(s) ? streak(s.days, this.today) ? `${streak(s.days, this.today)}` : "" : "", go: () => { if (ready(s)) this.startFive(); else { this.host.sfx("shrug", 0, 0, 0.6); this.nudge = 120; } } }, { label: "Rooms", go: go("rooms", this.index()) }, ...(this.host.touch ? [] : [{ label: "Two players", value: () => s.two ? "on" : "off", turn: players.turn, go: players.go }]), { label: "Hats", go: go("hats") }, ...(s.films.length ? [{ label: "Story so far", go: () => this.again() }] : []), { label: "Settings", go: go("settings") }];
       case "five": return [{ label: "Once more", go: () => this.startFive() }, ...(this.host.copy ? [{ label: copied ? "Copied" : "Copy for a friend", go: () => { const q = this.run!; void this.host.copy!(boast(q.t, q.falls, streak(s.days, this.today))).then(ok => { if (ok) this.copied = this.t; }); } }] : []), { label: "Title", go: go("title") }];
       case "pause": if (this.run) return [{ label: "Go on", go: () => { this.screen = "play"; } }, { label: "Start the five again", go: () => this.startFive() }, players, { label: "Settings", go: go("settings") }, { label: "Title", go: go("title") }];
         return [{ label: "Go on", go: () => { this.screen = "play"; } }, { label: "Start again", go: () => { this.restart(); this.screen = "play"; } }, { label: "Show me how", go: () => { this.show(); this.screen = "play"; } },
@@ -97,7 +99,7 @@ export class Game {
   tick(k: number, k2 = -1) {
     this.t++; const press = k & ~this.prev; this.prev = k; if (this.hatT) this.hatT--; if (this.nudge) this.nudge--;
     if (this.swap) { this.swap--; if (this.swap > SWAP / 2) return; }
-    if (this.screen === "tale") { const q = this.tale!; q.t++; for (const c of CUES[q.p]) if (c.at === q.t) this.host.sfx(c.k, c.who, 0, 0.8); if (q.t >= LENGTH[q.p] || (q.t > 20 && press)) { this.tale = null; this.screen = "play"; q.then(); } return; }
+    if (this.screen === "tale") { const q = this.tale!; q.t++; for (const c of CUES[q.p]) if (c.at === q.t) this.host.sfx(c.k, c.who, 0, 0.8); const sure = press && q.t > 20 && q.ask !== undefined && q.t - q.ask < 120; if (press && q.t > 20) q.ask = q.t; if (q.t >= LENGTH[q.p] || sure) { this.tale = null; this.screen = "play"; q.then(); } return; }
     if (this.screen === "play") return this.play(k, press, this.save.two ? k2 : -1);
     const it = this.items(), blip = () => this.host.sfx("menu", 0, 0, 0.5);
     if (press & (BACK | PAUSE)) { if (this.screen !== "title") this.back(); return; }
@@ -152,7 +154,7 @@ export class Game {
     switch (this.screen) {
       case "play": case "pause": this.drawPlay(); break;
       case "title": this.drawTitle(); break;
-      case "tale": drawTale(fb, this.tale!.p, this.tale!.t, this.save.hat); break;
+      case "tale": drawTale(fb, this.tale!.p, this.tale!.t, this.save.hat); if (this.tale!.ask !== undefined && this.tale!.t - this.tale!.ask < 120) text(fb, "Press again to skip", VW - 8 - textW("Press again to skip"), 6, PAPER, 1, INK); break;
       case "five": this.drawFive(); break;
       case "rooms": this.drawRooms(); break;
       case "hats": this.drawHats(); break;
@@ -192,7 +194,7 @@ export class Game {
     const fb = this.fb; drawTower(fb, this.t, ALL.every(l => this.save.done[l.id])); for (const [i, x] of [[0, 222], [1, 250]] as const) hat(fb, this.save.hat[i], x, 181 - 14 - 1, i === 1);
     text(fb, "TWINS", 20, 24, 0xfff0d8, 5, INK); const it = this.items(), y0 = 78; panel(fb, 20, y0 - 8, 124, it.length * 15 + 14);
     it.forEach((q, i) => { const y = y0 + i * 15, on = i === this.sel; if (on) fb.rect(26, y - 3, 112, 14, WARM); text(fb, q.label, 32, y + 1, on ? INK : PAPER); if (q.value) text(fb, q.value(), 132 - textW(q.value()), y + 1, on ? INK : PAPER); });
-    star(fb, 24, 184, 0xffd24a); text(fb, this.nudge ? `Today's five opens after ${NEEDS} rooms` : `${total(this.save)} of ${ALL.length * 3}`, 35, 184, PAPER, 1, INK);
+    star(fb, 24, 192, 0xffd24a); text(fb, this.nudge ? `Today's five opens after ${NEEDS} rooms` : `${total(this.save)} of ${ALL.length * 3}`, 35, 192, PAPER, 1, INK);
   }
   private drawFive() {
     const fb = this.fb, q = this.run; drawTower(fb, this.t); if (!q) return; const x = 20, y = 26, w = 176, n = streak(this.save.days, this.today), it = this.items(); panel(fb, x, y, w, 154); text(fb, "Today's five", x + 12, y + 12, WARM, 2); text(fb, `${(q.t / 60).toFixed(1)} s`, x + 12, y + 40, PAPER, 3);
