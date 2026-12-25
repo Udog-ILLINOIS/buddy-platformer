@@ -23,10 +23,10 @@ export function figure(fb: Fb, t: number, who: 0 | 1, x: number, y: number, o: P
 /** Where the house stands on the title. */
 const HX0 = 312, FOOT = 180;
 /** lit: the lamp on top burns again, once you have finished the story. Before that, one window of the inn. */
-export function drawTower(fb: Fb, t: number, lit = false) {
+export function drawTower(fb: Fb, t: number, lit = false, people = true) {
   fb.copy(still ??= sunset()); building(fb, HX0, FOOT, 1, { c: 0x2c1d3c, edge: 0xd08890, lit: i => lit ? (i === 3 ? 0 : 0.9) : i === 0 ? 0.9 : 0, lamp: lit ? 0.92 + 0.08 * Math.sin(t / 14) : 0 });
   for (let x = 0; x < VW; x += 3) { const h = 3 + Math.floor(hash(x, 21) * 4), s = Math.round(Math.sin(t / 40 + x / 24) * 1.2); fb.rect(x, 180 - h, 1, h, 0x191022); fb.set(x + s, 179 - h, 0x191022); }   // grass in the wind
-  const q = t % 520; figure(fb, t, 0, 222, 181, { arm: q > 380 && q < 460 ? "wave" : "none" }); figure(fb, t, 1, 250, 181, { arm: q > 440 ? "wave" : "none" }, true);
+  if (!people) return; const q = t % 520; figure(fb, t, 0, 222, 181, { arm: q > 380 && q < 460 ? "wave" : "none" }); figure(fb, t, 1, 250, 181, { arm: q > 440 ? "wave" : "none" }, true);
 }
 
 /** The inside of each floor, on the page between floors. */
