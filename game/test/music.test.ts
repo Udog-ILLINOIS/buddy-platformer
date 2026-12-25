@@ -3,7 +3,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { SONGS, VOICES, WORK, sample, book, barNotes } from "../src/music.ts";
-import { SCORE, notesFor } from "../src/cine/score.ts";
 
 const held = (z: number) => book(z).flatMap((_, b) => barNotes(z, b).map(n => ({ ...n, at: b * SONGS[z].beats + n.t })));
 test("every piece is written out in full, slow, sparse, and followed by silence", () => {
@@ -30,4 +29,3 @@ test("the instruments: no steps, no drift, loops that meet, nothing silent", () 
     if (loops) assert.ok(Math.abs(c[0] - c[c.length - 1]) <= step * 1.01, `${k} ${root}: the loop jumps`); else assert.ok(Math.abs(c[0]) < 0.02 && Math.abs(c[c.length - 1]) < 0.002, `${k} ${root}: ends ${c[0]} ${c[c.length - 1]} at ${sr}`);
   } }
 });
-test("the films play only instruments that exist", () => { for (const [f, shots] of Object.entries(SCORE)) for (const shot of Object.keys(shots)) for (const n of notesFor(f, shot)) assert.ok(VOICES[n.voice] && n.m > 30 && n.m < 95 && n.t >= 0, `${f} ${shot}`); });

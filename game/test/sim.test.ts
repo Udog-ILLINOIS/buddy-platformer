@@ -1,7 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { World, T, RIGHT, JUMP, WATCH, GO, LEFT, type Level } from "../src/sim.ts";
-import { ROOMS } from "../src/levels.ts";
 import { Player } from "./solver.ts";
 
 const wide = (rows: string[]): Level => ({ id: "t", name: "t", zone: 0, map: rows });
@@ -68,15 +67,4 @@ test("a copy of the world has everything the world has", () => {
   const c = w.clone(); assert.deepEqual(Object.keys(c).sort(), Object.keys(w).sort());
   for (let i = 0; i < 90; i++) { const k = i % 40 < 20 ? RIGHT | JUMP : LEFT; w.step(k); c.step(k); }
   w.ev = c.ev = []; assert.deepEqual(c, w);
-});
-
-test("where your twin leads, the way they show really works", () => {
-  for (const r of ROOMS.filter(q => q.lead && /[ij]/.test(q.map.join("")))) {
-    const w = new World(r); for (let i = 0; i < 20; i++) w.step(0); w.step(GO);
-    const hidden = r.map.join("").match(/[ij]/g)!.length;
-    for (let i = 0; i < 1500 && w.mode === "go"; i++) { w.step(0); assert.equal(w.budDead, 0, `${r.name}: they fall at ${w.bud.x},${w.bud.y}`); }
-    let e = 0; r.map.forEach(m => { if (m.includes("E")) e = m.indexOf("E"); });
-    for (let i = 0; i < 60; i++) w.step(0);
-    assert.ok(Math.abs(w.bud.x / T - e) < 5, `${r.name}: they stop at ${w.bud.x / T}, the door is at ${e}`); assert.ok(w.seen.size * 2 >= hidden, `${r.name}: they show ${w.seen.size} of ${hidden}`);
-  }
 });

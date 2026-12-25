@@ -1,27 +1,24 @@
 # Twins (working title)
 
-A puzzle platformer about twins. One of them lost their memory; what you show them comes back to them.
-
-**The one rule:** your twin repeats your moves, from wherever they are standing.
+A puzzle platformer about twins. **One set of keys moves both of them.** Bring both to a door.
 
 | | keys | gamepad |
 |---|---|---|
-| move, drop through a thin floor | A D, S or arrows | stick or pad |
-| jump | Space, W, Z | A |
-| watch me (again to stop; twice = come here) | J or X | X |
-| your turn (again to stop them) | K or C | B |
-| wave, or pat your twin when you are beside them | L or V | Y |
-| rewind (hold), up to half a minute | U or Backspace | LT |
-| hint, restart the room, pause | H, R, Esc | LB, back, start |
+| move, drop through a thin floor | arrows or A D S | stick or pad |
+| jump | Space, Up, W, Z | A |
+| again, show me how, pause | R, H, Esc | back, Y, start |
+| two players (Pause: Players 2) | blue: A D W, orange: arrows | one pad each |
 
     npm install
-    npm run dev      # play at http://localhost:5180
-    npm run build    # dist/: a plain web page, ready to zip for itch.io
-    npm run build:one   # the same, plus dist/twins.html: the whole game in one file (see PLAYTEST.md)
-    npm test         # plays every room; about half a minute
-    npm run shots    # a picture of every room in shots/
+    npm run dev         # play at http://localhost:5180
+    npm run build       # dist/: a plain web page
+    npm run build:one   # dist/twins.html: the whole game in one file
+    npm test
 
-`src/sim.ts` is the world (no drawing), `src/levels.ts` the rooms, `src/lessons.ts` the animated lessons, `src/scene.ts` the pictures,
-`src/audio.ts` the sound, `src/game.ts` the menus and flow, `src/main.ts` the browser. Design: `DESIGN.md`.
-The four story films are drawn live by a small 3D renderer in `src/cine/` (`r3.ts`), at the game's own resolution; hold any key to skip.
-`npm run film intro` (or `halfway`, `ending`) draws one as pictures; `node tools/measure/film.ts` looks for mistakes in all three. How everything is measured: `LOOP.md`.
+**What it is:** six floors of twelve rooms, one screen each. A fall restarts the room for both in under half a second.
+Three stars a room (home, photo, clock) buy hats. Today's five: five rooms you know, turned round, on one clock, new every day.
+
+**The story, without a word:** orange fell and knows nobody, so they do whatever blue does. Each floor gives them one of the family back. At the top orange goes first, and blue copies them.
+
+**Where things are:** `src/sim.ts` the world, `src/scene.ts` the pictures, `src/audio.ts` and `src/music.ts` the sound, `src/both/` the game (`f1`-`f6` rooms, `game` flow and menus, `day` today's five, `tale` the story, `ways` the known way through each room, made by `tools/duo/ways.ts`).
+Making rooms: `tools/duo/BRIEF.md`.

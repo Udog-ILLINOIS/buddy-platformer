@@ -8,9 +8,7 @@
     "build": "node tools/build.mjs",
     "build:one": "node tools/build.mjs --one",
     "check": "tsc --noEmit",
-    "test": "node --test --test-concurrency=7 test/*.test.ts",
-    "shots": "node tools/shots.ts",
-    "film": "node tools/film.ts"
+    "test": "node --test --test-concurrency=3 test/*.test.ts"
   },
   "devDependencies": {
     "@types/node": "^24.0.0",
