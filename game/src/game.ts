@@ -456,7 +456,8 @@ startClimb(seed = Math.floor(Math.random() * 1e9)) { this.night = null; this.cli
     const fb = this.fb, w = this.w, b = id ? w.bud : w.man; if (id ? w.budDead : w.dead) return;
     const cam = this.cam, ww = textW(s) + 12, hx = Math.max(12, Math.min(VW - 12, Math.round(b.x - cam) + 5)), at = (f: number) => Math.max(4, Math.min(VW - 4 - ww, Math.round(hx - ww * f)));
     if (this.side.s !== s) {   // beside or above the speaker, wherever it hides fewest steps and buttons, and there it stays
-      const hid = (f: number, up: number) => { let n = up / 40; const x = at(f), y = Math.max(18, Math.round(b.y) - 32 - up); w.grid.forEach((row, j) => row.forEach((ch, i) => { if ("-=ab*Ed".includes(ch) && i * 16 - cam + 16 > x && i * 16 - cam < x + ww && j * 16 + 6 > y - 2 && j * 16 < y + 15) n++; })); return n; };
+      const hid = (f: number, up: number) => { let n = up / 40; const x = at(f), y = Math.max(18, Math.round(b.y) - 32 - up); for (const o of [w.man, w.bud]) if (o.x - cam + 14 > x && o.x - cam - 4 < x + ww && o.y + 12 > y && o.y - 12 < y + 14) n += o === b ? 2 : 4;   // never over a face
+      w.grid.forEach((row, j) => row.forEach((ch, i) => { if ("-=ab*Ed".includes(ch) && i * 16 - cam + 16 > x && i * 16 - cam < x + ww && j * 16 + 6 > y - 2 && j * 16 < y + 15) n++; })); return n; };
       let best = Infinity; for (const up of [0, 12, 24, 36]) for (const f of [0.5, 0.9, 0.1]) { const n = hid(f, up); if (n < best - 0.001) { best = n; this.side = { s, f, up }; } }
     }
     const y = Math.max(18, Math.round(b.y) - 32 - this.side.up); bubble(fb, s, id, at(this.side.f), y, hx, Math.max(2, Math.round(b.y) - 30 - y));
@@ -469,7 +470,7 @@ startClimb(seed = Math.floor(Math.random() * 1e9)) { this.night = null; this.cli
     if (t > 90 && this.shot.t > 24) { const s = "[jump]"; rich(fb, s, Math.round(x + PW / 2 - richW(s, this.scene.keys) / 2), y + PH + 18 + h, this.scene.keys, DIM); }
   }
   private drawTitle() {
-    const fb = this.fb; drawTower(fb, this.t); textC(fb, "twins", 116, 34, 0xfff0d0, 7, 0x12132c); if (this.screen !== "title") return;
+    const fb = this.fb; drawTower(fb, this.t, this.save.finished); textC(fb, "twins", 116, 34, 0xfff0d0, 7, 0x12132c); if (this.screen !== "title") return;
     const it = this.items(); this.sel = Math.min(this.sel, it.length - 1);
     it.forEach((m, i) => { const y = 84 + i * 12, on = i === this.sel, c = m.off ? 0x74406c : on ? 0xffffff : 0x3a1f48; if (on) text(fb, ">", 56 + Math.round(Math.sin(this.t / 8)), y, 0xffffff, 1, 0x3a1f48); text(fb, m.label, 66, y, c, 1, on ? 0x3a1f48 : -1); const v = m.value?.(); if (v) text(fb, v, 74 + textW(m.label), y, m.off ? 0x74406c : 0xc05a5a); });
     const k = (a: string) => this.host.keyName(a); textC(fb, `${k("jump")} choose   ${k("watch")} ${k("go")} to work with your twin`, VW / 2, 204, 0x7a5a78);

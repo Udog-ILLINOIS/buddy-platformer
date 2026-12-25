@@ -15,7 +15,7 @@ export const TALK: Record<string, Line[]> = {
   // 2, the theatre: two who were one person
   "Amber": [[1, "did i like it here?"], [0, "you loved it."], [1, "and you?"], [0, "i was good at it."]],
   "Understudy": [[1, "what's an understudy?"], [0, "someone who waits, in case you don't come."], [1, "poor thing."]],
-  "Quick change": [[1, "in one door, out of the other?"], [0, "that was the whole act."], [1, "that's cheating."], [0, "that's theatre."]],
+  "The flying act": [[1, "people flew in here?"], [0, "you did. every night."], [1, "did i land?"], [0, "mostly."]],
   "Stage door": [[1, "people thought we were one person?"], [0, "some days so did we."]],
   "Break a leg": [[1, "break a leg? i'd rather not."], [0, "it only means good luck."]],
   "Dress rehearsal": [[1, "my feet know this. i don't."], [0, "then follow your feet."]],

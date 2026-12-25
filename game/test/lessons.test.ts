@@ -22,7 +22,7 @@ test("every lesson shows what it says, and can be shown again and again", () => 
   }
 });
 test("whatever is new in a room has had its lesson by then", () => {
-  const seen = new Set<string>(), need: [RegExp, string][] = [[/[o=]/, "amber"], [/u/, "blue"], [/c/, "rotten"], [/[wxy]/, "wind"], [/m/, "mirror"], [/\*/, "photo"], [/j/, "step"], [/[123]/, "lead"], [/\^/, "rewind"], [/-/, "thin"], [/[hg]/, "robe"], [/[<>]/, "belt"], [/_/, "ice"], [/l/, "lamp"]];
+  const seen = new Set<string>(), need: [RegExp, string][] = [[/[o=]/, "amber"], [/u/, "blue"], [/c/, "rotten"], [/[wxy]/, "wind"], [/m/, "mirror"], [/\*/, "photo"], [/j/, "step"], [/[123]/, "lead"], [/\^/, "rewind"], [/-/, "thin"], [/S/, "spring"], [/[<>]/, "belt"], [/_/, "ice"], [/l/, "lamp"]];
   for (const r of ROOMS) { for (const l of LESSONS) if (l.room === r.name) seen.add(l.id); for (const [re, id] of need) if (r.map.some(m => re.test(m))) assert.ok(seen.has(id), `${r.id} ${r.name}: ${id}`); }
 });
 test("a lesson opens the room once, holds the world still, and is not closed by the key that brought you", () => {

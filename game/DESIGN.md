@@ -115,7 +115,19 @@ The author: the story doesn't work, and there should be more rooms with other me
   "if we get lost, meet me at the top"). A stair broke, orange fell, the lamp stayed dark, and that is why blue came home. Blue hides it; orange works it out
   on the fourth floor ("you left"), they fall out and make up on the fifth, and on the top they keep the appointment ("you're late." "i know."). The backs of the photos are
   orange's letters. A new short film, `night`, shows the lamp going out. All words are still a draft for the author.
-- **New things, one room each:** wardrobes (`h`, `g`: in at one, out at the other), belts (`<` `>`), ice (`_`), scales (`pan` in `plats`).
+- **New things, one room each:** springboards (`S`; at first these were wardrobes you entered with a key, but the author wants no new controls: whatever is new must work by walking and jumping), belts (`<` `>`), ice (`_`), scales (`pan` in `plats`).
 - **Six long floors,** one at the end of each part (`wide`, 48 columns): three problems in a row that mix what the floor taught. The picture follows you; an arrow shows where your
   twin is. Lamps (`l`) are lit when both have stood there, and [restart] goes back to the last one. Hints depend on where you are (`LATER`), and so does the talk (`ALONG`).
 - Not known yet: how hard they are for people. The numbers say the timings forgive about 20% either way; nobody has played them.
+
+## The look, finished (2026-12-24, night)
+
+The author: close, not complete. Kept: the dark warm rooms, the bricks, the boxes, the sunset. Added or repaired:
+
+- **Furniture** (`src/decor.ts`): every floor has its own things standing about (one bed with one blanket, a key board with one key out, two masks, clocks, laundry in blue and orange,
+  a mirror under a cloth, lamp oil). Always dimmer than what you can touch, never next to a button, door, lamp or lift.
+- **Floors** are made of something: boards, carpet with a fringe, iron plates, grass, polished tiles, snow.
+- **Walls** get darker and quieter the deeper they go, so the room is what you look at. The sky on the fourth floor goes through a clear pale blue instead of grey.
+- **Light**: the colour of the place fades towards a light without the purple ring that a skipped step left there.
+- **Words**: the strip of moves is as long as the moves and sits under the line about them; bubbles stay off faces and have no pole; the font has quotation marks.
+- **Title**: hills, evening clouds, grass in the wind. The lamp on the tower burns once the story is finished.

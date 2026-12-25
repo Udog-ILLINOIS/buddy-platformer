@@ -453,16 +453,16 @@ export const STAY = new Set(["Up and over", "The top shelf", "Stage door", "Dres
 export const CALLS = new Set(["Leg up", "Come up here"]);
 
 export const HINTS: Record<string, string[]> = {
-  "Quick change": ["the button is up there, the door is down here. one of you has to be in each place.", "go through the wardrobe ([down]), stand on the button and call them. then go back the way you came."],
+  "The flying act": ["the springboard is behind blue glass. so they have to fly, not you.", "show them a long walk to the right: against the glass is fine, two seconds. call them to the glass, step back, and press [go]."],
   "Wound up": ["the button is behind blue glass. you can't go there, and they don't have to walk.", "stand on the belt just before the glass and call them. then leave them there: the belt does the rest."],
   "First frost": ["they slide on after the last step. too long a walk, and they end in the spikes; too short, and they stop before the button.", "show them a walk of about half a second, call them to the blue glass, and look where the dotted line ends. press [go] when it ends on the button."],
   "Both of us": ["the way out is too high from the middle of the scales, and the pan sinks when you are on it alone.", "your twin has to pull the other pan down. show them a small step to the right, and call them to the edge of the first pit.", "jump over the pit and press [go]. your pan goes up. jump on it, and at once on to the door."],
   "Closing time": ["the button is on the shelf, and the shelf is too high for one jump.", "call them, climb on their head, jump up. on the button, call them again, and go down to the gate."],
-  "Opening night": ["amber glass, up there behind the wardrobe. so only they can reach the button.", "stand at the wardrobe and show them: [down], then keep walking right for two seconds. you fall through the glass, but keep walking.", "then call them to the wardrobe, wait at the gate, and press [go]."],
+  "Opening night": ["the springboard throws you both up there. but only they can stand on the amber glass.", "start left of the springboard. show them: walk right for two and a half seconds, over the springboard. you fall through the glass, but keep walking.", "then go back, call them to where you started, wait at the gate, and press [go]."],
   "Midnight": ["the belts below carry your twin from button to button. you can't get down there: that glass is blue, it holds you, not them.", "first show them two steps to the right. then call them onto the glass. they fall, and ride to the red button.", "go through the red gate, and press [go] between the two gates: the steps take them onto the next belt."],
   "Storm": ["the wind here blows while they stand on the button behind the glass, on the ice.", "show them a walk of a bit more than half a second, call them to the blue glass, and check where the dotted line ends."],
   "House of glass": ["they have to go left, over the amber glass. you can't show them that. but there is a mirror.", "at the mirror, show them a long walk to the right, against the gate if you have to: a second and a half. call them back to the mirror, and press [go]."],
-  "The last stair": ["wardrobe, mirror, amber glass: from the wardrobe they must go left, and you can only show them right.", "stand between the wardrobe and the mirror. show them [down], then right for two seconds. call them back there, wait at the gate, press [go]."],
+  "The last stair": ["springboard, amber glass, and the button is on the far left. from the mirror their steps go the other way round.", "at the mirror, show them a walk to the right, two and a half seconds, against the gate. call them back to the mirror, wait at the gate, press [go]."],
   "Come in": ["hold [move] to run and [jump] to jump. up the steps, to the doorway on the right."],
   "Watch me": ["someone has to stay on the button while you go through the door.", "stand left of the button. press [watch], walk onto the button, press [watch] again.", "walk to the door and press [go]. when your twin is on the button, go through."],
   "Leg up": ["your twin's head is a step.", "stand next to the wall. press [watch] twice without moving. step away, jump on their head, then jump up."],
@@ -510,7 +510,6 @@ export function cue(w: World, roof: boolean): string {
   if (roof || w.dead) return "";
   if (w.mode === "watch") return w.rec.some(k => k) ? "showing them...   [watch] stop   [go] stop, and they start" : "showing them: now move   or [watch] again: just come here";
   if (w.mode === "go") return w.own ? "your twin is showing the way   [go] stop" : "your twin does the moves you showed   [go] stop";
-  if (w.man.ground && w.robeAt(w.man)) return "[down] through the wardrobe   [watch] show your twin";
   if (w.own) return "[go] your twin shows the way   [watch] show new moves";
   return (w.tape.length ? "[go] your twin does your moves   [watch] show new moves" : "[watch] show your twin");
 }

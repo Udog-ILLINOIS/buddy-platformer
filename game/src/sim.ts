@@ -24,6 +24,7 @@ export interface Level {
   id: string; name: string; zone: number; map: string[];
   plats?: Plat[]; signs?: Sign[];
   follow?: boolean;   // only the landings of the old night climb: Buddy trails after you, copying a beat late. No room of the tower does this: they all have one set of rules
+  roof?: boolean;     // the last room: its lamp waits for the end of the story
   gap?: number;   // frames until broken boards grow back, where the way round is long
   linger?: number;   // frames a button goes on working after the foot has left it
   glass?: boolean;    // with follow: at the same moment and turned around, like a reflection
@@ -89,7 +90,6 @@ export class World {
   ev: Ev[] = [];
   buttons: { x: number; y: number; c: string }[] = [];
   lamps: { x: number; y: number }[] = []; lit = 0;   // the lamps of the long floors: lit (a bit each) once both of you have stood there, and you start again from there
-  robes = new Map<string, [number, number][]>();     // the wardrobes, two of each kind
 
   constructor(level: Level, tape: number[] = []) {
     this.level = level;
@@ -103,7 +103,6 @@ export class World {
       else if (ch === "Q") { bx = c; by = r; this.grid[r][c] = "."; }
       else if (ch === "a" || ch === "b" || ch === "d") this.buttons.push({ x: c, y: r, c: ch });
       else if (ch === "l") this.lamps.push({ x: c, y: r });
-      else if (ch === "h" || ch === "g") this.robes.set(ch, [...this.robes.get(ch) ?? [], [c, r]]);
     }
     if (bx >= 0) this.place(this.bud, bx, by);
     else { this.bud.x = this.man.x - 14; this.bud.y = this.man.y; if (this.hits(this.bud, this.bud.x, this.bud.y)) this.bud.x = this.man.x + (level.follow ? 14 : 0); }
@@ -129,7 +128,7 @@ export class World {
     w.crumble = new Map(this.crumble); w.seen = new Set(this.seen);
     w.got = this.got; w.done = this.done; w.frame = this.frame; w.trail = this.trail.length ? this.trail.slice() : [];
     w.dead = this.dead; w.budDead = this.budDead; w.stray = this.stray; w.deaths = this.deaths;
-    w.ev = []; w.buttons = this.buttons; w.lamps = this.lamps; w.lit = this.lit; w.robes = this.robes;
+    w.ev = []; w.buttons = this.buttons; w.lamps = this.lamps; w.lit = this.lit;
     return w;
   }
 
@@ -242,7 +241,6 @@ export class World {
     if (press & JUMP) b.buffer = PH.buffer; else if (b.buffer) b.buffer--;
     b.coyote = b.ground || b.air ? PH.coyote : Math.max(0, b.coyote - 1);   // you can also jump off the wind
     if (b.drop) b.drop--;
-    if ((press & DOWN) && b.ground && this.robe(b)) return void (b.prev = inp);
     if ((press & DOWN) && b.ground && this.standsOnThin(b)) { b.drop = 8; b.ground = false; b.on = -2; b.coyote = 0; }
     if (b.buffer && b.coyote) {
       b.vy = -PH.jump; b.buffer = 0; b.coyote = 0; b.ground = false; b.on = -2; b.rising = true;
@@ -267,14 +265,6 @@ export class World {
   }
   /** The tile this body stands on, under its middle ("" on a platform, a head or in the air). */
   under(b: Body): string { return b.on === -1 ? this.cell(Math.floor((b.x + b.w / 2) / T), Math.floor((b.y + b.h + 1) / T)) : ""; }
-  /** The wardrobe this body stands in front of. */
-  robeAt(b: Body): string { const ch = this.cell(Math.floor((b.x + b.w / 2) / T), Math.floor((b.y + b.h / 2) / T)); return ch === "h" || ch === "g" ? ch : ""; }
-  /** In at one wardrobe, out at the other of its kind. */
-  private robe(b: Body): boolean {
-    const k = this.robeAt(b); if (!k) return false;
-    const c = Math.floor((b.x + b.w / 2) / T), to = this.robes.get(k)!.find(([x]) => x !== c) ?? this.robes.get(k)!.find(([x, y]) => x !== c || y !== Math.floor((b.y + b.h / 2) / T)); if (!to) return false;
-    this.emit("robe", b.x + 5, b.y + 7, b.id); b.x = to[0] * T + 3; b.y = to[1] * T + T - b.h; b.vx = b.vy = 0; b.on = -1; this.emit("unrobe", b.x + 5, b.y + 7, b.id); return true;
-  }
   /** Is the middle of this body in a wind that is blowing? */
   windy(b: Body): boolean { return this.blows(this.cell(Math.floor((b.x + b.w / 2) / T), Math.floor((b.y + b.h / 2) / T))); }
   blows(ch: string): boolean { return ch === "w" || (ch === "x" && this.on("a")) || (ch === "y" && this.on("b")); }
@@ -477,7 +467,7 @@ export class World {
       if (this.on(c) !== was) this.emit(this.on(c) ? "press" : "release", 0, 0, undefined, c);
     }
 
-    this.lamps.forEach((l, i) => { if (this.lit & 1 << i || this.dead || this.budDead || bud.ghost || !man.ground || !bud.ground) return;
+    if (!this.level.roof) this.lamps.forEach((l, i) => { if (this.lit & 1 << i || this.dead || this.budDead || bud.ghost || !man.ground || !bud.ground) return;
       if ([man, bud].every(b => Math.abs(b.x + 5 - l.x * T - 8) < 30 && Math.abs(b.y - l.y * T) < 14)) { this.lit |= 1 << i; this.emit("lamp", l.x * T + 8, l.y * T); } });
     for (const b of [man, bud]) {
       if (b.ghost || (b.id === 0 ? this.dead : this.budDead)) continue;

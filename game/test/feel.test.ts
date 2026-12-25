@@ -30,3 +30,6 @@ test("squashing never touches the eyes, and the feet stay on the ground", () => 
   const base: Pose = { who: 0, move: "stand", step: 0, arm: "none", wig: 0, blink: false, look: 0, breath: 0, glad: false, flow: 0, rise: 0, flap: 0 }, dark = 0x2c1a28;
   for (let sq = -4; sq <= 3; sq++) { const f = hero({ ...base, sq }); let eyes = 0; for (let y = 1; y < HY + 12; y++) for (let x = HX + 3; x < HX + 10; x++) if (f.get(x, y) === dark && f.get(x + 1, y) === 0xf4dcc4 && f.get(x - 1, y) !== dark) eyes++; assert.ok(eyes >= 4, `${sq}: ${eyes}`); assert.ok([...Array(HW).keys()].some(x => f.get(x, HY + 13) >= 0 && f.get(x, HY + 13) !== dark), `${sq}`); }
 });
+test("a room, furniture and all, is painted quickly", () => {
+  for (const r of ROOMS) { const w = new World(r), s = new Scene(), t = performance.now(); s.enter(w); assert.ok(performance.now() - t < 700, `${r.name}: ${performance.now() - t} ms`); }
+});

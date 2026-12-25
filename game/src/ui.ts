@@ -14,7 +14,7 @@ export function board(fb: Fb, x: number, y: number, w: number, h: number, a = 1,
 export function panel(fb: Fb, x: number, y: number, w: number, h: number) { fb.rect(x, y, w, h, INK); fb.rect(x + 1, y + 1, w - 2, h - 2, 0x33222f); fb.frame(x + 3, y + 3, w - 6, h - 6, TRIM); }
 /** What a twin says. `tx`: over whose head, `tail`: how far down the point reaches. The same bubble in rooms and films. */
 export function bubble(fb: Fb, s: string, who: 0 | 1, x: number, y: number, tx: number, tail = 2) {
-  const w = textW(s) + 12, c = who ? 0xffe2bc : 0xd8ecff; tx = Math.max(x + 6, Math.min(x + w - 7, tx));
+  const w = textW(s) + 12, c = who ? 0xffe2bc : 0xd8ecff; tx = Math.max(x + 6, Math.min(x + w - 7, tx)); tail = Math.min(tail, 5);
   cut(fb, x - 1, y - 1, w + 2, 15, INK); fb.rect(tx - 2, y + 13, 5, tail, INK); cut(fb, x, y, w, 13, c); text(fb, s, x + 6, y + 4, INK); fb.rect(tx - 1, y + 12, 3, tail, c); fb.set(tx, y + 12 + tail, c); fb.set(tx, y + 13 + tail, INK);
 }
 /** The name of a page. */
