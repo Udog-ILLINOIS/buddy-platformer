@@ -18,6 +18,8 @@ export type Screen = "title" | "play" | "pause" | "rooms" | "hats" | "settings" 
 const FALL = 22, OUT = 34, SWAP = 16;   // frames: from a fall to the next try; into the doors; from one room to the next
 const K: Record<string, number> = { ".": 0, L: LEFT, R: RIGHT, J: JUMP, LJ: LEFT | JUMP, RJ: RIGHT | JUMP };
 export const unpack = (s: string): number[] => s.split(" ").filter(Boolean).flatMap(p => { const m = p.match(/^([.LRJ]+)(\d+)$/)!; return Array(+m[2]).fill(K[m[1]]); });
+/** The only words on the walls after the first two rooms: what nobody could guess. */
+const WORDS: Record<string, string> = { "f1-09": "A short press is a small hop", "f2-02": "One door has room for both" };
 interface Item { label: string; value?: () => string; go?: () => void; turn?: (d: number) => void }
 
 export class Game {
@@ -175,6 +177,7 @@ export class Game {
     if (this.first && i === 0) {   // the title and the keys, on the wall of the first room
       textC(fb, "TWINS", VW / 2, 34, WARM, 4, INK); textC(fb, this.begun ? "Bring both to a door" : "Arrow keys move both of you", VW / 2, 66, PAPER, 1, INK);
     } else if (this.first && i === 1 && !this.begun) textC(fb, "Space jumps", VW / 2, 26, PAPER, 1, INK);
+    else if (WORDS[l.id] && !this.save.done[l.id] && !this.demo && !this.outT && this.tries < 8) textC(fb, WORDS[l.id], VW / 2, 196, PAPER, 1, INK);
     else if (!this.demo && !this.outT && this.tries > 7 && !this.showing && !this.begun) textC(fb, "Stuck? H shows you how", VW / 2, 196, PAPER, 1, INK);
   }
   private list(title: string, x: number, w: number) {
