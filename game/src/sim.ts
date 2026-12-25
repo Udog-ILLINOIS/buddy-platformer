@@ -184,6 +184,7 @@ export class World {
     if (!dx) return 0;
     const x0 = b.x;
     let nx = b.x + dx;
+    if (this.level.duo && b.ground && (b.on === 0 || b.on === 1) && b.on !== b.id && this.hits(b, nx, b.y)) for (let q = 1; q <= 2; q++) if (!this.hits(b, nx, b.y - q) && !this.hits(b, b.x, b.y - q)) { b.y -= q; break; }   // from a head in a hole one deep you simply walk off: it is two pixels lower than the floor
     if (!b.ground && b.vy >= 0 && dx && this.hits(b, nx, b.y) && !this.hits(b, nx, b.y - PH.lip)) while (this.hits(b, nx, b.y)) b.y -= 1 / 64;   // the same for a solid corner
     if (this.hits(b, nx, b.y)) {
       nx = dx > 0 ? Math.floor((nx + b.w - 1 / 64) / T) * T - b.w : (Math.floor(nx / T) + 1) * T;
