@@ -87,7 +87,7 @@ export class Game {
   }
   nudge = 0;
   private index() { return Math.max(0, ALL.indexOf(this.level)); }
-  private back() { this.host.save(this.save); this.host.sfx("tick", 0, 0, 0.5); this.screen = this.screen === "settings" || this.screen === "rooms" || this.screen === "hats" ? (this.from === "pause" ? "pause" : "title") : this.screen === "pause" ? "play" : "title"; this.sel = 0; }
+  private back() { this.host.save(this.save); this.host.sfx("menu", 0, 0, 0.5); this.screen = this.screen === "settings" || this.screen === "rooms" || this.screen === "hats" ? (this.from === "pause" ? "pause" : "title") : this.screen === "pause" ? "play" : "title"; this.sel = 0; }
   /** Two see-through twins walk the way, then you try. */
   show() { const w = WAYS[this.level.id]; if (!w) return; this.demo = { w: new World(this.level), keys: unpack(w.way), i: 0 }; this.showing++; this.restart(false); }
 
@@ -97,7 +97,7 @@ export class Game {
     if (this.swap) { this.swap--; if (this.swap > SWAP / 2) return; }
     if (this.screen === "tale") { const q = this.tale!; q.t++; for (const c of CUES[q.p]) if (c.at === q.t) this.host.sfx(c.k, c.who, 0, 0.8); if (q.t >= LENGTH[q.p] || (q.t > 20 && press)) { this.tale = null; this.screen = "play"; q.then(); } return; }
     if (this.screen === "play") return this.play(k, press, this.save.two ? k2 : -1);
-    const it = this.items(), blip = () => this.host.sfx("tick", 0, 0, 0.5);
+    const it = this.items(), blip = () => this.host.sfx("menu", 0, 0, 0.5);
     if (press & (BACK | PAUSE)) { if (this.screen !== "title") this.back(); return; }
     if (this.screen === "rooms") {
       let n = this.sel; const row = (i: number) => FLOORS.findIndex(f => f.rooms.includes(ALL[i])), col = (i: number) => FLOORS[row(i)].rooms.indexOf(ALL[i]);
