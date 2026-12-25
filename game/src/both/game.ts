@@ -13,7 +13,7 @@ import type { Save } from "./save.ts";
 import { draw as drawTale, LENGTH, CUES, type Part } from "./tale.ts";
 
 export const UP = 1 << 10, OK = 1 << 11, BACK = 1 << 12, AGAIN = 1 << 13, PAUSE = 1 << 14, SHOW = 1 << 15;
-export interface Host { save(s: Save): void; sfx(k: string, who?: number, pan?: number, vol?: number, rate?: number): void; volumes(m: number, e: number): void; fullscreen(): void; today?(): string }
+export interface Host { save(s: Save): void; sfx(k: string, who?: number, pan?: number, vol?: number, rate?: number): void; volumes(m: number, e: number): void; fullscreen(): void; today?(): string; touch?: boolean }
 export type Screen = "title" | "play" | "pause" | "rooms" | "hats" | "settings" | "tale" | "five";
 const FALL = 22, OUT = 34, SWAP = 16;   // frames: from a fall to the next try; into the doors; from one room to the next
 const K: Record<string, number> = { ".": 0, L: LEFT, R: RIGHT, J: JUMP, LJ: LEFT | JUMP, RJ: RIGHT | JUMP };
@@ -175,10 +175,10 @@ export class Game {
     if (this.won && this.outT > 10 && i) { const d = this.save.done[l.id], miss = HAS_STAR(l) && !d.star ? "Photo star: still here" : d.t > par(l.id) ? `Clock star: ${(par(l.id) / 60).toFixed(1)} s` : ""; text(fb, miss, VW - 8 - textW(miss), 17, WARM, 1, INK); }
     if (this.begun && !this.first) { const s = (this.clock / 60).toFixed(1); text(fb, s, VW - 42 - textW(s), 6, this.clock <= par(l.id) ? PAPER : DIM, 1, INK); }
     if (this.first && i === 0) {   // the title and the keys, on the wall of the first room
-      textC(fb, "TWINS", VW / 2, 34, WARM, 4, INK); textC(fb, this.begun ? "Bring both to a door" : "Arrow keys move both of you", VW / 2, 66, PAPER, 1, INK);
-    } else if (this.first && i === 1 && !this.begun) textC(fb, "Space jumps", VW / 2, 26, PAPER, 1, INK);
+      textC(fb, "TWINS", VW / 2, 34, WARM, 4, INK); textC(fb, this.begun ? "Bring both to a door" : this.host.touch ? "These move both of you" : "Arrow keys move both of you", VW / 2, 66, PAPER, 1, INK);
+    } else if (this.first && i === 1 && !this.begun) textC(fb, this.host.touch ? "And both jump" : "Space jumps", VW / 2, 26, PAPER, 1, INK);
     else if (WORDS[l.id] && !this.save.done[l.id] && !this.demo && !this.outT && this.tries < 8) textC(fb, WORDS[l.id], VW / 2, 196, PAPER, 1, INK);
-    else if (!this.demo && !this.outT && this.tries > 7 && !this.showing && !this.begun) textC(fb, "Stuck? H shows you how", VW / 2, 196, PAPER, 1, INK);
+    else if (!this.demo && !this.outT && this.tries > 7 && !this.showing && !this.begun) textC(fb, this.host.touch ? "Stuck? The menu can show you" : "Stuck? H shows you how", VW / 2, 196, PAPER, 1, INK);
   }
   private list(title: string, x: number, w: number) {
     const it = this.items(), fb = this.fb, h = 30 + it.length * 14, y = Math.round(Math.max(6, (VH - h) / 2)); fb.rect(0, 0, VW, VH, INK, 0.35); panel(fb, x, y, w, h); textC(fb, title, x + w / 2, y + 9, WARM);
