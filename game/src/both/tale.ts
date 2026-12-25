@@ -2,7 +2,7 @@
 // At the top orange goes first, and blue copies them. Each part is a few seconds, and any key ends it.
 import { World, type Level } from "../sim.ts"; import { Scene, VW, VH } from "../scene.ts"; import { Fb, mix, hash, text, type Col } from "../gfx.ts"; import { INK, PAPER, ease } from "../ui.ts"; import { figure, drawTower } from "../tower.ts"; import { hat } from "./hats.ts"; import type { Pose } from "../hero.ts";
 export type Part = "fall" | "f1" | "f2" | "f3" | "f4" | "f5" | "end";
-export const LENGTH: Record<Part, number> = { fall: 640, f1: 330, f2: 330, f3: 330, f4: 330, f5: 360, end: 900 };
+export const LENGTH: Record<Part, number> = { fall: 790, f1: 460, f2: 460, f3: 460, f4: 460, f5: 460, end: 900 };
 type Who = "blue" | "mum" | "dad" | "dog" | "me"; const FAMILY: Who[] = ["blue", "mum", "dad", "dog", "me"];
 const C: Record<Who, [Col, Col]> = { blue: [0x5aa2c8, 0xf4dcc4], mum: [0xb06ac0, 0xf4dcc4], dad: [0x5a9a60, 0xe8c8a8], dog: [0x9a6a40, 0xe8d0a8], me: [0xf28a3c, 0xf4dcc4] };
 /** A head, 10 x 9, as in a thought. known 0: only a grey shape. */
@@ -27,6 +27,9 @@ function thought(fb: Fb, x: number, y: number, k: number, known: (i: number) => 
   if (k <= 0) return; const w = Math.round(76 * k), h = Math.round(18 * k), X = Math.round(Math.max(6, Math.min(VW - 6 - w, x - w / 2))); fb.rect(X - 1, y - h, w + 2, h, INK); fb.rect(X, y - h - 1, w, h + 2, INK); fb.rect(X, y - h, w, h, PAPER); fb.disc(x, y + 5, 2, INK); fb.disc(x, y + 5, 1, PAPER); fb.disc(x - 2, y + 10, 1, PAPER);
   if (k >= 1) FAMILY.forEach((q, i) => { const n = known(i), up = i === pop ? Math.round(Math.sin(Math.min(1, n) * Math.PI) * 6) : 0; head(fb, q, X + 5 + i * 14, y - h + 5 - up, n); if (n <= 0 && q !== "dog") text(fb, "?", X + 8 + i * 14, y - h + 6, INK); });
 }
+/** A small thought: who, and what about them. */
+function bub(fb: Fb, x: number, y: number, k: number, list: (Who | "?")[]) { if (k <= 0) return; const w = Math.round((list.length * 13 + 7) * k), h = Math.round(17 * k), X = Math.round(x - w / 2); fb.rect(X - 1, y - h, w + 2, h, INK); fb.rect(X, y - h - 1, w, h + 2, INK); fb.rect(X, y - h, w, h, PAPER); fb.disc(x, y + 4, 1, INK); fb.set(x, y + 4, PAPER); if (k >= 1) list.forEach((q, i) => { if (q === "?") text(fb, "?", X + 7 + i * 13, y - h + 5, INK, 1); else head(fb, q, X + 5 + i * 13, y - h + 4); }); }
+const rise = (t: number, a: number, b: number) => Math.min(1, (t - a) / 8, (b - t) / 6);
 const hop = (t: number, at: number, len = 22, high = 12) => t < at || t > at + len ? 0 : Math.sin((t - at) / len * Math.PI) * high;
 const go = (t: number, a: number, b: number, x0: number, x1: number) => x0 + (x1 - x0) * Math.max(0, Math.min(1, (t - a) / (b - a)));
 /** A twin who is where `at` says: walking when that moves, in the air when they hop. */
@@ -51,52 +54,74 @@ function near(fb: Fb, x: number, y: number, z = 2) {
   const c = new Fb(VW, VH); c.copy(fb); const w = VW / z, h = VH / z, x0 = Math.round(Math.max(0, Math.min(VW - w, x - w / 2))), y0 = Math.round(Math.max(0, Math.min(VH - h, y - h / 2))); for (let b = 0; b < VH; b++) for (let a = 0; a < VW; a++) fb.p[b * VW + a] = c.p[(y0 + Math.floor(b / z)) * VW + x0 + Math.floor(a / z)];
 }
 export interface Cue { at: number; k: string; who?: number }
+const BACK: Cue[] = [{ at: 74, k: "reveal" }, { at: 322, k: "memory" }, { at: 344, k: "jump", who: 1 }, { at: 360, k: "jump", who: 0 }];
 export const CUES: Record<Part, Cue[]> = {
-  fall: [{ at: 96, k: "jump", who: 0 }, { at: 100, k: "jump", who: 1 }, { at: 186, k: "crack" }, { at: 246, k: "thud" }, { at: 330, k: "shrug", who: 1 }, { at: 430, k: "jump", who: 0 }, { at: 430, k: "jump", who: 1 }, { at: 510, k: "jump", who: 0 }, { at: 510, k: "jump", who: 1 }],
-  f1: [{ at: 176, k: "memory" }, { at: 236, k: "jump", who: 1 }], f2: [{ at: 176, k: "memory" }, { at: 236, k: "jump", who: 1 }], f3: [{ at: 176, k: "memory" }, { at: 236, k: "jump", who: 1 }], f4: [{ at: 176, k: "memory" }, { at: 236, k: "jump", who: 1 }], f5: [{ at: 176, k: "memory" }, { at: 236, k: "jump", who: 1 }, { at: 262, k: "jump", who: 1 }],
+  fall: [{ at: 52, k: "jump", who: 0 }, { at: 60, k: "jump", who: 1 }, { at: 108, k: "jump", who: 0 }, { at: 116, k: "jump", who: 1 }, { at: 136, k: "jump", who: 0 }, { at: 144, k: "jump", who: 1 }, { at: 182, k: "crumble" }, { at: 252, k: "thud" }, { at: 402, k: "shrug", who: 1 }, { at: 552, k: "jump", who: 0 }, { at: 552, k: "jump", who: 1 }, { at: 584, k: "jump", who: 0 }, { at: 584, k: "jump", who: 1 }, { at: 624, k: "memory" }],
+  f1: BACK, f2: BACK, f3: BACK, f4: BACK, f5: BACK,
   end: [{ at: 300, k: "jump", who: 1 }, { at: 360, k: "jump", who: 0 }, { at: 470, k: "memory" }, { at: 560, k: "jump", who: 1 }, { at: 566, k: "jump", who: 0 }, { at: 690, k: "memory" }],
 };
 /** From frame, where to look (-1: the whole picture), and how fast to follow sideways. Close for faces, wide for who is where. */
-const beat: [number, number, number, number?][] = [[0, -1, 0], [96, 200, 140], [168, 192, 84], [228, 200, 140], [282, -1, 0]];
 const CAM: Record<Part, [number, number, number, number?][]> = {
-  fall: [[0, -1, 0], [84, 290, 120], [128, 290, 70], [204, -1, 0], [246, 252, 150], [278, 250, 140], [400, 214, 140], [556, -1, 0]],
-  f1: beat, f2: beat, f3: beat, f4: beat, f5: beat, end: [[0, -1, 0], [124, 110, 140], [226, -1, 0], [292, 150, 140], [392, -1, 0], [470, 240, 140], [690, -1, 0]] };
+  fall: [[0, -1, 0], [84, 290, 120], [128, 290, 70], [200, -1, 0], [262, 262, 150], [612, -1, 0], [612, 280, 150], [700, -1, 0]], f1: [], f2: [], f3: [], f4: [], f5: [],
+  end: [[0, -1, 0], [124, 110, 140], [226, -1, 0], [292, 150, 140], [392, -1, 0], [470, 240, 140], [690, -1, 0]] };
 export function draw(fb: Fb, p: Part, t: number, hats: number[]) {
   if (p === "fall") fall(fb, t, hats); else if (p === "end") end(fb, t, hats); else floor(fb, +p[1] - 1, t, hats);
   const cam = CAM[p].filter(c => t >= c[0]).pop(); if (cam && cam[1] >= 0) { const f = cam[3]; near(fb, f ? cam[1] + (t - cam[0]) * f : cam[1], cam[2]); }
   const n = LENGTH[p], k = Math.min(1, t / 14, (n - t) / 14); if (k < 1) fb.rect(0, 0, VW, VH, 0x0a0810, 1 - Math.max(0, Math.round(k * 5) / 5));
 }
-/** Two children race up the wall of the house; orange falls, wakes, and copies. */
+/** They race up the wall of the house; orange falls, wakes, knows nobody, and does what blue does. */
 function fall(fb: Fb, t: number, hats: number[]) {
-  drawTower(fb, 0, true, false); const G = 181;
-  if (t < 270) {   // up the ledges of the house, side by side; the last board breaks under orange
-    const L: [number, number, number][] = [[20, 214, 0], [52, 252, 0], [80, 276, 26], [108, 292, 52], [136, 284, 78], [164, 296, 100]], at = (off: number) => (q: number): [number, number] => { q -= off; for (let i = L.length - 1; i > 0; i--) { const [a, x, y] = L[i - 1], [b, X, Y] = L[i]; if (q >= a && q < b) { const k = (q - a) / (b - a); return [x + (X - x) * k - off * 1.5, y + (Y - y) * k + (Y || y ? Math.sin(k * Math.PI) * 8 : 0)]; } } return q >= 164 ? [296 - off * 1.5, 100] : [go(q, -20, 20, 150, 214) - off * 1.5, 0]; };
-    for (const [, x, y] of L.slice(2)) fb.rect(x - 14, G - y, 30, 3, INK), fb.rect(x - 13, G - y, 28, 1, 0xc89060);
-    const o = at(8); const fell = Math.max(0, t - 188); twin(fb, 0, t, at(0), G, 0, hats, t > 200 ? { look: -1 } : {}, t > 190 ? -1 : 0);
-    if (fell && fell < 60) { const y = 100 - fell * fell * 0.03 * 1; figure(fb, t, 1, Math.round(284 - fell * 0.6), Math.round(G - Math.max(0, y)), { move: "down", mem: 1 }, Math.floor(t / 5) % 2 === 0); } else if (!fell) twin(fb, 1, t, o, G, 1, hats);
-    if (t > 184 && t < 210) for (let i = 0; i < 6; i++) fb.rect(278 + i * 4, G - 98 + (t - 184) * (1 + hash(i, 1)), 3, 2, 0xc89060);
-    if (fell >= 57) figure(fb, t, 1, 250, G, { move: "sit", mem: 0, blink: true }, true);
-    if (t > 246 && t < 250) fb.rect(0, 0, VW, VH, 0xffffff, 0.35);
+  drawTower(fb, 0, true, false); const G = 181, L: [number, number, number][] = [[20, 214, 0], [52, 252, 0], [80, 276, 26], [108, 292, 52], [136, 284, 78], [164, 298, 100]], broke = t > 184;
+  L.slice(2).forEach(([, x, y], i) => { const w = i === 3 && broke ? 14 : 30, X = i === 3 && broke ? x + 2 : x - 14; fb.rect(X, G - y, w, 3, INK); fb.rect(X + 1, G - y, w - 2, 1, 0xe0a868); });
+  const run = (off: number) => (q: number): [number, number] => { q -= off; for (let i = L.length - 1; i > 0; i--) { const [a, x, y] = L[i - 1], [b, X, Y] = L[i]; if (q >= a && q < b) { const k = (q - a) / (b - a); return [x + (X - x) * k - off * 1.5, y + (Y - y) * k + (Y || y ? Math.sin(k * Math.PI) * 8 : 0)]; } } return q >= 164 ? [298 - off * 1.5, 100] : [go(q, -20, 20, 150, 214) - off * 1.5, 0]; };
+  if (t < 300) {
+    twin(fb, 0, t, run(0), G, 0, hats, t > 190 ? { glad: false } : {}, t > 190 ? -1 : 0);
+    const d = t - 184; if (d < 0) twin(fb, 1, t, run(8), G, 1, hats); else { const y = Math.max(0, 100 - Math.max(0, d - 14) ** 2 * 0.035), on = y > 0; figure(fb, t, 1, Math.round(286 - Math.min(d, 68) * 0.5), Math.round(G - y), { move: on ? "down" : "sit", blink: !on, mem: 0 }, on ? Math.floor(t / 6) % 2 === 0 : true); }
+    if (broke && t < 230) for (let i = 0; i < 8; i++) { const e = t - 184; fb.rect(286 + i * 2 - 4 + Math.round(e * (hash(i, 2) - 0.5) * 0.7), Math.round(G - 100 + e * e * 0.04 + e * hash(i, 1) * 0.4), 3, 2, 0xe0a868); }
+    if (t >= 252 && t < 268) for (let i = 0; i < 6; i++) fb.rect(252 + (i < 3 ? -1 : 1) * (4 + (t - 252) * (0.4 + (i % 3) * 0.2)), G - 2 - (i % 3), 2, 2, 0xe8c8b0, 1 - (t - 252) / 16);
     return;
   }
-  // orange wakes: a head full of nobody. Then: whatever blue does
-  const b = (q: number): [number, number] => [q < 330 ? go(q, 276, 312, 300, 214) : q < 400 ? 214 : q < 420 ? go(q, 400, 420, 214, 196) : q < 480 ? 196 : q < 500 ? go(q, 480, 500, 196, 214) : q < 560 ? 214 : go(q, 560, 630, 214, 310), hop(q, 430) + hop(q, 510)];
-  const o = (q: number): [number, number] => [b(q)[0] + (q < 400 ? 250 - b(q)[0] : 36), hop(q, 430) + hop(q, 510)]; const up = t > 372;
-  twin(fb, 0, t, b, G, 0, hats, t < 372 && t > 312 ? { arm: Math.floor(t / 40) % 2 ? "wave" : "none" } : {}, t < 400 && t > 312 ? 1 : 0); twin(fb, 1, t, o, G, 0, hats, up ? {} : { move: "sit", blink: t < 300 }, t < 400 ? -1 : 0);
-  if (t > 316 && t < 400) thought(fb, 256, 150, Math.min(1, (t - 316) / 10, (400 - t) / 8), () => 0);
+  const b = (q: number): [number, number] => [q < 332 ? go(q, 300, 328, 306, 280) : q < 470 ? 280 : q < 492 ? go(q, 470, 492, 280, 298) : q < 512 ? 298 : q < 534 ? go(q, 512, 534, 298, 280) : q < 700 ? 280 : go(q, 700, 760, 280, 317), hop(q, 552) + hop(q, 584)];
+  const o = (q: number): [number, number] => [q < 700 ? 252 + b(q)[0] - 280 + (q < 470 ? 280 - b(q)[0] : 0) : go(q, 700, 770, 252, 312), hop(q, 552) + hop(q, 584)];
+  if (t < 762) twin(fb, 0, t, b, G, 0, hats, t > 344 && t < 392 ? { arm: "wave" } : {}, t > 332 && t < 470 || t > 540 && t < 700 ? -1 : 0); if (t < 772) twin(fb, 1, t, o, G, 0, hats, t < 404 ? { move: "sit", blink: t < 330 } : {}, t < 470 || t > 540 && t < 700 ? 1 : 0);
+  bub(fb, 256, 156, rise(t, 400, 462), ["blue", "?"]); bub(fb, 280, 156, rise(t, 622, 694), ["mum", "dad", "dog"]);
 }
-/** One of the family comes back. The part they play in it alone gets longer from floor to floor. */
+/** A place reminds orange of somebody: the same room, long ago. Each one is a different thing they used to do. */
 function floor(fb: Fb, n: number, t: number, hats: number[]) {
-  fb.copy(room(n)); const k = Math.max(0, Math.min(1, (t - 176) / 24)), known = (i: number) => i < n ? 1 : i === n ? k : 0, mem = (n + k) / 5; picture(fb, VW / 2, 60, known);
-  const lead = n * 5, b = (q: number): [number, number] => [q < 90 ? go(q, 10, 74, 60, 150) : go(q, 276 + lead, 330 + lead, 150, 240), hop(q, 252 + lead)], o = (q: number): [number, number] => [q < 90 ? go(q, 10, 74, 100, 190) : go(q, 276, 330, 190, 290 + n * 6), hop(q, 236) + (n === 4 ? hop(q, 262) : 0)];
-  twin(fb, 0, t, b, FOOT, 0, hats, {}, t > 90 && t < 276 ? 1 : 0); twin(fb, 1, t, o, FOOT, mem, hats, { glad: k > 0 }, t > 90 && t < 150 ? 1 : 0);
-  if (t > 100) thought(fb, o(t)[0] + 6, FOOT - 34, Math.min(1, (t - 100) / 10, Math.max(0, (300 - t) / 8)), known, n);
+  fb.copy(room(n)); const F = FOOT, S = 74, E = 300, X = VW / 2;
+  if (t >= S && t < E) { memory(fb, n, t - S, F); const c = new Fb(VW, VH); c.copy(fb); near(c, X, 136); for (let y = 0; y < VH; y++) for (let x = 0; x < VW; x++) { const p = c.p[y * VW + x], g = ((p >> 16) * 0.3 + ((p >> 8) & 255) * 0.59 + (p & 255) * 0.11) / 255, d = Math.max(Math.abs(x - 192) - 178, Math.abs(y - 108) - 94), w = d > 0 ? Math.min(1, d / 10) : 0; fb.p[y * VW + x] = mix(mix(p, mix(0x4a2c20, 0xffeec8, Math.min(1, g * 1.25)), 0.42), 0xfff0d0, Math.round(w * 4) / 4); } const f = Math.min(t - S, E - t); if (f < 8) fb.rect(0, 0, VW, VH, 0xfff0d0, 1 - f / 8); return; }
+  const k = Math.max(0, Math.min(1, (t - E - 20) / 18)), known = (i: number) => i < n ? 1 : i === n ? k : 0, mem = (n + k) / 5, late = Math.max(0, 14 - n * 3);
+  const o = (q: number): [number, number] => [q < E ? go(q, 6, 66, 90, 192) : go(q, E + 92, E + 150, 192, 330), hop(q, E + 44) + (n > 2 ? hop(q, E + 68, 18, 9) : 0)], b = (q: number): [number, number] => [q < E ? go(q, 6, 66, 62, 164) : go(q, E + 92 + late, E + 150 + late, 164, 300), hop(q, E + 44 + 16)];
+  twin(fb, 0, t, b, F, 0, hats, {}, t < E + 92 ? 1 : 0); twin(fb, 1, t, o, F, mem, hats, { glad: k > 0 }, t < E + 92 ? 1 : 0); if (t >= E) { thought(fb, 198, F - 34, Math.min(1, (t - E) / 8, (E + 92 - t) / 8), known, n); if (t < E + 92) near(fb, 192, 136); }
 }
+const kid = (fb: Fb, who: 0 | 1, t: number, at: (t: number) => [number, number], F: number, o: Partial<Pose> = {}, face = 0) => twin(fb, who, t, at, F, 1, [0, 0], { glad: true, ...o }, face);
+/** What they remember. t from 0 to 226. */
+function memory(fb: Fb, n: number, t: number, F: number) {
+  if (n === 0) {   // the inn: the biscuit tin is too high for one of them
+    fb.rect(206, F - 46, 40, 3, INK); fb.rect(207, F - 46, 38, 1, 0xe0a868); const got = t > 150; if (!got) { fb.rect(218, F - 56, 12, 10, INK); fb.rect(219, F - 55, 10, 8, 0xd86050); fb.rect(219, F - 55, 10, 2, 0xffd890); }
+    const o = (q: number): [number, number] => q < 60 ? [q < 34 ? go(q, 0, 34, 170, 196) : 196, hop(q, 38, 18, 14)] : q < 84 ? [go(q, 60, 84, 196, 218), 14 * Math.min(1, (q - 60) / 24) + hop(q, 60, 24, 14)] : q < 176 ? [218, 14 + hop(q, 128, 26, 18)] : [go(q, 176, 192, 218, 238), Math.max(0, 14 - (q - 176) * 0.9)];
+    kid(fb, 0, t, q => [go(q, 0, 40, 200, 218), 0], F, {}, 1); kid(fb, 1, t, o, F, {}, 1); if (got) { const [x, h] = o(t), y = F - h - 25; fb.rect(x - 1, y, 12, 10, INK); fb.rect(x, y + 1, 10, 8, 0xd86050); fb.rect(x, y + 1, 10, 2, 0xffd890); }
+  } else if (n === 1) {   // the theatre: orange on the stage, mum the only one there, and she claps
+    fb.rect(150, F - 12, 54, 12, INK); fb.rect(151, F - 12, 52, 2, 0xe0a868); fb.rect(151, F - 9, 52, 9, 0x8a4a40); const clap = t > 110; kid(fb, 1, t, q => [go(q, 0, 50, 154, 178), 12 + hop(q, 60, 24, 14) + hop(q, 88, 24, 18)], F, t > 120 && t < 160 ? { move: "crouch" } : {}, 1);
+    grown(fb, "mum", 236, F, t, { up: clap && Math.floor(t / 7) % 2 === 0, hop: clap ? Math.abs(Math.sin(t / 9)) * 3 : 0, flip: true }); if (clap) for (let i = 0; i < 5; i++) { const q = (t - 110 + i * 19) % 90; heart(fb, 226 - q * 0.35 + i * 3, F - 26 - q * 0.45); }
+  } else if (n === 2) {   // the clock: dad lifts them up to it
+    const up = (q: number) => 25 * ease((q - 70) / 40); fb.disc(212, F - 62, 15, INK); fb.disc(212, F - 62, 13, 0xf4e8c8); const a = t > 124 ? (t - 124) / 12 : 0; fb.line(212, F - 62, Math.round(212 + Math.sin(a) * 10), Math.round(F - 62 - Math.cos(a) * 10), INK); fb.line(212, F - 62, Math.round(212 + Math.sin(a / 6 + 2) * 6), Math.round(F - 62 - Math.cos(a / 6 + 2) * 6), INK);
+    grown(fb, "dad", go(t, 0, 50, 250, 200), F, t, { up: t > 66, flip: t < 54 }); kid(fb, 1, t, q => [q < 70 ? go(q, 20, 56, 160, 182) : 182 + 13 * ease((q - 70) / 14), up(q) + (q > 124 ? Math.abs(Math.sin((q - 124) / 10)) * 3 : 0)], F, {}, 1);
+  } else if (n === 3) {   // the terrace: the dog has the hat
+    const x = (q: number) => 192 + Math.sin(q / 18) * 62, dir = Math.cos(t / 18) > 0; dog(fb, x(t), F, t, { run: true, flip: !dir, hop: Math.abs(Math.sin(t / 5)) * 2 }); const hx = x(t) + (dir ? 11 : -13), hy = F - 7; fb.rect(hx - 1, hy - 1, 7, 5, INK); fb.rect(hx, hy, 5, 3, 0xe05050);
+    kid(fb, 1, t, q => [x(q - 11) - 5, Math.abs(Math.sin(q / 14)) * 4], F, {}, 0); kid(fb, 0, t, q => [x(q - 22) - 5, 0], F);
+  } else {   // the mirrors: that is me
+    fb.rect(206, F - 40, 32, 40, 0xc8a060); fb.rect(208, F - 38, 28, 38, 0x9fb0e0); fb.rect(208, F - 38, 28, 3, 0xd8e4ff); const k = Math.min(1, Math.max(0, (t - 70) / 40)), at = (q: number): [number, number] => [go(q, 0, 50, 150, 184), hop(q, 124) + hop(q, 156) + hop(q, 188)], [x, h] = at(t), r = new Fb(VW, VH);
+    figure(r, t, 1, Math.round(406 - x), Math.round(F - h), { glad: t > 110, mem: 1, move: h > 0 ? "up" : t < 50 ? "walk" : "stand", step: Math.floor(t / 4) % 8 }, true); for (let y = F - 38; y < F; y++) for (let c = 208; c < 236; c++) { const v = r.p[y * VW + c]; if (v >= 0) fb.p[y * VW + c] = mix(0x8088a8, v, 0.15 + 0.75 * k); }
+    kid(fb, 1, t, at, F, { glad: t > 110, mem: 0.4 + 0.6 * k }, 1);
+  }
+}
+function heart(fb: Fb, x: number, y: number) { x = Math.round(x); y = Math.round(y); fb.rect(x - 2, y - 1, 2, 2, 0xff8a90); fb.rect(x + 1, y - 1, 2, 2, 0xff8a90); fb.rect(x - 2, y, 5, 2, 0xff8a90); fb.rect(x - 1, y + 2, 3, 1, 0xff8a90); fb.set(x, y + 3, 0xff8a90); }
 /** The roof. The family is there; orange goes first, and blue does what orange does. */
 function end(fb: Fb, t: number, hats: number[]) {
   fb.copy(room(5)); const all = t > 556, h = (d: number) => all && t < 690 ? Math.abs(Math.sin((t - 556 + d) / 11)) * 7 : 0, F = FOOT;
-  grown(fb, "dad", go(t, 420, 470, 316, 300), F, t, { hop: h(3), up: t > 200, flip: true }); grown(fb, "mum", go(t, 420, 470, 290, 276), F, t, { hop: h(9), up: t > 200, flip: true }); dog(fb, t < 330 ? 262 : go(t, 330, 380, 262, 236), F, t, { hop: h(5), run: t > 330 && t < 380, flip: true });
-  const o = (q: number): [number, number] => [q < 120 ? go(q, 10, 80, 40, 112) : q < 290 ? go(q, 220, 284, 112, 170) : go(q, 400, 450, 170, 214), hop(q, 300) + (q > 556 && q < 690 ? Math.abs(Math.sin((q - 556) / 11)) * 9 : 0)], b = (q: number): [number, number] => { const [x, y] = o(q - 60); return [q < 120 ? go(q, 10, 80, 12, 84) : x - 28, q > 556 ? o(q + 6)[1] : y]; };
+  grown(fb, "dad", go(t, 420, 470, 316, 300), F, t, { hop: h(3), up: t > 200, flip: true }); grown(fb, "mum", go(t, 420, 470, 290, 276), F, t, { hop: h(9), up: t > 200, flip: true }); dog(fb, t < 330 ? 262 : go(t, 330, 380, 262, 246), F, t, { hop: h(5), run: t > 330 && t < 380, flip: true });
+  const o = (q: number): [number, number] => [q < 120 ? go(q, 10, 80, 40, 112) : q < 290 ? go(q, 220, 284, 112, 170) : go(q, 400, 450, 170, 216), hop(q, 300) + (q > 556 && q < 690 ? Math.abs(Math.sin((q - 556) / 11)) * 9 : 0)], b = (q: number): [number, number] => { const [x, y] = o(q - 60); return [q < 120 ? go(q, 10, 80, 12, 84) : x - 28 + go(q, 510, 524, 0, 12), q > 556 ? o(q + 6)[1] : y]; };
   twin(fb, 0, t, b, F, 0, hats, { glad: t > 480 }, t > 120 && t < 280 || t > 520 ? 1 : 0); twin(fb, 1, t, o, F, 1, hats, { glad: t > 300 }, t > 290 && t < 400 ? -1 : t >= 450 ? 1 : 0);
   if (t > 130 && t < 220) thought(fb, 118, F - 34, Math.min(1, (t - 130) / 10, (220 - t) / 8), () => 1);
   if (t > 690) { const k = ease((t - 690) / 30); if (t < 700) fb.rect(0, 0, VW, VH, 0xffffff, 1 - (t - 690) / 10); else { fb.rect(0, 0, VW, VH, INK, 0.55 * k); picture(fb, VW / 2, Math.round(39 + (1 - k) * 40), () => 1, 3); } }
