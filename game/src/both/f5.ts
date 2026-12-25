@@ -20,8 +20,23 @@ export const ROOMS: Level[] = [
     "#^^^^^^^^^>>>>>>>>######",
     "########################",
   ]),
-  // A belt only pulls at feet: walking parts them, jumping keeps them together.
-  L("f5-02", "Hop along", [W, O, O, O, O, "#..Q...........E.......#", "#####<<<<<<<<###########", W, O, O, O, "#..P...........E.......#", "########..#########^^^^#", "########..##############"]),
+  // Blue parks on the button (the shut gate holds blue there) and orange's belt carries orange through. Let go and wait: with right held orange runs on into the spikes. Then one jump: orange over the spikes, blue through the gate orange has opened.
+  L("f5-02", "Room service", [
+    "########################",
+    "#...........A..........#",
+    "#...........A..........#",
+    "#...........A..........#",
+    "#.......Q...A..........#",
+    "#...........A...b^^...E#",
+    "####>>>>>>>>>>>>########",
+    "########################",
+    "#.........B............#",
+    "#.........B............#",
+    "#.........B............#",
+    "#.P......aB...........E#",
+    "########################",
+    "########################",
+  ]),
   // Boards hold for half a second: close up at the wall first. The low ceiling stops anyone jumping across.
   L("f5-03", "Stick together", [W, W, W, W, W, W, "####.....#####...#######", "####Q...P.......E#######", "#########cccc###########", ...Array(5).fill("#########....###########")]),
   // Too far apart to share the boards: one jump has to serve blue's gap and the hole blue left for orange.
@@ -45,23 +60,23 @@ export const ROOMS: Level[] = [
   ]),
   // Ice, safely: let go together, stop apart.
   L("f5-06", "Let go", [W, O, "#............*.........#", O, O, "#..Q...........E.......#", "#######__________^^^^^^#", W, O, O, O, "#..P........E..........#", "##############^^^^^^^^^#", W]),
-  // Let go early and blue slides on to the button; that lifts orange, and orange holds the gate for blue. Too far: come back and try again. Star: lean out from the top of the lift.
+  // Changed: orange waits in a shaft, so blue can slide back and try again without losing orange, and the button works on for 0.3 s. Holding right still fails. Star: from the top of the lift, left along the shelf.
   L("f5-07", "Curling", [
     "########################",
     "#......................#",
-    "#......*...............#",
-    "#...........bbbbbb....E#",
-    "#.........##############",
-    "#.........##############",
-    "#.........##############",
-    "#..Q......##############",
+    "#......................#",
+    "#..*........bbbbbb....E#",
+    "#######..###############",
+    "#######..###############",
+    "#######..###############",
+    "#######Q.###############",
     "########################",
     "#...............B......#",
     "#...............B......#",
     "#..P.......aa...B.....E#",
     "#######___________######",
     "########################",
-  ], { plats: [{ x: 7, y: 7.8125, w: 3, dx: 0, dy: -3.8125, period: 120, sig: "a" }] }),
+  ], { plats: [{ x: 7, y: 7.8125, w: 2, dx: 0, dy: -3.8125, period: 110, sig: "a"}], linger: 18}),
   // Now falling is the way, but only for the one who can stand on amber.
   L("f5-08", "Trapdoor", [W, W, "#...............o.######", "#...............o.######", "#.Q.#P..........o.E#####", "########ccccc###########", ...Array(5).fill("#..............#########"), "#.............E#########", "#oooooooooooooo#########", "#..............#########"]),
   // Orange bangs its head on the lid until blue breaks it. Under the solid edge nobody gets out: a tap left, then right. The lid stays gone (gap). Star: fly out to the left first.
@@ -81,21 +96,36 @@ export const ROOMS: Level[] = [
     "########################",
     "########################",
   ], { gap: 3000 }),
-  // Blue may rest only between the boards; orange needs that rest.
-  L("f5-10", "Rest stop", [W, W, W, W, W, "#############...QE######", "#############^>>>#######", W, W, W, W, "#######E......P#########", "########cc##cc##########", "########..##..##########"]),
+  // Blue saws through the wooden wall by standing on it and sinks with it; that lets orange through. Then orange sinks through the blue glass on to the button that opens blue's gate. Star: orange goes left first, once blue is through.
+  L("f5-10", "Sawdust", [
+    "########################",
+    "#........#.............#",
+    "#........#.............#",
+    "#........#....P........#",
+    "##########c#############",
+    "#.........c.....A......#",
+    "#.Q.......c.....A.....E#",
+    "###############u########",
+    "###############c########",
+    "#......................#",
+    "#......................#",
+    "#..*..................E#",
+    "###############aa#######",
+    "########################",
+  ], { gap: 3000}),
   // Carried apart: each jump over one gap drags the other one back.
   L("f5-11", "Tug of war", [W, W, W, W, W, "##.........##.........##", "##.........##.........##", "##.........##.........##", "##E.......Q##P.......E##", "###<<<<..<<##>>..>>>>###", "#######..######..#######", "#######..######..#######", "#######..######..#######", "#######..######..#######"]),
-  // Boomerang twice: blue's belt opens the gate for orange, orange falls through the boards and its belt opens the gate for blue. Hands off brings orange home. Star: let blue in first; the shut gate keeps blue off the spikes while orange runs right.
+  // Changed: one belt tile and one step shorter, less waiting.
   L("f5-12", "All at once", [
     "########################",
-    "####......A............#",
-    "####......A............#",
-    "####......A...Q........#",
-    "####cc#####_______######",
-    "####...................#",
-    "####...................#",
-    "####.....Eb.........*..#",
-    "####>>>>>>##############",
+    "#####.....A............#",
+    "#####.....A............#",
+    "#####.....A..Q.........#",
+    "#####cc###______########",
+    "#####..................#",
+    "#####..................#",
+    "#####....Eb.........*..#",
+    "#####>>>>>##############",
     "#......B...............#",
     "#......B...............#",
     "#E.....B........P.a....#",

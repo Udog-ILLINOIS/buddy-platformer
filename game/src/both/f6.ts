@@ -4,7 +4,7 @@
 import type { Level } from "../sim.ts";
 const L = (id: string, name: string, map: string[], o: Partial<Level> = {}): Level => ({ id, name, zone: 5, duo: "same", map, ...o });
 export const ROOMS: Level[] = [
-  // Teaches the head: hold right and orange drops onto blue against the wall. The low corridor stops orange from jumping off its ledge; the amber post keeps the lower door for blue; the pocket holds orange while blue walks home.
+  // Star added: orange runs back over the roof before dropping into the pocket.
   L("f6-01", "Shoulders", [
     "########################",
     "#......................#",
@@ -12,7 +12,7 @@ export const ROOMS: Level[] = [
     "#......................#",
     "#......................#",
     "#......................#",
-    "#......................#",
+    "#..*...................#",
     "#......................#",
     "###############........#",
     "#..Q............##E.####",
@@ -21,14 +21,14 @@ export const ROOMS: Level[] = [
     "########################",
     "########################",
   ]),
-  // The blue slab stops blue's jump, not orange's, so orange can jump onto blue. The slab is also blue's step up, and going up it at once is the tempting mistake: orange is left below.
-  L("f6-02", "Hard Hat", [
+  // Star added: a leap back down over the yard, and up again.
+  L("f6-02", "Hard hat", [
     "########################",
     "#......................#",
     "#......................#",
     "#......................#",
     "#......................#",
-    "#......................#",
+    "#..........*...........#",
     "#......................#",
     "#......................#",
     "#.....................E#",
@@ -55,8 +55,8 @@ export const ROOMS: Level[] = [
     "#######uuuuuuuuuu#######",
     "#######..........#######",
   ]),
-  // The gap is too wide to jump, but the other's head is in it. Jump too early and nobody is under you yet.
-  L("f6-04", "Soft Landing", [
+  // Orange in the glass case is blue's stepping stone over the gap; the gate behind stops blue on orange's head. Blue's button then opens the case and lays the bridge.
+  L("f6-04", "Mind the twin", [
     "########################",
     "#......................#",
     "#......................#",
@@ -64,39 +64,39 @@ export const ROOMS: Level[] = [
     "#......................#",
     "#......................#",
     "#......................#",
-    "#......................#",
-    "#....................P.#",
-    "#########......#########",
-    "#########......#########",
-    "#########E....Q#########",
-    "#########oooooo#########",
-    "#########......#########",
+    "#...........A..........#",
+    "#.P.......ooA..........#",
+    "########..oQA.....E...a#",
+    "########...o111#########",
+    "########.......#########",
+    "########.......#########",
+    "########.......#########",
   ]),
-  // The amber row scrapes orange off the ferry unless it rides on blue's head, and any step throws the rider off: hands off, then jump at the wall.
-  L("f6-05", "Piggyback", [
+  // Blue can't stop bouncing: a lift for orange. Hold right, jump near the top. Up there orange opens the shaft for blue. If they change places it works the same. Star: jump left from the top.
+  L("f6-05", "Pogo", [
+    "########################",
+    "#......................#",
+    "#......*...............#",
+    "#..................E..a#",
+    "#..........#############",
+    "#..........#############",
+    "#..........#############",
+    "#..Q.......A...........#",
+    "##########.A...........#",
+    "##########.A...........#",
+    "##########PA...........#",
+    "##########SA.......E...#",
+    "########################",
+    "########################",
+  ]),
+  // Star added: a jump at the end of the ferry ride, while it is already going back.
+  L("f6-06", "You first", [
     "########################",
     "#......................#",
     "#......................#",
     "#......................#",
     "#......................#",
-    "#......................#",
-    "#...########...........#",
-    "#...########.*.........#",
-    "#...########..........E#",
-    "#...########...#########",
-    "#.Q............#########",
-    "#.P.oooooooo...o......E#",
-    "#..............#########",
-    "#..............#########",
-  ], { plats: [{ x: 1, y: 11.8125, w: 3, dx: 11, dy: 0, period: 240 }] }),
-  // Each one's button moves the other's ferry. Three short walks with a rest in between.
-  L("f6-06", "You First", [
-    "########################",
-    "#......................#",
-    "#......................#",
-    "#......................#",
-    "#......................#",
-    "#......................#",
+    "#...............*......#",
     "#......................#",
     "#..Q...aa.............E#",
     "#########..........#####",
@@ -105,12 +105,12 @@ export const ROOMS: Level[] = [
     "#..P..............bb..E#",
     "#####...........########",
     "#####...........########",
-  ], { plats: [{ x: 5, y: 12, w: 4, dx: 7, dy: 0, period: 180, sig: "a" }, { x: 9, y: 8, w: 4, dx: 6, dy: 0, period: 180, sig: "b" }] }),
-  // The boards break, the spring throws both, and the one on top can jump again from the other's head in mid air: higher than anything else in the game. Jump too early and you go through the glass floor.
+  ], { plats: [{ x: 5, y: 12, w: 4, dx: 7, dy: 0, period: 180, sig: "a"}, { x: 9, y: 8, w: 4, dx: 6, dy: 0, period: 180, sig: "b"}]}),
+  // Star added: straight up first, fall back, and ride the rocket again.
   L("f6-07", "Rocket", [
     "########################",
     "#......................#",
-    "#......................#",
+    "#........*.............#",
     "#.....................E#",
     "#...........############",
     "#...........############",
@@ -124,7 +124,7 @@ export const ROOMS: Level[] = [
     "#.......###............#",
   ]),
   // Blue lifts orange up the wall; orange's button then blows blue over it. The pocket holds orange on the button while blue moves.
-  L("f6-08", "Your Turn", [
+  L("f6-08", "Thank you", [
     "########################",
     "#......................#",
     "#......................#",
@@ -141,7 +141,7 @@ export const ROOMS: Level[] = [
     "########################",
   ]),
   // The catch again, but on ice: the catcher slides on with the other on its head, hands off, up to the wall.
-  L("f6-09", "Cold Catch", [
+  L("f6-09", "Cold catch", [
     "########################",
     "#......................#",
     "#.........###P###......#",
@@ -174,10 +174,10 @@ export const ROOMS: Level[] = [
     "########################",
     "########################",
   ]),
-  // Everything from below as a relay race: one runs while the other waits at a gate, and each opens the other's.
+  // Star added: off the spring to the left, then on to the spring again.
   L("f6-11", "Relay", [
     "########################",
-    "#...#..................#",
+    "#...#.....*............#",
     "#...#............b....E#",
     "#...A........###########",
     "#...A........###########",

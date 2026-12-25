@@ -32,6 +32,6 @@ for name in ("ROUTES", "STARS"):
     g = lambda s: dict(re.findall(r'"(f\d-\d\d)": "([^"]*)"', re.search(name + r'[^{]*\{(.*?)\}', s, re.S).group(1))) if re.search(name + r'[^{]*\{', s) else {}
     old, add = g(r), g(src)
     for id in new:
-        if not only or id in only: old.pop(id, None); old.update({id: add[id]} if id in add else {})
+        if (not only or id in only) and id in add: old[id] = add[id]   # a room without a new way keeps the old one; ways.ts says so if that no longer arrives
     r = re.sub(r'(export const ' + name + r'[^{]*\{).*?\}', lambda m: m.group(1) + '\n' + ''.join(f'  "{k}": "{old[k]}",\n' for k in sorted(old)) + '}', r, flags=re.S)
 open("src/both/routes.ts", 'w').write(r); print(n, "rooms put in")
