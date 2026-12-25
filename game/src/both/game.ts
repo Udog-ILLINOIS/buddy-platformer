@@ -9,10 +9,11 @@ import { ALL, FLOORS, HAS_STAR, open, par, starsOf, total } from "./book.ts";
 import { WAYS } from "./ways.ts";
 import { HATS, hat } from "./hats.ts";
 import type { Save } from "./save.ts";
+import { draw as drawTale, LENGTH, CUES, type Part } from "./tale.ts";
 
 export const UP = 1 << 10, OK = 1 << 11, BACK = 1 << 12, AGAIN = 1 << 13, PAUSE = 1 << 14, SHOW = 1 << 15;
 export interface Host { save(s: Save): void; sfx(k: string, who?: number, pan?: number, vol?: number, rate?: number): void; volumes(m: number, e: number): void; fullscreen(): void }
-export type Screen = "title" | "play" | "pause" | "rooms" | "hats" | "settings";
+export type Screen = "title" | "play" | "pause" | "rooms" | "hats" | "settings" | "tale";
 const FALL = 22, OUT = 34, SWAP = 16;   // frames: from a fall to the next try; into the doors; from one room to the next
 const K: Record<string, number> = { ".": 0, L: LEFT, R: RIGHT, J: JUMP, LJ: LEFT | JUMP, RJ: RIGHT | JUMP };
 export const unpack = (s: string): number[] => s.split(" ").filter(Boolean).flatMap(p => { const m = p.match(/^([.LRJ]+)(\d+)$/)!; return Array(+m[2]).fill(K[m[1]]); });
@@ -29,6 +30,11 @@ export class Game {
     this.save = save; this.host = host; this.first = !Object.keys(save.done).length;   // somebody new starts in the first room at once: the title is on its wall
     this.screen = this.first ? "play" : "title"; this.enter(ALL.find(l => l.id === save.at) ?? ALL[0], false);
   }
+  /** A part of the story, a few seconds long; any key ends it. Then: on with the game. */
+  tale: { p: Part; t: number; then: () => void } | null = null;
+  tell(p: Part, then: () => void) { this.old.copy(this.fb); this.swap = 0; if (!this.save.films.includes(p)) this.save.films.push(p); this.host.save(this.save); this.tale = { p, t: 0, then }; this.screen = "tale"; }
+  /** What is told after this room, if it has not been told yet. */
+  private told(l: Level): Part | null { const f = FLOORS[l.zone].rooms, p: Part | null = l === ALL[2] ? "fall" : l === f[f.length - 1] ? (l.zone === FLOORS.length - 1 ? "end" : `f${l.zone + 1}` as Part) : null; return p && !this.save.films.includes(p) ? p : null; }
   get zone() { return this.level.zone; }
   get two() { return this.save.two; }
 
@@ -75,6 +81,7 @@ export class Game {
   tick(k: number, k2 = -1) {
     this.t++; const press = k & ~this.prev; this.prev = k; if (this.hatT) this.hatT--;
     if (this.swap) { this.swap--; if (this.swap > SWAP / 2) return; }
+    if (this.screen === "tale") { const q = this.tale!; q.t++; for (const c of CUES[q.p]) if (c.at === q.t) this.host.sfx(c.k, c.who, 0, 0.8); if (q.t >= LENGTH[q.p] || (q.t > 20 && press)) { this.tale = null; this.screen = "play"; q.then(); } return; }
     if (this.screen === "play") return this.play(k, press, this.save.two ? k2 : -1);
     const it = this.items(), blip = () => this.host.sfx("tick", 0, 0, 0.5);
     if (press & (BACK | PAUSE)) { if (this.screen !== "title") this.back(); return; }
@@ -98,7 +105,7 @@ export class Game {
     const w = this.world, sc = this.scene;
     if (this.outT) {   // into the doors; the next room comes by itself
       this.outT++; sc.out = Math.min(1, this.outT / OUT); sc.tick(); this.hear();
-      if (this.outT > OUT + 6) { const n = this.next(); sc.out = 0; if (n) this.enter(n); else { this.screen = "rooms"; this.from = "title"; this.sel = this.index(); } } return;
+      if (this.outT > OUT + 6) { const n = this.next(), p = this.told(this.level), on = () => { sc.out = 0; if (n) this.enter(n); else { this.screen = "title"; this.sel = 0; } }; if (p) this.tell(p, on); else on(); } return;
     }
     if (press & AGAIN) { this.restart(); return; }
     if (press & SHOW) { this.show(); return; }
@@ -125,6 +132,7 @@ export class Game {
     switch (this.screen) {
       case "play": case "pause": this.drawPlay(); break;
       case "title": this.drawTitle(); break;
+      case "tale": drawTale(fb, this.tale!.p, this.tale!.t, this.save.hat); break;
       case "rooms": this.drawRooms(); break;
       case "hats": this.drawHats(); break;
       case "settings": if (this.from === "pause") this.drawPlay(); else { drawTower(fb, this.t); fb.rect(0, 0, VW, VH, INK, 0.45); } break;
