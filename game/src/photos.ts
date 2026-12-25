@@ -1,5 +1,5 @@
-// The memories: photographs of the twins' family, found in order up the tower. Blue is speaking to orange.
-// (Words and pictures are a first draft, to be replaced by the author's own.)
+// The memories: photographs of the twins' family, found in order up the tower. The words are orange's, written
+// on the back to blue while blue was away, and left on the stairs when no answer came.
 import { Fb, mix } from "./gfx.ts";
 import { hero, HX, HY, type Pose } from "./hero.ts";
 import { LOOKS, paintBack } from "./scene.ts";
@@ -13,13 +13,13 @@ const adult = (f: Fb, x: number, coat: number, hood: number, scarf = -1) => { co
   f.rect(x + 3, 26, 7, 7, mix(hood, K, 0.35)); f.rect(x + 4, 27, 6, 5, 0xf4dcc4); f.rect(x + 5, 28, 1, 2, K); f.rect(x + 8, 28, 1, 2, K); f.rect(x + 6, 31, 2, 1, 0xa84a50); if (scarf >= 0) f.rect(x + 1, 34, 10, 2, scarf); };
 
 export const PHOTOS: Photo[] = [
-  { room: "Come up here", zone: 0, line: "our room at the inn. one blanket for two. you always stole it.", paint: f => { f.rect(9, 9, 20, 26, 0x1a1220); f.rect(10, 10, 18, 24, 0x96603e); f.rect(12, 12, 14, 20, 0x1e2348); f.rect(18, 12, 2, 20, 0x96603e); f.rect(12, 21, 14, 1, 0x96603e); f.disc(23, 16, 2, 0xf4f0ff); f.rect(7, 34, 24, 2, 0x96603e); who(f, 0, 34, { move: "sit", blink: true }); who(f, 1, 52, { move: "sit", blink: true, mem: 1 }, true); f.rect(30, 49, 36, 6, 0x9a4a50); f.rect(30, 49, 36, 1, 0xd08078); } },
-  { room: "Amber", zone: 1, line: "dad's theatre. we played one person, on both sides of the stage at once.", paint: f => { who(f, 0, 14, { arm: "wave" }); who(f, 1, 72, { arm: "wave", mem: 1 }, true); f.disc(20, 40, 14, 0xffe0a0, 0.18); f.disc(77, 40, 14, 0xffe0a0, 0.18); } },
-  { room: "Dress rehearsal", zone: 1, line: "you forgot your line, so i said it for you. nobody could tell which of us it was.", paint: f => { who(f, 1, 34, { look: -1, mem: 1 }); who(f, 0, 52, { glad: true }, true); for (let i = 0; i < 7; i++) { f.disc(6 + i * 14, 64, 5, 0x1a1020); } } },
-  { room: "Up the clock", zone: 2, line: "grandma's clocks. she knew us apart by our footsteps.", paint: f => { adult(f, 14, 0x5a7a68, 0xd8d8e0); who(f, 0, 44); who(f, 1, 62, { move: "walk", step: 1, mem: 1 }); f.disc(72, 18, 11, 0xd8b860); f.disc(72, 18, 9, 0xf4ead8); f.line(72, 18, 72, 11, 0x2c1a28); f.line(72, 18, 77, 20, 0x2c1a28); } },
-  { room: "Kite", zone: 3, line: "the kite. you let go first, to see if i would.", paint: f => { who(f, 0, 22, { arm: "wave" }); who(f, 1, 42, { arm: "wave", glad: true, mem: 1 }); f.line(33, 41, 74, 16, 0xffffff, 0.7); for (let q = 0; q < 7; q++) { f.rect(74 - q, 8 + q, q * 2 + 1, 1, 0xe0605a); f.rect(74 - 6 + q, 15 + q, 13 - q * 2, 1, 0xf0a050); } } },
-  { room: "The copying game", zone: 4, line: "the copying game. whoever laughed first lost. it was always you.", paint: f => { f.rect(47, 10, 2, 44, 0xd8b860); who(f, 0, 30, { arm: "wave" }); who(f, 1, 56, { arm: "wave", glad: true, mem: 1 }, true); } },
-  { room: "One more thing", zone: 5, line: "all of us, the last summer. you wrote on the back: if we get lost, meet me at the top.", paint: f => { adult(f, 12, 0x7a3a52, 0xc8687a, 0xf4e0c8); adult(f, 70, 0x3c5650, 0x6a9a78, 0xd8a860); who(f, 0, 32, { glad: true }); who(f, 1, 52, { glad: true, mem: 1 }, true); } },
+  { room: "Come up here", zone: 0, line: "our room. i keep to my half of the blanket. you don't write back, so i'll leave these here.", paint: f => { f.rect(9, 9, 20, 26, 0x1a1220); f.rect(10, 10, 18, 24, 0x96603e); f.rect(12, 12, 14, 20, 0x1e2348); f.rect(18, 12, 2, 20, 0x96603e); f.rect(12, 21, 14, 1, 0x96603e); f.disc(23, 16, 2, 0xf4f0ff); f.rect(7, 34, 24, 2, 0x96603e); who(f, 0, 34, { move: "sit", blink: true }); who(f, 1, 52, { move: "sit", blink: true, mem: 1 }, true); f.rect(30, 49, 36, 6, 0x9a4a50); f.rect(30, 49, 36, 1, 0xd08078); } },
+  { room: "Amber", zone: 1, line: "dad still lights two spots. i do my half, and wave at the empty one.", paint: f => { who(f, 0, 14, { arm: "wave" }); who(f, 1, 72, { arm: "wave", mem: 1 }, true); f.disc(20, 40, 14, 0xffe0a0, 0.18); f.disc(77, 40, 14, 0xffe0a0, 0.18); } },
+  { room: "Dress rehearsal", zone: 1, line: "i forgot my line tonight. it was very quiet where you used to stand.", paint: f => { who(f, 1, 34, { look: -1, mem: 1 }); who(f, 0, 52, { glad: true }, true); for (let i = 0; i < 7; i++) { f.disc(6 + i * 14, 64, 5, 0x1a1020); } } },
+  { room: "Up the clock", zone: 2, line: "grandma still listens for whose feet are on the stairs. it's always me.", paint: f => { adult(f, 14, 0x5a7a68, 0xd8d8e0); who(f, 0, 44); who(f, 1, 62, { move: "walk", step: 1, mem: 1 }); f.disc(72, 18, 11, 0xd8b860); f.disc(72, 18, 9, 0xf4ead8); f.line(72, 18, 72, 11, 0x2c1a28); f.line(72, 18, 77, 20, 0x2c1a28); } },
+  { room: "Kite", zone: 3, line: "good wind today. nobody to run with it, so i just held the string.", paint: f => { who(f, 0, 22, { arm: "wave" }); who(f, 1, 42, { arm: "wave", glad: true, mem: 1 }); f.line(33, 41, 74, 16, 0xffffff, 0.7); for (let q = 0; q < 7; q++) { f.rect(74 - q, 8 + q, q * 2 + 1, 1, 0xe0605a); f.rect(74 - 6 + q, 15 + q, 13 - q * 2, 1, 0xf0a050); } } },
+  { room: "The copying game", zone: 4, line: "i played it with the mirror. nobody laughed first.", paint: f => { f.rect(47, 10, 2, 44, 0xd8b860); who(f, 0, 30, { arm: "wave" }); who(f, 1, 56, { arm: "wave", glad: true, mem: 1 }, true); } },
+  { room: "One more thing", zone: 5, line: "all four of us. if we get lost, meet me at the top. i light the lamp every night.", paint: f => { adult(f, 12, 0x7a3a52, 0xc8687a, 0xf4e0c8); adult(f, 70, 0x3c5650, 0x6a9a78, 0xd8a860); who(f, 0, 32, { glad: true }); who(f, 1, 52, { glad: true, mem: 1 }, true); } },
 ];
 const cache = new Map<string, Fb>();
 export function photo(room: string): Fb | null {

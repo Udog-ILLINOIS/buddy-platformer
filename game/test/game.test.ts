@@ -5,7 +5,7 @@ import { Game, OK, PAUSE, BACK, HINT, UNDO, type Host } from "../src/game.ts";
 import { ROOMS } from "../src/levels.ts";
 import { read, type Save } from "../src/save.ts";
 import { fresh } from "./taught.ts";
-import { TALK } from "../src/story.ts";
+import { TALK, ALONG } from "../src/story.ts";
 import { PHOTOS } from "../src/photos.ts";
 import { HINTS, COACH, HOW } from "../src/hints.ts";
 import { wrap } from "../src/scene.ts";
@@ -33,7 +33,7 @@ test("start to ending, through the real menus", () => {
   for (let i = 0; i < 320; i++) g.tick(0);
   g.draw(); tap(g, USE);
   for (let i = 0; i < 640; i++) { if (g.film) skipFilm(g); g.tick(0); if (i % 60 === 0) g.draw(); }
-  assert.equal(g.screen, "end"); assert.ok(stored!.finished); assert.deepEqual(cuts, ["intro", "halfway", "ending"]);
+  assert.equal(g.screen, "end"); assert.ok(stored!.finished); assert.deepEqual(cuts, ["intro", "halfway", "night", "ending"]);
   assert.equal(Object.keys(stored!.cleared).length, ROOMS.length);
   tap(g, OK); assert.equal(g.screen, "title");
 });
@@ -168,4 +168,21 @@ test("help that is asked for is really on the screen, however long you have been
     g.draw(); assert.ok(g.said, `${r.name}: the box is empty`); assert.equal(g.said, COACH[r.name](g.w), r.name);
   }
   assert.deepEqual(quiet, []);
+});
+
+test("long floors: the picture follows, a lamp needs both of you, and starting over goes back to it", () => {
+  for (const r of ROOMS.filter(q => q.wide)) {
+    const g = new Game(fresh(), host), log = new Player(r).play(r.solution).log; g.enter(r); let lit = 0, at = 0;
+    for (const k of log) { if (g.out) break; g.tick(k); if (g.w.lit !== lit) { lit = g.w.lit; at = g.w.man.x; } const x = g.w.man.x - g.scene.cam; assert.ok(g.out || x > -2 && x < 384, `${r.name}: you are out of the picture at ${Math.round(g.w.man.x / 16)}`); }
+    assert.ok(g.out, r.name); assert.ok(lit, `${r.name}: no lamp was lit`);
+    g.enter(r); for (const k of log) { g.tick(k); if (g.w.lit) break; } at = g.w.man.x; const n = g.w.tape.length; for (let i = 0; i < 90; i++) g.tick(LEFT); g.restart(); assert.ok(g.w.lit); assert.ok(Math.abs(g.w.man.x - at) < 1, r.name); assert.equal(g.w.tape.length, n); g.draw();
+  }
+  const w = new World(ROOMS.find(r => r.name === "Closing time")!); w.man.x = w.lamps[0].x * 16; for (let i = 0; i < 30; i++) w.step(0); assert.equal(w.lit, 0, "alone it stays dark");
+});
+test("a save from before the long floors keeps everything, under the new numbers", () => {
+  const s = read(JSON.stringify({ rooms: 3, at: "3-4", cleared: { "1-1": 60, "2-6": 50, "3-3": 70 }, few: { "2-6": 1 }, photos: ["Amber"], finished: false })), id = (n: string) => ROOMS.find(r => r.name === n)!.id;
+  assert.equal(s.at, id("Up the clock")); assert.equal(s.cleared[id("Dress rehearsal")], 50); assert.equal(s.cleared[id("The cookie jar")], 70); assert.equal(s.few[id("Dress rehearsal")], 1); assert.deepEqual(s.photos, ["Amber"]);
+});
+test("what they say on the way is really said", () => {
+  for (const [name, spots] of Object.entries(ALONG)) { const r = ROOMS.find(q => q.name === name)!; assert.ok(r.wide, name); const g = new Game(fresh(), host), log = new Player(r).play(r.solution).log, heard = new Set<unknown>(); g.enter(r); for (const k of log) { if (g.out) break; g.tick(k); heard.add(g.lines); } for (const [c, l] of spots) assert.ok(heard.has(l), `${name}, column ${c}`); }
 });

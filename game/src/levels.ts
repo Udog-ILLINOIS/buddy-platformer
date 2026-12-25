@@ -14,12 +14,12 @@ export interface Room extends Level { solution: string; needsBuddy?: boolean; me
 
 /** What every floor was to the two of them, told by blue. (First-draft words, to be replaced by the author's own.) */
 export const ZONES = [
-  { name: "Vacancy", sub: "our parents' inn", tell: ["orange is my twin. they have lost their memory: they don't know me, or themselves.", "we grew up here, in one room with one blanket. so this is where we begin."] },
-  { name: "Rehearsal", sub: "dad's theatre", tell: ["dad put us both on stage as one person. people thought it was magic.", "their feet still know the steps. they just don't know why."] },
-  { name: "Again", sub: "grandma's clocks", tell: ["grandma looked after us while the inn was full. she could tell us apart by our footsteps.", "today they asked me her name."] },
-  { name: "Thin Air", sub: "the roof with the kite", tell: ["our red kite. one of us ran, the other one held on.", "just now they let it go, the way they always did. nobody told them to."] },
-  { name: "Looking Glass", sub: "where we played the copying game", tell: ["i wave, you wave. whoever laughs first has lost.", "they laughed first. they always did. i had missed it so much."] },
-  { name: "The Top", sub: "where we said we would meet", tell: ["the last summer, all four of us were up here. they wrote on the photo:", "if we get lost, meet me at the top. now they are the one who knows the way."] },
+  { name: "Vacancy", sub: "our parents' inn", tell: ["my twin fell, and lost their memory. they don't know me. they don't know themselves.", "so we begin where we began: one room, one blanket. there is one thing i haven't told them."] },
+  { name: "Rehearsal", sub: "dad's theatre", tell: ["dad put us on stage as one person. people thought it was magic.", "the trick only works while there are two of you."] },
+  { name: "Again", sub: "grandma's clocks", tell: ["grandma's hands got too old to wind the clocks. they should all have stopped by now.", "somebody has been up here."] },
+  { name: "Thin Air", sub: "the roof with the kite", tell: ["one of us ran with the kite, and the other held the string.", "they let it go just now, and laughed. then they stopped, and looked at me."] },
+  { name: "Looking Glass", sub: "where we played the copying game", tell: ["they know. i went to see the world. i said i would write.", "i let them find it out by themselves. i think that was worse than going."] },
+  { name: "The Top", sub: "where we said we would meet", tell: ["they climbed up here every night to light the lamp, so i could find my way home.", "one night it stayed dark. that was the night i started walking."] },
 ];
 
 const Z1: Room[] = [
@@ -650,7 +650,7 @@ const Z5: Room[] = [
       "#...............#..............................#",
       "#...............A...................l........E.#",
       "#...............A..................##ooooooo####",
-      "#.aa.......m.P..A.l.....m..........##.......####",
+      "#aaa.......m.P..A.l.....m..........##.......####",
       "####oooooo##########..#####........##.......####",
       "####......##########..#####........##.......####",
       "####......##########..#####........##.......####",

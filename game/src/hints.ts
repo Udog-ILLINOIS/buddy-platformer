@@ -510,7 +510,7 @@ export function cue(w: World, roof: boolean): string {
   if (roof || w.dead) return "";
   if (w.mode === "watch") return w.rec.some(k => k) ? "showing them...   [watch] stop   [go] stop, and they start" : "showing them: now move   or [watch] again: just come here";
   if (w.mode === "go") return w.own ? "your twin is showing the way   [go] stop" : "your twin does the moves you showed   [go] stop";
-  if (w.man.ground && w.robeAt(w.man)) return "[down] through the wardrobe   [watch] show your twin" + (w.tape.length ? "   [go]" : "");
+  if (w.man.ground && w.robeAt(w.man)) return "[down] through the wardrobe   [watch] show your twin";
   if (w.own) return "[go] your twin shows the way   [watch] show new moves";
   return (w.tape.length ? "[go] your twin does your moves   [watch] show new moves" : "[watch] show your twin");
 }

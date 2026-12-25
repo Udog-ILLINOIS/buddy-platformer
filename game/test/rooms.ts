@@ -13,7 +13,7 @@ export function testZone(zone: number, what: "solutions" | "solo") {
       continue;
     }
     test(`${r.id} ${r.name}`, () => {
-      r.map.forEach((row, i) => assert.equal(row.length, 24, `row ${i} is ${row.length} wide`));
+      r.map.forEach((row, i) => assert.equal(row.length, r.wide ? 48 : 24, `row ${i} is ${row.length} wide`));
       assert.equal(r.map.length, 14, "rows");
       const p = new Player(r).play(r.solution);
       if (!r.roof) assert.ok(p.w.done, `not out: ${p.where()}`);

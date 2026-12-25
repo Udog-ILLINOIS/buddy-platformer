@@ -1,6 +1,6 @@
 // The places in the films. Built once per shot from simple solids; surfaces are painted from their place in the world.
 import { mix, hash, bayer, type Col, type Fb } from "../gfx.ts";
-import { R3, move, mul, turn, v, type V, type Mat, type Look3, type M } from "./r3.ts";
+import { R3, at, move, mul, turn, v, type V, type Mat, type Look3, type M } from "./r3.ts";
 
 const seam = (q: number, w: number) => Math.abs(q - Math.round(q)) < w;
 export const planks = (c: Col, along: "x" | "z", w = 0.34): Mat => ({ c, group: 90, line: false, dither: 0.1, tex: p => { const a = along === "x" ? p[2] : p[0], b = along === "x" ? p[0] : p[2], row = Math.floor(a / w), off = hash(row, 3) * 2; return seam(a / w, 0.035) || seam((b + off) / 1.9, 0.008) ? mix(c, 0x120a14, 0.42) : mix(c, hash(row, Math.floor((b + off) / 1.9)) > 0.5 ? 0xffffff : 0x000000, 0.05); } });
@@ -42,6 +42,9 @@ export function candle(r: R3, p: V) { r.lathe(move(p), [[0.09, 0], [0.09, 0.02],
 export function flame(r: R3, p: V, t: number, k = 1) { const f = 1 + 0.18 * Math.sin(t * 17) + 0.1 * Math.sin(t * 29 + 1); r.ball(move(v.add(p, [0.004 * Math.sin(t * 13), 0.055 * k * f, 0])), [0.028 * k, 0.062 * k * f, 0.028 * k], { c: 0xffd070, glow: true, group: 102, line: false }, 7, false); r.ball(move(v.add(p, [0, 0.035 * k, 0.012 * k])), [0.015 * k, 0.03 * k, 0.018 * k], { c: 0xfff8e0, glow: true, group: 102, line: false }, 6, false); }
 export function fire(r: R3, t: number) { for (let i = 0; i < 5; i++) { const q = (t * 1.5 + i * 0.37) % 1, s = (1 - q) * 0.13 + 0.03; r.ball(move([3.27, 0.22 + q * 0.42, -0.44 + i * 0.12 + 0.03 * Math.sin(t * 9 + i * 2)]), [s * 0.8, s * 1.3, s], { c: q < 0.35 ? 0xffe890 : q < 0.7 ? 0xffa848 : 0xe86038, glow: true, group: 102, line: false }, 7, false); } }
 export function lantern(r: R3, p: V, t: number) { const m = flat(0x5a4a58, 103), sw = Math.sin(t * 5.8) * 0.16, q: M = mul(move(p), turn(0, sw, sw * 0.6)); r.limb(p, v.add(p, [0, -0.07, 0]), 0.012, 0.012, m, 5); r.lathe(mul(q, move([0, -0.3, 0])), [[0.085, 0], [0.09, 0.025], [0.07, 0.03]], m, 10); r.lathe(mul(q, move([0, -0.115, 0])), [[0.075, 0], [0.09, 0.012], [0.02, 0.055]], m, 10); r.ball(mul(q, move([0, -0.2, 0])), [0.062, 0.075, 0.062], { c: 0xffd880, glow: true, group: 103, part: 2 }, 9, false); }
+
+/** Blue's bag: on the back while they travel, on the floor once they have arrived. m: the back it hangs on, or a place. */
+export function bag(r: R3, m: M) { const c = flat(0x9a6844, 104, { part: 1 }), d = flat(0x6a4234, 104, { part: 2 }), g = flat(0xe0b060, 104, { part: 3 }), b = (x: number, y: number, z: number, s: V, q: Mat) => r.box(mul(m, move([x, y, z])), s, q); b(0, 0, 0, [0.18, 0.14, 0.085], c); b(0, 0.09, 0, [0.19, 0.06, 0.095], d); for (const s of [-1, 1]) { b(0, 0.03, s * 0.1, [0.025, 0.03, 0.006], g); } for (const x of [-0.05, 0.05]) r.limb(at(m, [x, 0.15, 0]), at(m, [x * 0.5, 0.2, 0]), 0.012, 0.012, d, 5); r.limb(at(m, [-0.03, 0.2, 0]), at(m, [0.03, 0.2, 0]), 0.014, 0.014, d, 5); }
 
 // ---------------------------------------------------------------- painted far away
 /** The tower, painted: x of its middle, y of its foot, k its size (1 = 160 tall). `lamp` lights the top window. */

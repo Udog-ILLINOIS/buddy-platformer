@@ -1,4 +1,4 @@
-// node tools/film.ts <intro|halfway|ending> [--sheet=N pictures per shot] [--shot=name] [--at=t,t..] [--mp4]
+// node tools/film.ts <intro|halfway|night|ending> [--sheet=N pictures per shot] [--shot=name] [--at=t,t..] [--mp4]
 import { spawn } from "node:child_process";
 import { Film, FW, FH } from "../src/cine/film.ts";
 import { FILMS } from "../src/cine/films.ts";

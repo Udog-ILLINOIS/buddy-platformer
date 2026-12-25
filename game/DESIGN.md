@@ -106,3 +106,16 @@ The endless climb is out of the menu ("maybe remove it for now"); `src/climb.ts`
 - Every room starts and works the same: your twin waits, [watch] shows, [go] sends. Nobody trails or mirrors you by themselves any more (test: "one set of rules"). On the last floor they already know a way when you come in; it can be replaced like any other, and [restart] brings it back. The two rooms where you moved as one were rebuilt around an ordinary mirror: The copying game (go together, they open each door just before you reach it) and Hold on tight (they carry you over amber glass).
 - The look is the earlier one: darker rooms, the sunset title, plain boxes. Kept from the newer one: how the twins move, and sounds.
 - Music: slow felt piano, a soft pad that comes and goes, and 20 to 30 seconds of silence after each piece.
+
+## Long floors, four new things, and what the story is about (2026-12-24, evening)
+
+The author: the story doesn't work, and there should be more rooms with other mechanics, longer and harder ones.
+
+- **Story.** Blue is the one who left. Orange stayed, wrote letters nobody answered, and lit the lamp on top of the tower every night (the words on the photo:
+  "if we get lost, meet me at the top"). A stair broke, orange fell, the lamp stayed dark, and that is why blue came home. Blue hides it; orange works it out
+  on the fourth floor ("you left"), they fall out and make up on the fifth, and on the top they keep the appointment ("you're late." "i know."). The backs of the photos are
+  orange's letters. A new short film, `night`, shows the lamp going out. All words are still a draft for the author.
+- **New things, one room each:** wardrobes (`h`, `g`: in at one, out at the other), belts (`<` `>`), ice (`_`), scales (`pan` in `plats`).
+- **Six long floors,** one at the end of each part (`wide`, 48 columns): three problems in a row that mix what the floor taught. The picture follows you; an arrow shows where your
+  twin is. Lamps (`l`) are lit when both have stood there, and [restart] goes back to the last one. Hints depend on where you are (`LATER`), and so does the talk (`ALONG`).
+- Not known yet: how hard they are for people. The numbers say the timings forgive about 20% either way; nobody has played them.

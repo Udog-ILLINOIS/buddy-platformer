@@ -8,7 +8,7 @@ import { amberEdges, moonlight, drawFirefly, drawHud, drawLanding, drawOver, str
 import { Climb } from "./climb.ts";
 import { ClimbLook } from "./climb-look.ts";
 import { TALK, ROOF, ALONG, type Line } from "./story.ts";
-import { CALLS, HINTS, COACH, hintsAt, STAY, cue, keyed } from "./hints.ts";
+import { CALLS, COACH, hintsAt, STAY, cue, keyed } from "./hints.ts";
 import { Scene, VW, VH, rich, richW, wrap } from "./scene.ts";
 import { GO, WATCH, World, LEFT, RIGHT, JUMP, DOWN, USE } from "./sim.ts";
 import { blank, fresh, type Save, type Note } from "./save.ts";
@@ -97,6 +97,7 @@ export class Game {
     const next = ROOMS[ROOMS.indexOf(this.room) + 1];
     if (!next) return this.finish();
     if (next.zone === 3 && this.room.zone === 2) { this.play("halfway", () => this.enter(next)); return; }
+    if (next.zone === 5 && this.room.zone === 4) { this.play("night", () => this.enter(next)); return; }
     this.enter(next, true);
   }
   film: Film | null = null; private then: () => void = () => {}; skip = 0;
@@ -263,9 +264,9 @@ startClimb(seed = Math.floor(Math.random() * 1e9)) { this.night = null; this.cli
       w.man.wave = 0; if (Math.abs(w.man.x - w.bud.x) > 1) w.man.face = w.bud.x < w.man.x ? -1 : 1; w.ev = w.ev.filter(e => e.t !== "wave"); w.ev.push({ t: "pat", x: w.bud.x + 5, y: w.bud.y, who: 1 }); this.save.pats++;
     }
     for (const e of w.ev) { if (e.t === "here") this.here++; if (e.t === "learned") { this.lessons++; note.lessons++; } if (e.t === "memory" && !this.night) this.shot.room = this.room.name; }
-    if (w.ev.some(e => e.t === "lamp")) { this.camp = w.clone(); this.stuck = 0; this.hint = this.read = 0; this.toast = { t: 170, star: false, s: "a lamp is lit: [restart] goes back to here" }; }
+    if (w.ev.some(e => e.t === "lamp")) { this.camp = w.clone(); this.stuck = 0; this.hint = this.read = 0; this.toast = { t: 170, star: false, s: "a lamp is lit. starting over brings you back here" }; }
     const along = ALONG[this.room.name]; if (along && this.told < along.length && w.man.ground && w.man.x >= along[this.told][0] * 16) { const l = along[this.told++][1]; if (this.save.cleared[this.room.id] === undefined) { this.lines = l; this.talk = { n: 0, t: -10 }; } }
-    if (this.hint && this.hint > this.hints().length) this.hint = 0;
+    if (!this.night && this.hint > this.hints().length) this.hint = 0;
     if (this.room.roof) this.roof(press);
     s.tick(); if (!this.save.settings.shake) s.shake = 0;
     for (const h of s.sounds) if (h.k !== "press" && h.k !== "release" || this.roomTime > 2) this.host.sfx(h.k, h.who, ((h.x - s.cam) / VW) * 1.2 - 0.6, h.vol, h.rate);

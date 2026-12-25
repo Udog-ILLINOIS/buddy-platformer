@@ -24,7 +24,7 @@ const ANSWER = "i'm here", AX = 50, AY = 90;
 export const WRITE = [...ANSWER].map((c, i) => c === " " ? -1 : i * 0.3).filter(q => q >= 0);
 export const photoFront = () => (front ??= makeFront()), photoBack = () => (back ??= makeBack());
 /** The photo in two hands; at `flip` it turns over. */
-export function snapshot(fb: Fb, t: number, o: { flip: number; warm?: number; write?: number; who?: 0 | 1; point?: number }) {
+export function snapshot(fb: Fb, t: number, o: { flip: number; warm?: number; write?: number; who?: 0 | 1; point?: number; by?: 0 | 1 }) {
   const F = photoFront(), B = photoBack(), k = ease((t - o.flip) / 0.55), ang = k * Math.PI, side = o.flip < 0 ? -1 : Math.cos(ang), S = side > 0 ? F : B, w = Math.max(2, Math.round((PW + 14) * Math.abs(side))), H = PH + 14, cx = 192, cy = Math.round(100 + Math.sin(t * 1.3) * 1.3 + Math.sin(t * 3.1) * 0.9 - Math.sin(k * Math.PI) * 9), y0 = cy - H / 2;
   const skew = Math.sin(ang) * 0.09;
   const reach = o.point === undefined ? 0 : ease((t - o.point) / 0.5) * (1 - ease((t - o.point - 1.9) / 0.5)), hold = (behind: boolean) => { for (const s of [-1, 1]) if (!(s > 0 && reach > 0)) holder(fb, cx + s * (w / 2), cy + 30, s, o.warm === undefined, o.who ?? 0, behind, 2.2 * Math.sin(t * 2.6 + s)); }; hold(true);
@@ -38,7 +38,7 @@ export function snapshot(fb: Fb, t: number, o: { flip: number; warm?: number; wr
   }
   hold(false);
   if (reach > 0) mitten(fb, Math.round(cx + 21 - 44 * ease((t - o.point! - 1.0) / 0.4) + (1 - reach) * 120), Math.round(cy + 15 + (1 - reach) * 80 + (reach === 1 ? Math.round(Math.sin(t * 9)) : 0)));
-  if (o.write !== undefined && t >= o.flip + 0.6 && PX) pencil(fb, PX[0], PX[1]);
+  if (o.write !== undefined && t >= o.flip + 0.6 && PX) pencil(fb, PX[0], PX[1], o.by ?? 1);
 }
 let PX: [number, number] | null = null;
 /** A soft shape from tapered capsules [x, y, radius, x, y, radius], with an ink line round the whole and light from the upper left. */
@@ -56,9 +56,9 @@ function holder(fb: Fb, x: number, y: number, s: number, cold: boolean, who: num
   if (behind) { shape(fb, [cap(18, 38, 13, 34, 74, 17), cap(34, 74, 17, 60, 130, 22)], ...w); for (let i = 0; i < 4; i++) shape(fb, [cap(4, -13 + i * 8, 4.6, 9, -9 + i * 8, 5.4)], ...k); shape(fb, [cap(8, 2, 8, 14, 27, 11)], ...k); shape(fb, [cap(9, 34, 4, 26, 28, 4)], ...w); return; }
   shape(fb, [cap(9, 16, 7, 0, 3, 6), cap(0, 3, 6, s > 0 ? -7 : -10, (s > 0 ? -6 : -3) + rub, 5)], ...k); const tx = X(s > 0 ? -7 : -10), ty = y + o + (s > 0 ? -7 : -4) + Math.round(rub); fb.rect(tx - 2, ty - 2, 4, 3, k[2]);
 }
-/** An orange hand with a pencil; (x, y) is the point. */
-function pencil(fb: Fb, x: number, y: number) {
-  const k = skinOf(false, 1), w = coatOf(false, 1); shape(fb, [[x + 40, y + 24, 12, x + 96, y + 62, 16], [x + 96, y + 62, 16, x + 176, y + 140, 24]], ...w); shape(fb, [[x + 22, y + 3, 9, x + 32, y + 15, 11]], ...k); for (const q of [1, 0]) shape(fb, [[x + 13 + q * 3, y + 5 + q * 7, 4.4, x + 24, y + 9 + q * 7, 5.4]], ...k);
+/** A hand with a pencil; (x, y) is the point. */
+function pencil(fb: Fb, x: number, y: number, who: 0 | 1) {
+  const k = skinOf(false, who), w = coatOf(false, who); shape(fb, [[x + 40, y + 24, 12, x + 96, y + 62, 16], [x + 96, y + 62, 16, x + 176, y + 140, 24]], ...w); shape(fb, [[x + 22, y + 3, 9, x + 32, y + 15, 11]], ...k); for (const q of [1, 0]) shape(fb, [[x + 13 + q * 3, y + 5 + q * 7, 4.4, x + 24, y + 9 + q * 7, 5.4]], ...k);
   for (let i = 0; i < 34; i++) { const c = i < 3 ? 0x3a2430 : i < 7 ? 0xf0d0a0 : 0xf0b848; fb.rect(x + i * 0.62 - 1, y - i - 2, 4, 1, c); fb.set(Math.round(x + i * 0.62 - 2), y - i - 2, 0x1a1220); fb.set(Math.round(x + i * 0.62 + 3), y - i - 2, 0x1a1220); }
   shape(fb, [[x + 24, y - 4, 5, x + 18, y - 14, 4.4], [x + 18, y - 14, 4.4, x + 9, y - 11, 3.6]], ...k); shape(fb, [[x + 19, y + 3, 5, x + 8, y - 5, 3.8]], ...k); shape(fb, [[x + 30, y + 26, 4, x + 45, y + 9, 4]], ...w);
 }

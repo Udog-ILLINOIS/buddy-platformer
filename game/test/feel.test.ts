@@ -13,7 +13,7 @@ const run = (l: Level, keys: string) => { const w = new World(l), s = new Scene(
 test("every sound a room makes exists, and looking never changes the world", () => {
   for (const r of ROOMS) {
     const log = new Player(r).play(r.solution).log, w = new World(r), bare = new World(r), s = new Scene(); s.enter(w);
-    log.forEach((k, i) => { w.step(k); bare.step(k); s.tick(); if (i % 40 === 0) s.draw(); for (const h of s.sounds) { assert.ok(SFX[h.k], `${r.id}: ${h.k}`); assert.ok(h.vol > 0 && h.vol < 2.6 && h.rate > 0.6 && h.rate < 1.4 && h.x >= -16 && h.x <= 400, `${r.id}: ${JSON.stringify(h)}`); } });
+    log.forEach((k, i) => { w.step(k); bare.step(k); s.tick(); if (i % 40 === 0) s.draw(); for (const h of s.sounds) { assert.ok(SFX[h.k], `${r.id}: ${h.k}`); assert.ok(h.vol > 0 && h.vol < 2.6 && h.rate > 0.6 && h.rate < 1.4 && h.x >= -16 && h.x <= w.cols * 16 + 16, `${r.id}: ${JSON.stringify(h)}`); } });
     assert.deepEqual([w.man.x, w.man.y, w.bud.x, w.bud.y, w.done], [bare.man.x, bare.man.y, bare.bud.x, bare.bud.y, bare.done], r.id);
   }
 });

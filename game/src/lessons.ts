@@ -65,7 +65,7 @@ export const LESSONS: Lesson[] = [
     steps: [["a lift goes up and down by itself.", ".20 W1 .20 R33 .20 W1 .20 W1 .20 W1 .20"], ["your twin knows the moves, not the moment. you choose it: press [go] when the lift is up.", ".20 G1 .80 G1 .60"]], good: w => w.bud.x > (X0 + 8) * 16 && w.bud.y < (Y0 + 4) * 16 },
   { id: "belt", room: "Wound up", title: "belts",
     map: ["##############", SKY, SKY, SKY, SKY, "#P...........#", "###>>>>>>>####"],
-    steps: [["a belt carries whoever stands on it, even standing still.", ".30 R22 .170"], ["against it you are slower, with it faster. so are your twin's steps.", "L110 .40"]], good: w => w.man.x < (X0 + 4) * 16 },
+    steps: [["a belt carries whoever stands on it, even standing still.", ".30 R22 .170"], ["against it you are slower, with it faster. so are your twin's steps.", "L160 .40"]], good: w => w.man.x < (X0 + 4) * 16 },
   { id: "carry", room: "The cookie jar", title: "a step for them",
     map: ["##############", SKY, SKY, "#........##..#", "#........##..#", "#.P......##..#", "##############"],
     steps: [["show them a jump to the right.", ".20 W1 .20 RJ30 R4 .30 W1 .30"], ["call them, and stand where they will land.", "L10 .20 W1 .20 W1 .20 R36 .30"], ["press [go]: they hop onto your head. and once more: up they go.", "G1 .80 G1 .90"]], good: w => w.bud.y < (Y0 + 3) * 16 },

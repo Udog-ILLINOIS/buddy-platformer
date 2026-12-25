@@ -12,7 +12,7 @@ import { read, reasons, summary, trouble } from "../tools/playnotes.ts";
 
 const host: Host = { save() {}, sfx() {}, volumes() {}, keyName: a => a, rebind() {}, fullscreen() {}, copy: async () => true };
 const room = (name: string) => ROOMS.find(r => r.name === name)!;
-const md = "| 1-2 Watch me | 99 | 6.3 | 4 |\n| 1-4 Up and over | 94 | 5.7 | 6 |\n| 4-2 Headwind | 85 | 11.2 | 9 |\n| 4-3 Gusts | 100 | 1.5 | 8 |\n";
+const md = "| 1-2 Watch me | 99 | 6.3 | 4 |\n| 1-4 Up and over | 94 | 5.7 | 6 |\n| 4-2 Headwind | 85 | 11.2 | 9 |\n| 4-4 Gusts | 100 | 1.5 | 8 |\n";
 
 test("notes: where you fell, how long nothing was new, and which help stood there", () => {
   const g = new Game(fresh(), host); g.enter(room("Up and over"));
@@ -47,10 +47,10 @@ test("notes stay small: an hour in every room is far below what a browser keeps"
 });
 
 test("the reader: ranks, gives a reason, and says what the machine missed", () => {
-  const a = `Twins play notes\nbuilt x, played 9 min, now in 4-3\n1-2 Watch me: done, 20s, falls 0, lessons 1, hints 0, resets 0, rewinds 0\n1-4 Up and over: done, 41s, falls 1, lessons 2, hints 0, resets 0, rewinds 1\n4-2 Headwind: done, 80s, falls 0, lessons 2, hints 0, resets 0, rewinds 0\n4-3 Gusts: NOT DONE, 300s, falls 9, lessons 6, hints 2, resets 3, rewinds 4\n    stopped here, at 9,8\n    fell at: 11,13 x6  12,13 x2  3,13 x1\n    nothing new for 90s, mostly at 9,8\n`;
+  const a = `Twins play notes\nbuilt x, played 9 min, now in 4-4\n1-2 Watch me: done, 20s, falls 0, lessons 1, hints 0, resets 0, rewinds 0\n1-4 Up and over: done, 41s, falls 1, lessons 2, hints 0, resets 0, rewinds 1\n4-2 Headwind: done, 80s, falls 0, lessons 2, hints 0, resets 0, rewinds 0\n4-4 Gusts: NOT DONE, 300s, falls 9, lessons 6, hints 2, resets 3, rewinds 4\n    stopped here, at 9,8\n    fell at: 11,13 x6  12,13 x2  3,13 x1\n    nothing new for 90s, mostly at 9,8\n`;
   const p = read(a.replace(/^ +/gm, "> "), "ben"); assert.equal(p.length, 1); assert.equal(p[0].rows.length, 4); assert.deepEqual(p[0].rows[3].fell, { "11,13": 6, "12,13": 2, "3,13": 1 });
   assert.ok(trouble(p[0].rows[3]) > 3 * trouble(p[0].rows[2])); assert.match(reasons([p[0].rows[3]])[0], /8 of 9 falls are at 11,13/);
-  const s = summary([...p, ...read(a + a, "two")], md); assert.match(s, /1\. 4-3 Gusts/); assert.match(s, /MISSED/); assert.match(s, /^3 players/);
+  const s = summary([...p, ...read(a + a, "two")], md); assert.match(s, /1\. 4-4 Gusts/); assert.match(s, /MISSED/); assert.match(s, /^3 players/);
   const o = read("Twins play notes\n1-2 Watch me: SKIPPED, 23s, falls 0, lessons 1, hints 2, resets 0, rewinds 0\nnight best 0, pats 1", "old"); assert.equal(o[0].rows[0].hints, 2); assert.doesNotThrow(() => summary(o, md));
 });
 
@@ -67,5 +67,5 @@ test("what they had not said yet at the door is said in the next room", () => {
   const g = new Game(fresh(), host), r = room("Come in"), log = new Player(r).play(r.solution).log; g.enter(r); for (let i = 0; i < 330; i++) g.tick(0);
   for (const k of log) if (!g.out) g.tick(k); while (g.room === r) g.tick(0);
   assert.equal(g.room.id, "1-2"); assert.equal(g.lines.at(-1)?.[1], "come on. i'll show you."); assert.ok(g.talk); assert.ok(g.lines.length < 4);
-  g.enter(room("Up and over")); assert.equal(g.talk, null);
+  g.enter(room("Ferry")); assert.equal(g.talk, null);
 });
