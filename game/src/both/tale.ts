@@ -3,7 +3,7 @@
 import { World, type Level } from "../sim.ts"; import { Scene, VW, VH } from "../scene.ts"; import { Fb, mix, hash, text, textW, type Col } from "../gfx.ts"; import { INK, PAPER, ease } from "../ui.ts"; import { figure, drawTower } from "../tower.ts"; import { hat } from "./hats.ts"; import type { Pose } from "../hero.ts";
 export type Part = "fall" | "f1" | "f2" | "f3" | "f4" | "f5" | "end";
 export const LENGTH: Record<Part, number> = { fall: 1010, f1: 460, f2: 460, f3: 460, f4: 460, f5: 460, end: 1100 };
-type Who = "blue" | "mum" | "dad" | "dog" | "me"; const FAMILY: Who[] = ["blue", "mum", "dad", "dog", "me"];
+export type Who = "blue" | "mum" | "dad" | "dog" | "me"; const FAMILY: Who[] = ["blue", "mum", "dad", "dog", "me"];
 const C: Record<Who, [Col, Col]> = { blue: [0x5aa2c8, 0xf4dcc4], mum: [0xb06ac0, 0xf4dcc4], dad: [0x5a9a60, 0xe8c8a8], dog: [0x9a6a40, 0xe8d0a8], me: [0xf28a3c, 0xf4dcc4] };
 /** A head, 10 x 9, as in a thought. known 0: only a grey shape. */
 export function head(fb: Fb, w: Who, x: number, y: number, known = 1) {
@@ -72,9 +72,13 @@ export const LINES: Record<Part, [number, number, Who, string][]> = {
   f3: [[12, 74, "me", "I know this clock."], [84, 292, "me", "Somebody lifted me up to set it."], [304, 416, "me", "Dad! I remember Dad!"]],
   f4: [[12, 74, "me", "I hear barking."], [84, 292, "me", "Somebody always stole my hat."], [304, 416, "me", "Our dog! I remember our dog!"]],
   f5: [[12, 74, "me", "Who is that?"], [84, 292, "me", "They copy everything I do."], [304, 416, "me", "It's me. I'm Orange!"]],
-  end: [[20, 118, "mum", "There you are!"], [128, 222, "me", "I remember all of you."], [300, 392, "blue", "Now I do what you do!"], [410, 476, "me", "My hat!"], [524, 610, "mum", "We missed you."], [650, 712, "dad", "Up you go!"], [718, 788, "blue", "Everybody smile!"]] };
+  end: [[20, 118, "mum", "There you are!"], [128, 222, "me", "I remember all of you."], [224, 292, "dad", "What took you so long?"], [300, 392, "blue", "Now I do what you do!"], [410, 476, "me", "My hat!"], [524, 610, "mum", "We missed you."], [650, 712, "dad", "Up you go!"], [718, 788, "blue", "Everybody smile!"]] };
 function say(fb: Fb, p: Part, t: number) {
-  const l = LINES[p].find(q => t >= q[0] && t < q[1]); if (!l) return; const w = textW(l[3]) + 24, x = Math.round(VW / 2 - w / 2), y = 187; fb.rect(x - 1, y, w + 2, 15, INK); fb.rect(x, y - 1, w, 17, INK); head(fb, l[2], x + 4, y + 3); text(fb, l[3], x + 19, y + 4, mix(C[l[2]][0], 0xffffff, 0.45), 1);
+  const l = LINES[p].find(q => t >= q[0] && t < q[1]); if (l) line(fb, l[2], l[3], 187);
+}
+/** One line, with the face of whoever says it. */
+export function line(fb: Fb, who: Who, s: string, y: number, mid = VW / 2) {
+  const w = textW(s) + 24, x = Math.round(mid - w / 2); fb.rect(x - 1, y, w + 2, 15, INK); fb.rect(x, y - 1, w, 17, INK); head(fb, who, x + 4, y + 3); text(fb, s, x + 19, y + 4, mix(C[who][0], 0xffffff, 0.45), 1);
 }
 export function draw(fb: Fb, p: Part, t: number, hats: number[]) {
   if (p === "fall") fall(fb, t, hats); else if (p === "end") end(fb, t, hats); else floor(fb, +p[1] - 1, t, hats);
