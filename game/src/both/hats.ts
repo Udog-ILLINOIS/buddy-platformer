@@ -4,19 +4,19 @@ const C: Record<string, Col> = { k: 0x1a1220, r: 0xe05050, R: 0x9c2f3c, w: 0xfff
 /** cost: how many stars open it. Drawn with its lowest line on the brow. */
 export const HATS: { name: string; cost: number; art: string[] }[] = [
   { name: "None", cost: 0, art: [] },
-  { name: "Party", cost: 6, art: ["....w....", "....r....", "...ryr...", "...yry...", "..ryryr.."] },
-  { name: "Cap", cost: 14, art: ["..rrrr...", ".rrrrrr..", ".rrrrrRRR"] },
-  { name: "Flower", cost: 24, art: ["...p.p...", "..pyyp...", "...pp....", "...G....."] },
-  { name: "Top hat", cost: 36, art: ["..kkkkk..", "..kkkkk..", "..kkkkk..", "..rrrrr..", "kkkkkkkkk"] },
-  { name: "Crab", cost: 48, art: ["r.r...r.r", "rr.k.k.rr", "..rrrrr..", ".r.rrr.r."] },
-  { name: "Chef", cost: 60, art: [".wwwwwww.", "wwwwwwwww", ".wwwwwww.", "..sssss.."] },
-  { name: "Plant", cost: 74, art: ["..g...g..", "...g.g...", "....G....", "..nnnnn..", "...NNN..."] },
-  { name: "Pirate", cost: 88, art: ["...kkk...", "..kkwkk..", ".kkwwwkk.", "kkkkkkkkk"] },
-  { name: "Halo", cost: 104, art: [".yyyyyyy.", "y.......y", ".yyyyyyy.", ".........", "........."] },
-  { name: "Wizard", cost: 122, art: ["......v..", "....vv...", "...vvyv..", "..vyvvv..", "vvvvvvvvv"] },
-  { name: "Duck", cost: 142, art: ["...yyy...", "...ykyYY.", "yy.yyy...", "yyyyyyy..", ".yyyyyy.."] },
-  { name: "Lamp", cost: 164, art: ["....w....", "...wyw...", "..wyyyw..", "...sss...", "...sss..."] },
-  { name: "Crown", cost: 190, art: ["y...y...y", "yy.yyy.yy", "yyyyyyyyy", "yryybyyry"] },
+  { name: "Party", cost: 4, art: ["....w....", "....r....", "...ryr...", "...yry...", "..ryryr.."] },
+  { name: "Cap", cost: 10, art: ["..rrrr...", ".rrrrrr..", ".rrrrrRRR"] },
+  { name: "Flower", cost: 19, art: ["...p.p...", "..pyyp...", "...pp....", "...G....."] },
+  { name: "Top hat", cost: 29, art: ["..kkkkk..", "..kkkkk..", "..kkkkk..", "..rrrrr..", "kkkkkkkkk"] },
+  { name: "Crab", cost: 40, art: ["r.r...r.r", "rr.k.k.rr", "..rrrrr..", ".r.rrr.r."] },
+  { name: "Chef", cost: 52, art: [".wwwwwww.", "wwwwwwwww", ".wwwwwww.", "..sssss.."] },
+  { name: "Plant", cost: 65, art: ["..g...g..", "...g.g...", "....G....", "..nnnnn..", "...NNN..."] },
+  { name: "Pirate", cost: 79, art: ["...kkk...", "..kkwkk..", ".kkwwwkk.", "kkkkkkkkk"] },
+  { name: "Halo", cost: 94, art: [".yyyyyyy.", "y.......y", ".yyyyyyy.", ".........", "........."] },
+  { name: "Wizard", cost: 110, art: ["......v..", "....vv...", "...vvyv..", "..vyvvv..", "vvvvvvvvv"] },
+  { name: "Duck", cost: 127, art: ["...yyy...", "...ykyYY.", "yy.yyy...", "yyyyyyy..", ".yyyyyy.."] },
+  { name: "Lamp", cost: 145, art: ["....w....", "...wyw...", "..wyyyw..", "...sss...", "...sss..."] },
+  { name: "Crown", cost: 165, art: ["y...y...y", "yy.yyy.yy", "yyyyyyyyy", "yryybyyry"] },
 ];
 /** x, y: the top left of the 10 x 14 body. */
 export function hat(fb: Fb, n: number, x: number, y: number, flip: boolean) {

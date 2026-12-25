@@ -67,6 +67,7 @@ const CAM: Record<Part, [number, number, number, number?][]> = {
 export function draw(fb: Fb, p: Part, t: number, hats: number[]) {
   if (p === "fall") fall(fb, t, hats); else if (p === "end") end(fb, t, hats); else floor(fb, +p[1] - 1, t, hats);
   const cam = CAM[p].filter(c => t >= c[0]).pop(); if (cam && cam[1] >= 0) { const f = cam[3]; near(fb, f ? cam[1] + (t - cam[0]) * f : cam[1], cam[2]); }
+  if (t > 70 && p !== "end") { const w = "Any key goes on"; text(fb, w, VW - 8 - textW(w), 204, 0xd8c8d0, 1, INK); }
   const n = LENGTH[p], k = Math.min(1, t / 14, (n - t) / 14); if (k < 1) fb.rect(0, 0, VW, VH, 0x0a0810, 1 - Math.max(0, Math.round(k * 5) / 5));
 }
 /** They race up the wall of the house; orange falls, wakes, knows nobody, and does what blue does. */

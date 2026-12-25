@@ -4,7 +4,7 @@ import { VW, VH } from "../scene.ts"; import { Sound } from "../audio.ts"; impor
 const KEY = "twins-2", store = { get: () => { try { return localStorage.getItem(KEY); } catch { return null; } }, set: (v: string) => { try { localStorage.setItem(KEY, v); } catch { /* a private window: play on without saving */ } } };
 const save = read(store.get()), sound = new Sound(), canvas = document.getElementById("game") as HTMLCanvasElement, cx = canvas.getContext("2d", { alpha: false })!;
 const img = cx.createImageData(VW, VH), out = new Uint32Array(img.data.buffer), down = new Set<string>(), tapped = new Set<string>();
-const host: Host = { touch: matchMedia("(pointer: coarse)").matches, save: s => store.set(JSON.stringify(s)), sfx: (k, who, pan, vol, rate) => sound.sfx(k, who, pan, vol, rate), volumes: (m, e) => sound.setVolumes(m, e),
+const host: Host = { copy: async s => { try { await navigator.clipboard.writeText(s); return true; } catch { const e = document.createElement("textarea"); e.value = s; document.body.append(e); e.select(); const ok = document.execCommand("copy"); e.remove(); canvas.focus(); return ok; } }, touch: matchMedia("(pointer: coarse)").matches, save: s => store.set(JSON.stringify(s)), sfx: (k, who, pan, vol, rate) => sound.sfx(k, who, pan, vol, rate), volumes: (m, e) => sound.setVolumes(m, e),
   fullscreen: () => { if (document.fullscreenElement) void document.exitFullscreen(); else void document.documentElement.requestFullscreen?.().catch(() => {}); } };
 sound.setVolumes(save.music, save.effects);
 const game = new Game(save, host);

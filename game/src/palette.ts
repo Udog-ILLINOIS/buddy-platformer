@@ -9,10 +9,10 @@ export function lab(c: Col): [number, number, number] {
   return [0.2105 * l + 0.7936 * m - 0.0041 * s, 1.978 * l - 2.4286 * m + 0.4506 * s, 0.0259 * l + 0.7828 * m - 0.8087 * s];
 }
 export interface Box { c: Col[]; l: [number, number, number][]; near: Int32Array }
-const boxes = new Map<number, Box>();
+const boxes = new Map<string, Box>();
 interface Tones { sky: [Col, Col]; mid?: Col; wall: Col; wallHi: Col; wallSh: Col; lip: Col; lipHi: Col; wood: Col; far: Col; far2: Col; lamp: Col }
 export function palette(zone: number, L: Tones): Box {
-  const had = boxes.get(zone); if (had) return had;
+  const key = `${zone} ${L.sky[0]}`, had = boxes.get(key); if (had) return had;
   const INK = 0x1a1220, COLD = [0x1e0e14, 0x1c0c1c, 0x08161e, 0x1a1238, 0x120e30, 0x1a1238][zone], all: Col[] = [INK, mix(L.wallSh, 0x08040c, 0.35), ...PIECE[zone], 0xffffff, 0xfff0d8, 0xffe0a0, 0xffd27a, 0xfff6d8, L.wallSh, L.wall, L.wallHi];
   const ramp = (c: Col, dark = [0.72, 0.5, 0.26], light = [0.22, 0.45]) => { for (const k of dark) all.push(mix(c, COLD, k)); all.push(c); for (const k of light) all.push(mix(c, L.lamp, k)); };   // shadows go cold, lights take the colour of the lamp
   const inside = zone !== 3 && zone !== 5, wall = mix(L.sky[0], L.sky[1], 0.6);
@@ -23,7 +23,7 @@ export function palette(zone: number, L: Tones): Box {
   for (const g of [0xffa040, 0x6ab8ff]) for (const k of [0.26, 0.48]) all.push(mix(inside ? wall : L.sky[1], g, k), mix(mix(inside ? wall : L.sky[1], g, k), COLD, 0.25));   // coloured glass, in the light and out of it
   if (!inside) for (let i = 0; i <= 4; i++) all.push(mix(L.mid === undefined || i > 2 ? mix(L.sky[0], L.sky[1], i / 4) : mix(L.sky[0], L.mid, i / 2), 0xe0e8f0, 0.28));   // wind you can see through
   for (const p of PAL) for (const c of Object.values(p)) all.push(c);
-  const c = [...new Set(all)], b = { c, l: c.map(lab), near: new Int32Array(1 << 18).fill(-1) }; boxes.set(zone, b); return b;
+  const c = [...new Set(all)], b = { c, l: c.map(lab), near: new Int32Array(1 << 18).fill(-1) }; boxes.set(key, b); return b;
 }
 export function snap(fb: Fb, b: Box, x0: number, w: number) {
   for (let y = 0; y < fb.h; y++) for (let i = y * fb.w + x0, e = i + w; i < e; i++) {

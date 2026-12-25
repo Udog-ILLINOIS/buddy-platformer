@@ -5,7 +5,7 @@ import { furnish } from "./decor.ts";
 import { centrepiece, type Beam } from "./backdrop.ts";
 import { palette, snap } from "./palette.ts";
 import { bubble as speak, cut } from "./ui.ts";
-import { CARRY, World, T, LEFT, RIGHT, JUMP, USE, PH, type Body, type Ev } from "./sim.ts";
+import { CARRY, World, T, LEFT, RIGHT, JUMP, USE, PH, type Body, type Ev, type Level } from "./sim.ts";
 
 export const VW = 384, VH = 216, OY = 4;     // rooms are 224 tall: 4 px of floor and ceiling are off screen
 const INK = 0x1a1220;
@@ -22,6 +22,9 @@ export const LOOKS: Look[] = [
   { sky: [0x3e3672, 0x4c4284], wall: 0x18132f, wallHi: 0x272046, wallSh: 0x100c22, lip: 0x9a86e0, lipHi: 0xd8ccff, wood: 0xb4835c, far: 0x564a92, far2: 0x685aa6, dark: 0.28, tint: 0xe0d8ff, lamp: 0xc8b8ff, mote: 0xd8ccff, kind: "spark" },
   { sky: [0x0d1030, 0xd87a70], wall: 0x1c1834, wallHi: 0x2c264a, wallSh: 0x121026, lip: 0xc8a0b8, lipHi: 0xffe0d0, wood: 0xa27258, far: 0x3a2c56, far2: 0x563a62, dark: 0.12, tint: 0xffe8e8, lamp: 0xffd0a0, mote: 0xffffff, kind: "star" },
 ];
+/** The inn has three wallpapers, four rooms each: twelve brown rooms in a row looked like one. */
+const PAPERS: Partial<Look>[] = [{ sky: [0x744a3c, 0x8c5a40] }, { sky: [0x54583e, 0x6a6c48], far: 0x7a7448, far2: 0x8c8450 }, { sky: [0x3c4c5e, 0x4c5e70], far: 0x5a6c78, far2: 0x6c7e86 }].map(p => p as Partial<Look>);
+export const lookOf = (l: Level): Look => { const n = l.duo && l.zone === 0 ? Math.floor(((+l.id.slice(3) || 1) - 1) / 4) : -1; return n >= 0 && PAPERS[n] ? { ...LOOKS[0], ...PAPERS[n] } : LOOKS[l.zone]; };
 export const AMBER = 0xffa040, BLUE = 0x6ab8ff;
 export const SIG: Record<string, Col> = { a: 0xf0605a, b: 0x58d0a0, d: 0xf0c84a };
 const GATE: Record<string, string> = { A: "a", B: "b", D: "d", "1": "a", "2": "b", "3": "d" };
@@ -57,7 +60,7 @@ export class Scene {
   keys: HudKeys = { move: "A D", jump: "SPACE", watch: "J", go: "K", use: "L", hint: "H", restart: "R", undo: "U", down: "S" };
 
   enter(w: World) {
-    this.world = w; this.look = LOOKS[w.level.zone]; this.parts = []; this.ghosts = []; this.path = []; this.shown = [];
+    this.world = w; this.look = lookOf(w.level); this.parts = []; this.ghosts = []; this.path = []; this.shown = [];
     this.pathT = 0; this.gate = { a: 0, b: 0, d: 0 }; this.bubble.t = this.quip.t = 0; this.glad = 0; this.still = 0; this.out = 0;
     this.fresh();
     const W = Math.max(VW, w.cols * T); if (W !== this.W) { this.W = W; this.back = new Fb(W, VH + 8); this.fb = new Fb(W, VH, 0); this.lm = new Float32Array((W / 4) * (VH / 4 + 1)); this.cast = new Uint8Array(W * VH); }
@@ -66,6 +69,9 @@ export class Scene {
     paintRoom(this.back, w, this.look, this.far, (x0, y0, w0, x1, y1, w1) => {   // a beam falls until it meets something solid
       const stop = new Uint8Array(W); for (let y = Math.round(y0); y < Math.min(y1, VH + OY); y++) { const k = (y - y0) / (y1 - y0), a = Math.round(x0 + (x1 - x0) * k), b = Math.round(a + w0 + (w1 - w0) * k); for (let x = Math.max(0, a); x < Math.min(W, b); x++) { if (solid(x, y)) stop[x] = 1; if (!stop[x] && y >= OY) this.cast[(y - OY) * W + x] = 1; } }
     }); this.cam = this.aim();
+    if (w.level.duo && w.level.zone !== 3 && w.level.zone !== 5) for (let c = 1; c < w.cols - 1; c++) if (w.cell(c, 13) === ".") {   // a hole that kills goes black, a hole with a floor stays lit
+      let l = c, r = c, top = 13; while (w.cell(l, 13) === ".") l--; while (w.cell(r, 13) === ".") r++; while (top > 0 && ".-".indexOf(w.cell(l, top - 1)) < 0 && ".-".indexOf(w.cell(r, top - 1)) < 0) top--; const y0 = Math.max(top * T, 13 * T - 34), y1 = VH + OY;   // from the edge of the floor down
+      for (let y = y0; y < y1; y++) for (let x = c * T; x < c * T + T; x++) if ((y - y0 + 3) / Math.max(10, (y1 - y0) * 0.6) * 3.7 > [0.6, 2.6, 3.6, 1.6][(y & 1) * 2 + (x & 1)]) this.back.set(x, y, mix(this.look.wallSh, 0x08040c, 0.35)); }
   }
   /** Where the picture wants to be: on you, and while your twin is off doing something, far enough over to see them too if both fit. */
   private aim(): number { const m = this.world.man, b = this.world.bud, d = b.x - m.x, both = this.world.mode === "go" ? Math.max(-120, Math.min(120, d / 2)) * (Math.abs(d) < VW - 60 ? 1 : 0.6) : 0; return Math.max(0, Math.min(this.W - VW, m.x + 5 + m.face * (this.world.mode === "go" ? 0 : 24) + both - VW / 2)); }

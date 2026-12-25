@@ -6,20 +6,20 @@ import { Fb, mix, text, textC, textW } from "../gfx.ts";
 import { INK, PAPER, DIM, WARM, panel, board, star, fade, heading } from "../ui.ts";
 import { drawTower, figure } from "../tower.ts";
 import { ALL, FLOORS, HAS_STAR, open, par, starsOf, total, purse } from "./book.ts";
-import { dayOf, five, par5, ready, streak, NEEDS } from "./day.ts";
+import { boast, dayOf, five, par5, ready, streak, week, NEEDS } from "./day.ts";
 import { WAYS } from "./ways.ts";
 import { HATS, hat } from "./hats.ts";
 import type { Save } from "./save.ts";
 import { draw as drawTale, LENGTH, CUES, type Part } from "./tale.ts";
 
 export const UP = 1 << 10, OK = 1 << 11, BACK = 1 << 12, AGAIN = 1 << 13, PAUSE = 1 << 14, SHOW = 1 << 15;
-export interface Host { save(s: Save): void; sfx(k: string, who?: number, pan?: number, vol?: number, rate?: number): void; volumes(m: number, e: number): void; fullscreen(): void; today?(): string; touch?: boolean }
+export interface Host { save(s: Save): void; sfx(k: string, who?: number, pan?: number, vol?: number, rate?: number): void; volumes(m: number, e: number): void; fullscreen(): void; today?(): string; touch?: boolean; copy?(s: string): Promise<boolean> }
 export type Screen = "title" | "play" | "pause" | "rooms" | "hats" | "settings" | "tale" | "five";
 const FALL = 22, OUT = 34, SWAP = 16;   // frames: from a fall to the next try; into the doors; from one room to the next
 const K: Record<string, number> = { ".": 0, L: LEFT, R: RIGHT, J: JUMP, LJ: LEFT | JUMP, RJ: RIGHT | JUMP };
 export const unpack = (s: string): number[] => s.split(" ").filter(Boolean).flatMap(p => { const m = p.match(/^([.LRJ]+)(\d+)$/)!; return Array(+m[2]).fill(K[m[1]]); });
 /** The only words on the walls after the first two rooms: what nobody could guess. */
-const WORDS: Record<string, string> = { "f1-05": "Jump, and in the air jump again: off the other's head", "f1-09": "A short press is a small hop", "f2-02": "One door has room for both" };
+const WORDS: Record<string, string> = { "f1-03": "One door has room for both", "f1-05": "Jump, and in the air jump again: off the other's head", "f1-09": "A short press is a small hop" };
 interface Item { label: string; value?: () => string; go?: () => void; turn?: (d: number) => void }
 
 export class Game {
@@ -41,12 +41,12 @@ export class Game {
   /** Today's five, while it is being played. t: all the frames so far, falls and all. */
   run: { rooms: Level[]; i: number; t: number; falls: number; day: string; best: boolean; news: boolean } | null = null;
   get today() { return this.host.today?.() ?? dayOf(new Date()); }
-  startFive() { const day = this.today; this.run = { rooms: five(this.save, day), i: 0, t: 0, falls: 0, day, best: false, news: false }; this.enter(this.run.rooms[0]); this.screen = "play"; }
+  startFive() { const day = this.today; this.run = { rooms: five(day), i: 0, t: 0, falls: 0, day, best: false, news: false }; this.enter(this.run.rooms[0]); this.screen = "play"; }
   private endFive() {
     const q = this.run!, s = this.save, sum = purse(s); q.news = !s.days.includes(q.day); if (q.news) s.days.push(q.day); q.best = s.five?.day === q.day && q.t < s.five.t; if (s.five?.day !== q.day || q.t < s.five.t) s.five = { day: q.day, t: q.t };
     this.newOne(sum); this.host.save(s); this.old.copy(this.fb); this.swap = SWAP; this.screen = "five"; this.sel = 0; this.host.sfx("reveal", 0, 0, 0.8);
   }
-  private newOne(sum: number) { const h = HATS.findIndex(q => q.cost > sum && q.cost <= purse(this.save)); if (h > 0) { this.newHat = h; this.hatT = 200; } }
+  private newOne(sum: number) { const h = HATS.findIndex(q => q.cost > sum && q.cost <= purse(this.save)); if (h > 0) { this.newHat = h; this.hatT = 200; const who = h % 2 ? 1 : 0, b = who ? this.world.bud : this.world.man; this.save.hat[who] = h; this.scene.burst(b.x + 5, b.y - 2, 22, 0xffd24a, 1.8, 0.04, 40); this.scene.burst(b.x + 5, b.y - 2, 12, who ? 0xffa040 : 0x6ab8ff, 1.4, 0.04, 36); this.host.sfx("star", who, 0, 0.8); } }
   get zone() { return this.level.zone; }
   get two() { return this.save.two; }
 
@@ -74,20 +74,20 @@ export class Game {
   // ---------------------------------------------------------------- menus
   items(): Item[] {
     const s = this.save, go = (x: Screen, sel = 0) => () => { this.from = this.screen; this.screen = x; this.sel = sel; };
-    const players: Item = { label: "Players", value: () => s.two ? "2" : "1", turn: () => { s.two = !s.two; this.host.save(s); }, go: () => { s.two = !s.two; this.host.save(s); } };
+    const copied = this.copied && this.t - this.copied < 120, players: Item = { label: "Players", value: () => s.two ? "2" : "1", turn: () => { s.two = !s.two; this.host.save(s); }, go: () => { s.two = !s.two; this.host.save(s); } };
     const pct = (k: "music" | "effects", label: string): Item => ({ label, value: () => `${Math.round(s[k] * 10)}`, turn: d => { s[k] = Math.max(0, Math.min(1, Math.round(s[k] * 10 + d) / 10)); this.host.volumes(s.music, s.effects); this.host.save(s); } });
     switch (this.screen) {
-      case "title": this.run = null; return [{ label: "Play", go: () => { this.enter(ALL.find(l => l.id === s.at) ?? ALL[0]); this.screen = "play"; } }, { label: "Today's five", value: () => ready(s) ? streak(s.days, this.today) ? `${streak(s.days, this.today)}` : "" : "", go: () => { if (ready(s)) this.startFive(); else { this.host.sfx("shrug", 0, 0, 0.6); this.nudge = 120; } } }, { label: "Rooms", go: go("rooms", this.index()) }, players, { label: "Hats", go: go("hats") }, { label: "Settings", go: go("settings") }];
-      case "five": return [{ label: "Once more", go: () => this.startFive() }, { label: "Title", go: go("title") }];
+      case "title": this.run = null; return [{ label: "Play", go: () => { this.enter(ALL.find(l => l.id === s.at) ?? ALL[0]); this.screen = "play"; } }, { label: "Today's five", value: () => ready(s) ? streak(s.days, this.today) ? `${streak(s.days, this.today)}` : "" : "", go: () => { if (ready(s)) this.startFive(); else { this.host.sfx("shrug", 0, 0, 0.6); this.nudge = 120; } } }, { label: "Rooms", go: go("rooms", this.index()) }, ...(this.host.touch ? [] : [{ label: "Two players", value: () => s.two ? "on" : "off", turn: players.turn, go: players.go }]), { label: "Hats", go: go("hats") }, { label: "Settings", go: go("settings") }];
+      case "five": return [{ label: "Once more", go: () => this.startFive() }, ...(this.host.copy ? [{ label: copied ? "Copied" : "Copy for a friend", go: () => { const q = this.run!; void this.host.copy!(boast(q.t, q.falls, streak(s.days, this.today))).then(ok => { if (ok) this.copied = this.t; }); } }] : []), { label: "Title", go: go("title") }];
       case "pause": if (this.run) return [{ label: "Go on", go: () => { this.screen = "play"; } }, { label: "Start the five again", go: () => this.startFive() }, players, { label: "Settings", go: go("settings") }, { label: "Title", go: go("title") }];
         return [{ label: "Go on", go: () => { this.screen = "play"; } }, { label: "Start again", go: () => { this.restart(); this.screen = "play"; } }, { label: "Show me how", go: () => { this.show(); this.screen = "play"; } },
         ...(this.next() && !s.done[this.level.id] ? [{ label: "Skip this room", go: () => { if (!s.skipped.includes(this.level.id)) s.skipped.push(this.level.id); this.enter(this.next()); this.screen = "play"; } }] : []),
-        { label: "Rooms", go: go("rooms", this.index()) }, players, { label: "Settings", go: go("settings") }, { label: "Title", go: go("title") }];
+        { label: "Rooms", go: go("rooms", this.index()) }, ...(this.host.touch ? [] : [players]), { label: "Hats", go: go("hats") }, { label: "Settings", go: go("settings") }, { label: "Title", go: go("title") }];
       case "settings": return [pct("music", "Music"), pct("effects", "Sounds"), { label: "Screen shake", value: () => s.shake ? "on" : "off", turn: () => { s.shake = !s.shake; }, go: () => { s.shake = !s.shake; } }, { label: "Full screen", go: () => this.host.fullscreen() }, { label: "Back", go: () => this.back() }];
       default: return [];
     }
   }
-  nudge = 0;
+  nudge = 0; private copied = 0;
   private index() { return Math.max(0, ALL.indexOf(this.level)); }
   private back() { this.host.save(this.save); this.host.sfx("menu", 0, 0, 0.5); this.screen = this.screen === "settings" || this.screen === "rooms" || this.screen === "hats" ? (this.from === "pause" ? "pause" : "title") : this.screen === "pause" ? "play" : "title"; this.sel = 0; }
   /** Two see-through twins walk the way, then you try. */
@@ -143,7 +143,7 @@ export class Game {
     const press = (k: number) => { this.tick(0); this.tick(k); this.tick(0); };
     if (this.screen === "rooms") { const c = Math.floor((x - 76) / 25), r = Math.floor((y - 32) / 27), l = FLOORS[r]?.rooms[c]; if (l && c >= 0) { this.sel = ALL.indexOf(l); press(OK); } else if (y < 28 || x < 70) press(BACK); return; }
     if (this.screen === "hats") { const i = Math.floor((x - 10) / 26), who = y >= 114 ? 1 : 0; if (i >= 0 && i < HATS.length && y > 40 && y < 170) { this.sel = who * HATS.length + i; press(OK); } else press(BACK); return; }
-    const n = this.items().length; if (!n) return; const y0 = this.screen === "five" ? 133 : this.screen === "title" ? 74 : Math.round(Math.max(6, (VH - 30 - n * 14) / 2)) + 21, i = Math.floor((y - y0) / (this.screen === "title" || this.screen === "five" ? 15 : 14)), at = this.items()[i]; if (i >= 0 && at) { this.sel = i; press(at.go ? OK : RIGHT); }
+    const n = this.items().length; if (!n) return; const y0 = this.screen === "five" ? 127 : this.screen === "title" ? 74 : Math.round(Math.max(6, (VH - 30 - n * 14) / 2)) + 21, i = Math.floor((y - y0) / (this.screen === "title" || this.screen === "five" ? 15 : 14)), at = this.items()[i]; if (i >= 0 && at) { this.sel = i; press(at.go ? OK : RIGHT); }
   }
 
   // ---------------------------------------------------------------- pictures
@@ -167,19 +167,22 @@ export class Game {
   private drawPlay() {
     const fb = this.fb, l = this.level; fb.copy(this.scene.draw()); if (this.scene.shake && this.save.shake) { const d = this.scene.shake % 4 < 2 ? 1 : -1; fb.p.copyWithin(d > 0 ? VW : 0, d > 0 ? 0 : VW); }
     this.people();
+    if (this.save.two && !this.begun && !this.outT && !this.lostT) for (const [b, s] of [[this.world.man, "A D W"], [this.world.bud, "< > ^"]] as const) { const x = Math.max(4, Math.min(VW - textW(s) - 4, Math.round(b.x + 5 - textW(s) / 2))); text(fb, s, x, Math.round(b.y) - 18, PAPER, 1, INK); }
     if (this.demo) { const d = this.demo.w; for (const b of [d.bud, d.man]) figure(fb, this.t, b.id as 0 | 1, Math.round(b.x), Math.round(b.y) + 14 - 4, { move: b.ground ? Math.abs(b.vx) > .2 ? "walk" : "stand" : b.vy < 0 ? "up" : "down", step: Math.floor(this.t / 4) % 8 }, b.face < 0); board(fb, VW / 2 - 60, 4, 120, 14); textC(fb, "Watch, then you try", VW / 2, 8, WARM); }
     const i = ALL.indexOf(l), n = FLOORS[l.zone].rooms.indexOf(l) + 1;
     if (this.run) { const q = this.run, s = (q.t / 60).toFixed(1); text(fb, `Today ${q.i + 1} of ${q.rooms.length}  ${l.name}`, 8, 6, PAPER, 1, INK); text(fb, s, VW - 8 - textW(s), 6, q.t <= par5(q.rooms) ? PAPER : DIM, 1, INK); return; }
     text(fb, `${l.zone + 1}-${n}  ${l.name}`, 8, 6, PAPER, 1, INK);
     const got = this.won?.stars ?? starsOf(this.save, l); if (!this.first || this.won) for (let q = 0; q < 3; q++) { const up = this.won ? Math.round(Math.max(0, 6 - Math.abs(this.outT - 8 - q * 5)) * (q < got ? 1 : 0)) : 0; star(fb, VW - 34 + q * 9, 5 - up, q < got && (!this.won || this.outT > 4 + q * 5) ? 0xffd24a : 0x5a4654); }
     if (this.won && this.outT > 10 && i) { const d = this.save.done[l.id], miss = HAS_STAR(l) && !d.star ? "Photo star: still here" : d.t > par(l.id) ? `Clock star: ${(par(l.id) / 60).toFixed(1)} s` : ""; text(fb, miss, VW - 8 - textW(miss), 17, WARM, 1, INK); }
+    if (this.won && this.outT > 14 && !this.hatT) { const sum = purse(this.save), h = HATS.findIndex(q => q.cost > sum); if (h > 0) { const lo = HATS[h - 1].cost, w = 60, x = VW / 2 - w / 2; fb.rect(x - 1, 5, w + 2, 6, INK); fb.rect(x, 6, w, 4, 0x4a3a48); fb.rect(x, 6, Math.round(w * (sum - lo) / (HATS[h].cost - lo)), 4, 0xffd24a); hat(fb, h, x + w + 10, 10, false); } }
     if (this.begun && !this.first) { const s = (this.clock / 60).toFixed(1); text(fb, s, VW - 42 - textW(s), 6, this.clock <= par(l.id) ? PAPER : DIM, 1, INK); }
     if (this.first && i === 0) {   // the title and the keys, on the wall of the first room
       const far = Math.min(this.world.man.x, this.world.bud.x) > 12 * 16; textC(fb, "TWINS", VW / 2, 34, WARM, 4, INK);
       textC(fb, far ? "Bring both to a door" : this.host.touch ? this.begun ? "And both jump" : "These move both of you" : this.begun ? "Space jumps" : "Arrow keys move both of you, Space jumps", VW / 2, 66, PAPER, 1, INK);
     }
-    else if (WORDS[l.id] && !this.save.done[l.id] && !this.demo && !this.outT && this.tries < 8) textC(fb, WORDS[l.id], VW / 2, 196, PAPER, 1, INK);
-    else if (!this.demo && !this.outT && this.tries > 7 && !this.showing && !this.begun) textC(fb, this.host.touch ? "Stuck? The menu can show you" : "Stuck? H shows you how", VW / 2, 196, PAPER, 1, INK);
+    else if (this.clock > 1500 && !this.outT && !this.demo && !this.host.touch) textC(fb, "R starts again, H shows you how", VW / 2, 196, PAPER, 1, INK);
+    else if (WORDS[l.id] && !this.save.done[l.id] && !this.demo && !this.outT && this.tries < 4) textC(fb, WORDS[l.id], VW / 2, 196, PAPER, 1, INK);
+    else if (!this.demo && !this.outT && this.tries > 3 && !this.showing && !this.begun) textC(fb, this.host.touch ? "Stuck? The menu can show you" : "Stuck? H shows you how", VW / 2, 196, PAPER, 1, INK);
   }
   private list(title: string, x: number, w: number) {
     const it = this.items(), fb = this.fb, h = 30 + it.length * 14, y = Math.round(Math.max(6, (VH - h) / 2)); fb.rect(0, 0, VW, VH, INK, 0.35); panel(fb, x, y, w, h); textC(fb, title, x + w / 2, y + 9, WARM);
@@ -194,7 +197,8 @@ export class Game {
   private drawFive() {
     const fb = this.fb, q = this.run; drawTower(fb, this.t); if (!q) return; const x = 20, y = 26, w = 176, n = streak(this.save.days, this.today), it = this.items(); panel(fb, x, y, w, 154); text(fb, "Today's five", x + 12, y + 12, WARM, 2); text(fb, `${(q.t / 60).toFixed(1)} s`, x + 12, y + 40, PAPER, 3);
     text(fb, q.best ? "Your best today" : this.save.five!.t < q.t ? `Best today ${(this.save.five!.t / 60).toFixed(1)} s` : q.falls ? `${q.falls} ${q.falls === 1 ? "fall" : "falls"}` : "No falls", x + 12, y + 70, DIM); star(fb, x + 12, y + 86, q.news ? 0xffd24a : 0x5a4654); text(fb, `${n} ${n === 1 ? "day" : "days"} in a row`, x + 24, y + 86, PAPER);
-    it.forEach((o, i) => { const Y = y + 110 + i * 15, on = i === this.sel; if (on) fb.rect(x + 8, Y - 3, w - 16, 14, WARM); text(fb, o.label, x + 14, Y + 1, on ? INK : PAPER); });
+    week(this.save.days, this.today).forEach((on, i) => { fb.rect(x + 104 + i * 9, y + 86, 7, 7, INK); fb.rect(x + 105 + i * 9, y + 87, 5, 5, on ? 0xffd24a : 0x4a3a48); });
+    it.forEach((o, i) => { const Y = y + 104 + i * 15, on = i === this.sel; if (on) fb.rect(x + 8, Y - 3, w - 16, 14, WARM); text(fb, o.label, x + 14, Y + 1, on ? INK : PAPER); });
   }
   private drawRooms() {
     const fb = this.fb, s = this.save; fb.rect(0, 0, VW, VH, 0x1c1424); heading(fb, "Rooms", 40, 8); star(fb, VW - 68, 10, 0xffd24a); text(fb, `${total(s)} of ${ALL.length * 3}`, VW - 58, 10, PAPER);

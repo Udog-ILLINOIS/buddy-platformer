@@ -1,7 +1,7 @@
 // The look, measured: see DESIGN.md, "The look, by rules".
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { Scene, LOOKS } from "../src/scene.ts";
+import { Scene, lookOf } from "../src/scene.ts";
 import { World } from "../src/sim.ts";
 import { ALL as ROOMS } from "../src/both/book.ts";
 import { lab, palette } from "../src/palette.ts";
@@ -13,7 +13,7 @@ import { fresh } from "../src/both/save.ts";
 const med = (a: number[]) => a.sort((x, y) => x - y)[a.length >> 1];
 test("every room: one box of colours, no speckle, and what is solid stands out from what is behind it", () => {
   for (const r of ROOMS) {
-    const w = new World(r), s = new Scene(); s.enter(w); const f = s.draw(), box = new Set(palette(r.zone, LOOKS[r.zone]).c), cam = Math.round(s.cam), solid: number[] = [], open: number[] = []; let lone = 0, n = 0;
+    const w = new World(r), s = new Scene(); s.enter(w); const f = s.draw(), box = new Set(palette(r.zone, lookOf(r)).c), cam = Math.round(s.cam), solid: number[] = [], open: number[] = []; let lone = 0, n = 0;
     const L = Array.from(f.p, c => lab(c)[0]);
     for (let y = 1; y < 215; y++) for (let x = 1; x < 383; x++) {
       const i = y * 384 + x, l = L[i]; assert.ok(box.has(f.p[i]), `${r.name}: ${f.p[i].toString(16)} is not in the box`); n++;
