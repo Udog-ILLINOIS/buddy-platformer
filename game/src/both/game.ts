@@ -19,7 +19,7 @@ const FALL = 22, OUT = 34, SWAP = 16;   // frames: from a fall to the next try; 
 const K: Record<string, number> = { ".": 0, L: LEFT, R: RIGHT, J: JUMP, LJ: LEFT | JUMP, RJ: RIGHT | JUMP };
 export const unpack = (s: string): number[] => s.split(" ").filter(Boolean).flatMap(p => { const m = p.match(/^([.LRJ]+)(\d+)$/)!; return Array(+m[2]).fill(K[m[1]]); });
 /** The only words on the walls after the first two rooms: what nobody could guess. */
-const WORDS: Record<string, string> = { "f1-09": "A short press is a small hop", "f2-02": "One door has room for both" };
+const WORDS: Record<string, string> = { "f1-05": "Jump, and in the air jump again: off the other's head", "f1-09": "A short press is a small hop", "f2-02": "One door has room for both" };
 interface Item { label: string; value?: () => string; go?: () => void; turn?: (d: number) => void }
 
 export class Game {
