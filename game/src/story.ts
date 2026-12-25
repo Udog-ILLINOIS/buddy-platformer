@@ -17,7 +17,7 @@ export const TALK: Record<string, Line[]> = {
   "Kite": [[1, "higher!"], [0, "hold on, i have the string."]],
   "Let go": [[1, "i let go first. didn't i?"], [0, "you remember that?"]],
   "The other way round": [[1, "which one is me?"], [0, "the one who's about to laugh."]],
-  "Let me down": [[0, "i can see the door. i can't get down to it."], [1, "oh. am i holding you up?"]],
+  "Hold on tight": [[0, "i can't walk on that."], [1, "then hold on tight."]],
   "There and back": [[1, "what if i forget again?"], [0, "then i'll show you again."]],
   "It used to be here": [[1, "wait. i know this way. there was a floor here."], [0, "there will be. go on."]],
   "After you": [[1, "after you."], [0, "no, no. after you."]],

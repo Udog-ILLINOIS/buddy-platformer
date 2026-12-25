@@ -112,6 +112,6 @@ export class Sound {
     if (!g) { g = c.createGain(); g.gain.value = 0; g.connect(this.fx); const s = c.createBufferSource(); s.buffer = this.buf.get(k)!; s.loop = true; s.loopStart = 0.01; s.loopEnd = s.buffer.duration - 0.012; s.connect(g); s.start(); this.airs.set(k, g); }
     g.gain.setTargetAtTime(AIR[k] * vol, c.currentTime, 0.2);
   }
-  /** Keep the music going. Call every frame. run: a light beat and a quicker pace, for the endless climb. */
-  tick(zone: number, performing: boolean, run = false) { if (this.ctx?.state === "running") this.band?.tick(zone, performing, run); }
+  /** Keep the music going. Call every frame. */
+  tick(zone: number) { if (this.ctx?.state === "running") this.band?.tick(zone); }
 }

@@ -57,7 +57,7 @@ a gap meant to stop you is at least 6 tiles, a wall at least 3 (6 with a jump fr
   come from anywhere (Come up here), jump under me (The top shelf), go where I can't (Amber, Understudy),
   carry me (Ferry), walk through what stopped me (Stage door), break the way open (Break a leg),
   I am your step (The cookie jar), waiting is a move too (Wait for me), the right moves at the wrong moment (Right on time), let me down again (Let go), on, off, on, as I need it (Headwind), their steps are your wind (Gusts), on, off, on, as they need it (Kite),
-  the other way round (floor 5), at the same moment (The copying game), let a wall hold one of us so I can come down (Let me down), I make your old way work again (It used to be here), first you carry me, then I carry you (One more thing).
+  the other way round (floor 5), at the same moment (The copying game), carry me where only you can walk (Hold on tight), I make your old way work again (It used to be here), first you carry me, then I carry you (One more thing).
 
 **Mastery and company (2026-12-23).** Every room that needs your twin can be done with one lesson, so that is the star. A room ends with them
 hopping at the door. They can be patted, and sit down when you do; they never wave back before the roof, because that is the ending.
@@ -100,3 +100,9 @@ A test checks that glass, wind, mirrors and the like have had their lesson by th
 Photos are now saved by the name of their room. They were saved by number, and rooms had been renumbered, so photos nobody had found counted as found.
 Those old lists are not read: everybody starts at 0 of 7. The end screen names the rooms where photos still hang.
 The endless climb is out of the menu ("maybe remove it for now"); `src/climb.ts` stays in the code, still tested, in case it comes back.
+
+## One set of rules, the old look, quiet music (2026-12-24)
+
+- Every room starts and works the same: your twin waits, [watch] shows, [go] sends. Nobody trails or mirrors you by themselves any more (test: "one set of rules"). On the last floor they already know a way when you come in; it can be replaced like any other, and [restart] brings it back. The two rooms where you moved as one were rebuilt around an ordinary mirror: The copying game (go together, they open each door just before you reach it) and Hold on tight (they carry you over amber glass).
+- The look is the earlier one: darker rooms, the sunset title, plain boxes. Kept from the newer one: how the twins move, and sounds.
+- Music: slow felt piano, a soft pad that comes and goes, and 20 to 30 seconds of silence after each piece.

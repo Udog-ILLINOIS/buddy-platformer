@@ -9,7 +9,7 @@ import { Climb } from "./climb.ts";
 import { ClimbLook } from "./climb-look.ts";
 import { TALK, ROOF, type Line } from "./story.ts";
 import { CALLS, HINTS, COACH, STAY, cue, keyed } from "./hints.ts";
-import { Scene, VW, VH, LOOKS, rich, richW, wrap } from "./scene.ts";
+import { Scene, VW, VH, rich, richW, wrap } from "./scene.ts";
 import { GO, WATCH, World, LEFT, RIGHT, JUMP, DOWN, USE } from "./sim.ts";
 import { blank, fresh, type Save, type Note } from "./save.ts";
 import { Film } from "./cine/film.ts";
@@ -17,8 +17,8 @@ import { FILMS } from "./cine/films.ts";
 import { LESSONS, Stage, lessonsOf } from "./lessons.ts";
 import { Watcher, report } from "./notes.ts";
 import { PHOTOS, print, thumb, PW, PH } from "./photos.ts";
-import { INK, PAPER, DIM, WARM, TRIM, M, board, bubble, cut, dissolve, ease, heading, star } from "./ui.ts";
-import { drawTower, helpLine, logo, signpost, towerIcon, type Progress } from "./tower.ts";
+import { INK, PAPER, DIM, WARM, TRIM, M, board, bubble, dissolve, ease, panel, star } from "./ui.ts";
+import { drawTower } from "./tower.ts";
 import { drawAlbum, drawKeys, drawLast, drawRules } from "./pages.ts";
 
 export interface Host {
@@ -337,8 +337,8 @@ startClimb(seed = Math.floor(Math.random() * 1e9)) { this.night = null; this.cli
       case "nightover": this.overT++; this.sel = Math.min(this.sel, 3); drawOver(fb, this.night!, this.room as Floor, this.save.best, this.best, this.overT, this.scene.keys, this.items().map(i => ({ label: i.label, value: i.value?.() ?? "" })), this.sel); break;
       case "cut": if (this.film) { fb.copy(this.film.draw()); if (this.skip > 6) { const s = "hold to skip", x = VW - M - textW(s); text(fb, s, x, VH - 12, PAPER); fb.rect(x, VH - 5, Math.round(textW(s) * Math.min(1, this.skip / 50)), 1, WARM); } } else fb.rect(0, 0, VW, VH, 0x0a0810); break;
       case "end": drawLast(fb, this.endT, this.t, this.save); break;
-      case "rooms": drawKeys(fb, this.save, this.sel, this.t, this.scene.keys, i => this.unlocked(i)); break;
-      case "photos": drawAlbum(fb, this.sel % PHOTOS.length, this.save, this.t, this.scene.keys, i => this.unlocked(i)); break;
+      case "rooms": drawKeys(fb, this.save, this.sel, this.t, i => this.unlocked(i)); break;
+      case "photos": drawAlbum(fb, this.sel % PHOTOS.length, this.save, this.scene.keys, i => this.unlocked(i)); break;
       default: if (this.from === "pause" && this.screen !== "title") { if (this.climb) this.drawClimb(); else this.drawPlay(); } else this.drawTitle();
     }
     if (this.screen === "pause") this.panel("paused");
@@ -385,10 +385,9 @@ startClimb(seed = Math.floor(Math.random() * 1e9)) { this.night = null; this.cli
       else if (this.hint) { const k = this.scene.keys, ls = wrap(keyed((this.room as Floor).hint), 270, k), h = ls.length * 13 + 6, y = this.w.man.y < 96 ? VH - 14 - h : 30, wd = Math.max(...ls.map(l => richW(l, k))) + 16, x = Math.round((VW - wd) / 2); fb.rect(x, y, wd, h, INK, 0.88); ls.forEach((l, i) => rich(fb, l, x + 8, y + 5 + i * 13, k)); }
       else if (n.n === 0 && this.roomTime < 900 && this.best < STRETCH && !this.toast.t) { const l = "three fireflies bring gifts, every fifth floor. [hint] helps, for a little light."; const wd = richW(l, this.scene.keys) + 12, x = Math.round((VW - wd) / 2); fb.rect(x, 26, wd, 15, INK, 0.85); rich(fb, l, x + 6, 30, this.scene.keys); }
     } else if (this.zoneCard) {
-      const a = ease(Math.min(this.zoneCard / 30, (CARD - this.zoneCard) / 20)), z = ZONES[this.room.zone], L = LOOKS[this.room.zone], ls = z.tell.map(s => wrap(s, 262, this.scene.keys)), h = Math.max(82, 48 + ls.reduce((n, l) => n + l.length * 11 + 4, 0)), y0 = Math.round((VH - h) / 2), cx = 218;
-      fb.rect(0, y0, VW, h, INK, a * 0.94); for (const [q, c] of [[-1, INK], [0, L.lip], [h - 1, L.lip], [h, INK]] as const) fb.rect(Math.round(VW / 2 * (1 - a)), y0 + q, Math.round(VW * a), 1, c);
-      if (a === 1) towerIcon(fb, 38, y0 + Math.round((h - 67) / 2), this.room.zone, this.t); textC(fb, z.name, cx, y0 + 9, PAPER, 2, INK, a); textC(fb, z.sub, cx, y0 + 25, L.lipHi, 1, INK, a);
-      let y = y0 + 40; ls.forEach((l, i) => { const k = ease(Math.min(a, (CARD - this.zoneCard - 30 - i * 70) / 30)); for (const s of l) { if (k > 0) textC(fb, s, cx, y, 0xd8ecff, 1, INK, k); y += 11; } y += 4; });
+      const a = Math.min(1, this.zoneCard / 30, (CARD - this.zoneCard) / 20), z = ZONES[this.room.zone], ls = z.tell.map(s => wrap(s, 300, this.scene.keys)), h = 56 + ls.flat().length * 11 + 6, y0 = Math.round((VH - h) / 2);
+      fb.rect(0, y0, VW, h, INK, a * 0.95); textC(fb, z.name, VW / 2, y0 + 9, mix(INK, PAPER, a), 3); textC(fb, z.sub, VW / 2, y0 + 31, mix(INK, 0xffb060, a));
+      let y = y0 + 48; ls.forEach((l, i) => { const k = Math.max(0, Math.min(a, (CARD - this.zoneCard - 30 - i * 70) / 30)); for (const s of l) { textC(fb, s, VW / 2, y, mix(INK, 0xd8ecff, k)); y += 11; } y += 4; });
     } else if (this.card > 20) { const a = Math.min(1, (this.card - 20) / 25); text(fb, `${this.room.id}  ${this.room.name}`, M, this.save.settings.prompts ? 18 : M, PAPER, 1, INK, a); }
     if (this.screen === "play") this.drawHelp();
     if (this.toast.t && !this.zoneCard) { const s = this.toast.s, a = Math.min(1, this.toast.t / 20), ww = textW(s) + (this.toast.star ? 22 : 12), x = this.night ? Math.round((VW - ww) / 2) : VW - ww - (this.pic ? 34 : M), y = this.night ? 26 : 16 - Math.round((1 - ease(this.toast.t / 20)) * 4); board(fb, x, y, ww, 13, 0.94 * a); if (this.toast.star) star(fb, x + 5, y + 3, 0xffd860); text(fb, s, x + (this.toast.star ? 16 : 6), y + 4, mix(INK, this.toast.star ? 0xffe8a0 : PAPER, a)); }
@@ -411,13 +410,13 @@ startClimb(seed = Math.floor(Math.random() * 1e9)) { this.night = null; this.cli
     const fb = this.fb, keys = this.scene.keys, w = this.w, hints = HINTS[this.room.name] ?? [];
     if (this.save.settings.prompts && !this.night && !this.shot.t) {
       const c = cue(w, !!this.room.roof);
-      if (!this.room.roof) { fb.rect(0, 0, VW, 13, 0x2a1c28, 0.92); fb.rect(0, 13, VW, 1, INK); fb.rect(0, 12, VW, 1, TRIM, 0.7); rich(fb, c, M, 4, keys); if (hints.length) { const h = "[undo] rewind  [hint] hint"; rich(fb, h, VW - M + 1 - richW(h, keys), 4, keys, DIM); } }
+      if (!this.room.roof) { fb.rect(0, 0, VW, 12, INK, 0.8); rich(fb, c, 5, 3, keys); if (hints.length) { const h = "[undo] rewind  [hint] hint"; rich(fb, h, VW - 5 - richW(h, keys), 3, keys, DIM); } }
     }
     if (this.class.length || this.night || this.zoneCard || this.out || (this.shot.t && !this.hint)) return;
     this.said = null;
     const coach = this.roomTime < 60 * 9 || w.slow || STAY.has(this.room.name) ? COACH[this.room.name]?.(w) : null, late = w.mode !== "go" && (this.stuck > 60 * 60 && this.stuck < 60 * 66 || w.loops > 5 && !this.note().hints && this.stuck % 1200 < 420);
     if (this.room.roof) { if (!this.waved && this.roomTime > 60 * 5) { const s = "[use] wave back", x = Math.round(w.man.x) + 5 - Math.round(richW(s, keys) / 2); rich(fb, s, x, Math.round(w.man.y) - 30 + Math.round(Math.sin(this.t / 20)), keys); } return; }   // they have waved a few times: here is your hand
-    const body = this.said = this.hint ? hints[this.hint - 1] : this.fell && this.save.settings.prompts ? this.room.lead ? "they fell, and you carried them back. press [go] and try again." : "the boards broke under them. they are rotten: they hold a walk, not a stop." : this.lost && this.save.settings.prompts ? "you fell. they learned it up to the edge." : this.halt && this.save.settings.prompts ? "you stopped them halfway. press [go] once more, and they start again from the first step." : this.scrap && this.save.settings.prompts ? "now they know only those few steps. to get the old moves back, hold [undo] until before you showed them." : this.slip && !coach && this.save.settings.prompts ? "slipped? hold [undo] to rewind." : coach ?? ((w.frame > 60 * 20 || this.here > 1 && w.frame > 600 || w.deaths > 2) && !w.tape.length && w.mode === "wait" && !CALLS.has(this.room.name) && this.room.needsBuddy !== false ? "your twin only does what you show them. press [watch], do the moves, press [watch]." : late && hints.length ? "stuck? press [hint] for a hint." : null);
+    const body = this.said = this.hint ? hints[this.hint - 1] : this.fell && this.save.settings.prompts ? this.room.lead ? "they fell, and you carried them back. press [go] and try again. forgot the way? [restart] brings it back." : "the boards broke under them. they are rotten: they hold a walk, not a stop." : this.lost && this.save.settings.prompts ? "you fell. they learned it up to the edge." : this.halt && this.save.settings.prompts ? "you stopped them halfway. press [go] once more, and they start again from the first step." : this.scrap && this.save.settings.prompts ? "now they know only those few steps. to get the old moves back, hold [undo] until before you showed them." : this.slip && !coach && this.save.settings.prompts ? "slipped? hold [undo] to rewind." : coach ?? ((w.frame > 60 * 20 || this.here > 1 && w.frame > 600 || w.deaths > 2) && !w.tape.length && w.mode === "wait" && !CALLS.has(this.room.name) && this.room.needsBuddy !== false ? "your twin only does what you show them. press [watch], do the moves, press [watch]." : late && hints.length ? "stuck? press [hint] for a hint." : null);
     if (this.room.name === "Watch me" && !w.on("a") && w.mode !== "go") { const b = w.buttons[0], x = b.x * 16 + 8, y = b.y * 16 - 14 + Math.round(Math.sin(this.t / 9) * 2); for (let i = 0; i < 6; i++) { fb.rect(x - 7 + i, y + i, 14 - i * 2, 2, INK); } for (let i = 0; i < 5; i++) fb.rect(x - 5 + i, y + i, 10 - i * 2, 1, 0xff7080); }   // the first button of all: this is it
     if (!body) return;
     const head = this.hint ? `hint ${this.hint} of ${hints.length}` : "", foot = this.hint < hints.length ? "[hint] go on" : "[hint] close";
@@ -458,18 +457,16 @@ startClimb(seed = Math.floor(Math.random() * 1e9)) { this.night = null; this.cli
     const ls = wrap(p.line, PW + 20, this.scene.keys), h = ls.length * 10 + 9; board(fb, x - 14, y + PH + 13, PW + 28, h, 0.94); ls.forEach((l, i) => textC(fb, l, x + PW / 2, y + PH + 19 + i * 10, PAPER)); print(fb, p.room, x, y);
     if (t > 90 && this.shot.t > 24) { const s = "[jump]"; rich(fb, s, Math.round(x + PW / 2 - richW(s, this.scene.keys) / 2), y + PH + 18 + h, this.scene.keys, DIM); }
   }
-  private get progress(): Progress { const s = this.save, seen = ROOMS.filter((r, i) => i && this.unlocked(i) || s.cleared[r.id] !== undefined).map(r => r.zone), begun = Object.keys(s.cleared).length > 0, done = s.finished && s.at === "1-1"; return { top: begun ? Math.max(0, ...seen) : -1, at: ROOMS.find(r => r.id === s.at)?.zone ?? 0, done }; }
   private drawTitle() {
-    const fb = this.fb, on = this.screen === "title"; drawTower(fb, this.progress, this.t); logo(fb, 24, 26, 6); if (!on) return;
-    const it = this.items(); this.sel = Math.min(this.sel, it.length - 1); signpost(fb, it.map(m => ({ label: m.label, value: m.value?.() ?? "", off: m.off })), this.sel, this.t, this.t - this.last.selT);
-    helpLine(fb, "[jump] choose    [watch] [go] to work with your twin", 204, this.scene.keys, richW);
+    const fb = this.fb; drawTower(fb, this.t); textC(fb, "twins", 116, 34, 0xfff0d0, 7, 0x12132c); if (this.screen !== "title") return;
+    const it = this.items(); this.sel = Math.min(this.sel, it.length - 1);
+    it.forEach((m, i) => { const y = 84 + i * 12, on = i === this.sel, c = m.off ? 0x74406c : on ? 0xffffff : 0x3a1f48; if (on) text(fb, ">", 56 + Math.round(Math.sin(this.t / 8)), y, 0xffffff, 1, 0x3a1f48); text(fb, m.label, 66, y, c, 1, on ? 0x3a1f48 : -1); const v = m.value?.(); if (v) text(fb, v, 74 + textW(m.label), y, m.off ? 0x74406c : 0xc05a5a); });
+    const k = (a: string) => this.host.keyName(a); textC(fb, `${k("jump")} choose   ${k("watch")} ${k("go")} to work with your twin`, VW / 2, 204, 0x7a5a78);
   }
-  /** A board let down on two ropes. */
   private panel(title: string) {
-    const fb = this.fb, it = this.items(), h = 38 + it.length * 13, w = 188, x = (VW - w) / 2, y = Math.round((VH - h) / 2) - Math.round((1 - ease((this.t - this.last.t) / 16)) * 14);
-    fb.rect(0, 0, VW, VH, INK, 0.55); for (const q of [x + 22, x + w - 24]) { fb.rect(q - 1, 0, 4, y + 6, INK); fb.rect(q, 0, 2, y + 5, 0x9a7858); for (let j = 0; j < y + 4; j += 4) fb.rect(q, j, 1, 2, 0xc8a878); }
-    cut(fb, x + 3, y + 4, w, h, INK, 0.4); board(fb, x, y, w, h); for (const q of [x + 23, x + w - 23]) { fb.disc(q, y + 6, 2.4, INK); fb.disc(q, y + 6, 1.4, 0xe0b060); } heading(fb, title, VW / 2, y + 10);
+    const fb = this.fb, it = this.items(), h = 34 + it.length * 12, w = 176, x = (VW - w) / 2, y = Math.round((VH - h) / 2);
+    fb.rect(0, 0, VW, VH, INK, 0.55); panel(fb, x, y, w, h); textC(fb, title, VW / 2, y + 10, WARM, 2);
     this.sel = Math.min(this.sel, it.length - 1);
-    it.forEach((m, i) => { const yy = y + 31 + i * 13, on = i === this.sel, out = on ? Math.round(3 * ease((this.t - this.last.selT) / 8)) : 0; if (on) { cut(fb, x + 8, yy - 4, w - 16, 13, 0x6a4238); fb.rect(x + 9, yy - 4, w - 18, 1, 0x9a6650); text(fb, ">", x + 12, yy, WARM); } text(fb, m.label, x + 18 + out, yy, m.off ? 0x7a6670 : on ? 0xffffff : PAPER); const v = m.value?.(); if (v) text(fb, v, x + w - 16 - textW(v), yy, on ? WARM : DIM); });
+    it.forEach((m, i) => { const yy = y + 26 + i * 12, on = i === this.sel, c = m.off ? 0x5f4a58 : on ? 0xffffff : PAPER; if (on) fb.rect(x + 8, yy - 3, w - 16, 11, 0x5a3a40); text(fb, m.label, x + 16, yy, c); const v = m.value?.(); if (v) text(fb, v, x + w - 16 - textW(v), yy, on ? WARM : DIM); });
   }
 }

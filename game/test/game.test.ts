@@ -9,7 +9,7 @@ import { TALK } from "../src/story.ts";
 import { PHOTOS } from "../src/photos.ts";
 import { HINTS, COACH, HOW } from "../src/hints.ts";
 import { wrap } from "../src/scene.ts";
-import { DOWN, GO, LEFT, RIGHT, USE, WATCH } from "../src/sim.ts";
+import { DOWN, GO, LEFT, RIGHT, USE, WATCH, World } from "../src/sim.ts";
 import { Player } from "./solver.ts";
 
 const cuts: string[] = [];
@@ -81,13 +81,12 @@ test("nobody is left behind, nobody dies: a fall only carries you back", () => {
   assert.ok(g.out > 44, "far apart: your twin comes over first"); while (g.out > 1) { g.tick(0); g.draw(); } assert.equal(g.room.id, "1-2"); g.tick(0); assert.equal(g.room.id, "1-3");
 });
 
-test("following rooms: your twin starts beside you and always ends up with you", () => {
-  for (const r of ROOMS.filter(q => q.follow)) {
-    const g = new Game(fresh(), host); g.enter(r);   // in a glass room a wall keeps you apart on purpose
-    assert.ok(Math.abs(g.w.man.x - g.w.bud.x) > 8, `${r.id}: side by side`);
-    const log = new Player(r).play(r.solution).log; let apart = 0, worst = 0;
-    for (const k of log) { if (g.out) break; g.tick(k); apart = Math.hypot(g.w.man.x - g.w.bud.x, g.w.man.y - g.w.bud.y) > 72 && g.w.man.ground ? apart + 1 : 0; worst = Math.max(worst, apart); }
-    assert.ok(r.glass || worst < 180, `${r.id}: left behind for ${worst} frames`);
+test("one set of rules: in every room your twin waits until you show or tell them something, and [watch] and [go] work", () => {
+  for (const r of ROOMS.filter(q => !q.roof)) {
+    const w = new World(r); for (let i = 0; i < 20; i++) w.step(0); assert.equal(w.mode, "wait", r.name); const x = w.bud.x;
+    for (let i = 0; i < 8; i++) w.step(RIGHT); for (let i = 0; i < 40; i++) w.step(0); assert.equal(w.bud.x, x, `${r.name}: they move by themselves`);
+    w.step(WATCH); assert.equal(w.mode, "watch", r.name); for (let i = 0; i < 6; i++) w.step(LEFT); w.step(0); w.step(WATCH); assert.equal(w.mode, "wait", r.name); assert.equal(w.tape.length, 6, r.name);
+    w.step(0); w.step(GO); assert.equal(w.mode, "go", r.name);
   }
 });
 

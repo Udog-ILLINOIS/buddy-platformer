@@ -22,11 +22,11 @@ export interface Sign { x: number; y: number; text: string }
 export interface Level {
   id: string; name: string; zone: number; map: string[];
   plats?: Plat[]; signs?: Sign[];
-  follow?: boolean;   // a walking room: Buddy trails after you, copying a beat late
+  follow?: boolean;   // only the landings of the old night climb: Buddy trails after you, copying a beat late. No room of the tower does this: they all have one set of rules
   gap?: number;   // frames until broken boards grow back, where the way round is long
   linger?: number;   // frames a button goes on working after the foot has left it
   glass?: boolean;    // with follow: at the same moment and turned around, like a reflection
-  lead?: string;      // the last zone: Buddy goes first. Moves he makes on his own, e.g. "R40 RJ20 .10"
+  lead?: string;      // the last zone: moves he still remembers, so he knows them before you show any. e.g. "R40 RJ20 .10"
 }
 
 export type Mode = "wait" | "watch" | "go" | "follow";
@@ -69,6 +69,7 @@ export class World {
   pos = 0;                    // where he is in the tape
   flip = false;               // he started in front of a mirror: left is right
   loops = 0;
+  own = false;                // the moves he knows are ones he remembered, not ones you showed him
   firm = 0;                   // how much of what you are showing ended on firm ground
   homeX = 0; homeY = 0;       // where the room put him
   startX = 0; startY = 0;     // where his performance began (he re-forms there if he bursts)
@@ -105,7 +106,7 @@ export class World {
     this.bud.safeX = this.bud.x; this.bud.safeY = this.bud.y;
     for (const p of level.plats ?? []) this.plats.push({ ...p, px: p.x * T, py: p.y * T, ox: 0, oy: 0, t: 0 });
     this.tape = tape.slice();
-    if (level.lead) this.tape = parseMoves(level.lead);
+    if (level.lead) { this.tape = parseMoves(level.lead); this.own = true; }
     if (level.follow) this.mode = "follow";
   }
 
@@ -117,7 +118,7 @@ export class World {
     w.level = this.level; w.rows = this.rows; w.cols = this.cols; w.grid = this.grid;
     w.man = { ...this.man }; w.bud = { ...this.bud };
     w.mode = this.mode; w.tape = this.tape; w.rec = this.rec.length ? this.rec.slice() : [];
-    w.before = this.before; w.slow = this.slow; w.pos = this.pos; w.flip = this.flip; w.loops = this.loops; w.firm = this.firm; w.homeX = this.homeX; w.homeY = this.homeY; w.startX = this.startX; w.startY = this.startY;
+    w.before = this.before; w.slow = this.slow; w.pos = this.pos; w.flip = this.flip; w.loops = this.loops; w.own = this.own; w.firm = this.firm; w.homeX = this.homeX; w.homeY = this.homeY; w.startX = this.startX; w.startY = this.startY;
     w.plats = this.plats.length ? this.plats.map(p => ({ ...p })) : this.plats;
     w.sig = { a: this.sig.a, b: this.sig.b, d: this.sig.d };
     w.crumble = new Map(this.crumble); w.seen = new Set(this.seen);
@@ -318,7 +319,6 @@ export class World {
   private buddyKeys(manInput: number) {
     const press = manInput & ~this.man.prev;
     if (this.mode === "follow") return;
-    if ((press & WATCH) && this.level.lead) { this.emit("no", this.bud.x + 5, this.bud.y); return; }
     if (press & WATCH) {
       if (this.mode === "watch") this.endWatch();
       else if (!this.dead) {
@@ -344,16 +344,13 @@ export class World {
     let a = 0, z = this.rec.length;
     while (a < z && !this.rec[a]) a++;
     while (z > a && !this.rec[z - 1]) z--;
-    if (z > a) { this.tape = this.rec.slice(a, z); this.emit("learned", this.bud.x + 5, this.bud.y); }
+    if (z > a) { this.tape = this.rec.slice(a, z); this.own = false; this.emit("learned", this.bud.x + 5, this.bud.y); }
     else this.emit("here", this.bud.x + 5, this.bud.y);
     this.rec = [];
   }
   private start() {
     if (!this.tape.length) { this.emit("shrug", this.bud.x + 5, this.bud.y); return; }
     this.mode = "go"; this.pos = 0; this.loops++;
-    if (this.level.lead) {   // a way they remember always starts where they first stood
-      const b = this.bud; if (Math.abs(b.x - this.homeX) > 1 || b.y !== this.homeY) { this.emit("poof", b.x + 5, b.y + 8, 1); b.x = this.homeX; b.y = this.homeY; b.vx = b.vy = 0; b.ground = true; b.on = -1; b.face = 1; }
-    }
     this.startX = this.bud.x; this.startY = this.bud.y;
     this.bud.prev = 0;
     this.flip = this.atMirror(this.bud);

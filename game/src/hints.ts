@@ -265,11 +265,25 @@ export const COACH: Record<string, (w: World) => string | null> = {
     const d = at - w.man.x;
     return riding ? "step down, and call them from another place." : Math.abs(d) < 5 ? "right here: press [watch] twice." : Math.abs(d) < 40 ? `a little to the ${d < 0 ? "left" : "right"}...` : `they know the jump. now go to the ${d < 0 ? "left" : "right"}, before the first amber step.`;
   },
-  "Let me down": w => {
+  "The copying game": w => {
+    const mirror = 12 * 16 + 8, x = w.bud.x + 5, long = w.tape.filter(k => k & LEFT).length >= 66, near = Math.abs(x - mirror) < 23, me = w.man.x + 5;
+    if (w.mode === "watch") return called(w) && long ? CAME : w.man.x > 10.6 * 16 && !w.rec.some(k => k) ? "now hold left. the door is shut, but walking against it counts too." : w.rec.filter(k => k & LEFT).length < 90 ? "keep holding left, against the door..." : "now press [watch].";
+    if (w.mode === "go") return w.flip ? "go left too, both at once! they open every door just before you get there." : null;
     if (!stuck(w)) return null;
-    if (w.man.x < 70.5) return w.bud.x + w.man.x - 30 > 322 && w.man.x > 34 ? "their button holds you up here. hold right, against the wall: you stay, and they walk away from it." : w.man.y > 185 ? "you are down. now left, to the door." : "you sink. wait until you are down.";
-    if (w.man.x < 8 * 16) return w.man.y < 3.4 * 16 || w.man.x < 80 ? "now hold left, over the wall." : w.on("a") ? "they are on the button, and the wind lifts you. wait until you are at the top." : w.bud.x < 17 * 16 ? "a little further left: they have to be on the red button." : "they went past the red button. a little to the right again.";
-    return "go left, into the wind. they go right, onto the red button.";
+    if (me < 9 * 16) return w.on("d") ? "the last door is open. go left." : "shut in? press [restart]. they keep what they know.";
+    if (!long) return (w.tape.some(k => k) ? "what they know is not a long walk to the left. " : "") + "press [watch], hold left against the red door for two seconds, press [watch].";
+    if (!near) return Math.abs(me - mirror) < 10 ? "right here: press [watch] twice." : "they know the walk. go to the mirror, and press [watch] twice.";
+    return "they are at the mirror. press [go], and walk left at the same time: they go right, over the buttons.";
+  },
+  "Hold on tight": w => {
+    const riding = w.man.on === 1, long = w.tape.filter(k => k & LEFT).length >= 118, x = w.bud.x + 5, near = Math.abs(x - 4 * 16 - 8) < 23;
+    if (w.mode === "watch") return called(w) && long ? CAME : w.rec.filter(k => k & LEFT).length < 130 ? "now hold left for three seconds. walking against the wall counts too." : "now press [watch].";
+    if (w.mode === "go") return riding ? "stand still and hold on. on the other side, jump off." : null;
+    if (!stuck(w)) return null;
+    if (w.man.x > 14 * 16) return "you are over. go to the door.";
+    if (!long) return "press [watch], hold left for three seconds, also against the wall, and press [watch]. in the mirror, left becomes right.";
+    if (riding) return near ? "you are on their head. stand still, and press [go]." : "step down, and call them to the mirror.";
+    return near ? Math.abs(w.man.x - w.bud.x) > 6 ? "they are at the mirror. go to them." : "they are at the mirror. jump up onto their head." : "they know a long walk. stand at the mirror, and press [watch] twice.";
   },
   "There and back": w => {
     if (!stuck(w) || w.mode === "go") return null;
@@ -421,7 +435,6 @@ export const COACH: Record<string, (w: World) => string | null> = {
   },
   "It used to be here": () => "they know the way, but the tower has changed. help them through.",
   "Keep up": w => w.loops > 2 && w.mode !== "go" ? "alone it won't hold you. press [go] and jump right after them, not when they are across." : w.loops ? null : "hidden floor: it holds you only for a moment after they stood on it. press [go], let them go first, and jump right after them.",
-  "The copying game": () => "in this glass your twin does what you do at the same moment, the other way round.",
   "The other way round": () => "a twin who starts at a lit mirror does your moves the other way round. stand in front of it to call them there.",
 };
 
@@ -434,7 +447,7 @@ const thin = (w: World) => {   // in the air too: the words must not change with
 for (const [name, line] of Object.entries(COACH)) COACH[name] = w => { const s = line(w); return s && /go (back )?down|not from (up )?here/.test(s) && thin(w) ? "this floor is thin: press [down], and you drop through it." : s ?? (name === "Stage door" && thin(w) && w.man.y < 160 && !w.on("a") ? "a thin floor: press [down] to drop through it." : null); };
 
 /** Rooms whose line follows what you do. The others are gone after a few seconds. */
-export const STAY = new Set(["Up and over", "The top shelf", "Stage door", "Dress rehearsal", "Ferry", "Break a leg", "Understudy", "Amber", "The other way round", "Watch me", "Leg up", "Keep up", "Wait for me", "Right on time", "The cookie jar", "Kite", "Gusts", "Up the clock", "Headwind", "Come up here", "After you", "Mirror stair", "Let me down", "There and back", "One more thing"]);
+export const STAY = new Set(["Up and over", "The top shelf", "Stage door", "Dress rehearsal", "Ferry", "Break a leg", "Understudy", "Amber", "The other way round", "Watch me", "Leg up", "Keep up", "Wait for me", "Right on time", "The cookie jar", "Kite", "Gusts", "Up the clock", "Headwind", "Come up here", "After you", "Mirror stair", "The copying game", "Hold on tight", "There and back", "One more thing"]);
 
 /** Rooms where calling them over is enough: no lesson needed. */
 export const CALLS = new Set(["Leg up", "Come up here"]);
@@ -462,23 +475,21 @@ export const HINTS: Record<string, string[]> = {
   "Kite": ["they fly, you hold the string: the green button is their wind.", "on the floor, show them one long walk to the right, nothing after it. climb back up, call them on the top left, then stand on the green button and press [go].", "over the first wall with wind, under the second without, over the third with wind again. if they stop, press [go] again."],
   "The other way round": ["the amber steps on the left are the wooden steps on the right, turned around.", "press [watch] at the start, climb the wooden steps to the right, press [watch] on top.", "stand in front of the mirror, press [watch] twice, then [go]. they climb left."],
   "Mirror stair": ["at every mirror they turn around. so one lesson goes right, left, right, left.", "on the wooden step: press [watch] before it, jump onto it, press [watch].", "call them just before the first amber step, stand on their head and press [go] three times. then jump to the right."],
-  "The copying game": ["two walls apart, you move as one: when you go left, they go right.", "each button opens a door for the other. walls stop one of you while the other walks on.", "hold right until they are up on the wind. then go left, and keep your eyes on them: jump when they are at the gap."],
-  "Let me down": ["your twin's floor has two buttons. one lifts you, the other holds you up on the far side.", "over the door the wind won't let you sink, because they stand on its button. where do they go when you walk right?", "fly up, go over the wall to the left. then hold right against the wall you came over: they walk off the button and you sink. on the floor, go left to the door."],
+  "The copying game": ["you go left, they go right: at a mirror they do your moves the other way round.", "their side has a button for every door on your side, just as far from the mirror. what if you both walked at the same time?", "press [watch], hold left against the red door for two seconds, press [watch]. at the mirror press [watch] twice. then press [go] and walk left yourself."],
+  "Hold on tight": ["only your twin can cross amber glass. so they have to carry you.", "you can't show them a walk to the right: there is no floor for you. but there is a mirror.", "press [watch], hold left for three seconds, also against the wall, press [watch]. at the mirror press [watch] twice, jump onto their head, and press [go]."],
   "There and back": ["one lesson, two ways: first turned around by the mirror, then straight.", "press [watch] at the mirror, walk right up to the stone block on the right, press [watch]. back at the mirror press [watch] twice.", "press [go]: they open the first door. the blue glass stops you, so climb: wooden step, then up through the thin floor. go in, and press [go] again: they walk to the second button."],
   "It used to be here": ["they walk the way they remember, but the floor is gone and there is a gate. you can hold both from up here.", "stand on the first button and press [go]. when they are over the gap, run to the second button.", "once the gate has let them through, run back to the first button: there is one more gap."],
   "After you": ["only they can stand on amber glass, so only they can reach the button. but there is a gap in their way.", "your head is as good as a floor. where would you have to stand?", "on the left press [watch], hold right up to the wall, press [watch]. then stand on the little lift in the gap, and press [go]: they walk over you, and the button lifts you."],
   "One more thing": ["one lesson, used twice: first they carry you, then you carry them. they start at a mirror, so they do it the other way round.", "show them block and ledge on the left, starting at the first mirror. then ride on their head over the amber: [go].", "the blue wall lets only them through. stand just before it, where their first hop lands (watch the dotted line), and press [go]. your head is the block now."],
-  "Keep up": ["the floor is there for you only while they have just stood on it. watching first and going alone doesn't work.", "stand where they stand, press [go], and do what they do half a second later: right over two floors, up the wind, wait for them there, then left again."],
+  "Keep up": ["the floor is there for you only while they have just stood on it. watching first and going alone doesn't work.", "press [go]. they take a run-up from the wall. then do what they do half a second later: right over two floors, up the wind, wait for them there, then left again."],
 };
 
 /** What the keys do at this moment, for the line along the top. */
 export function cue(w: World, roof: boolean): string {
   if (roof || w.dead) return "";
-  if (w.level.glass) return "your twin moves with you, the other way round";
-  if (w.mode === "follow") return "your twin just follows you here";
-  if (w.level.lead) return w.mode === "go" ? "your twin is showing the way" : "[go] your twin shows the way";
   if (w.mode === "watch") return w.rec.some(k => k) ? "showing them...   [watch] stop   [go] stop, and they start" : "showing them: now move   or [watch] again: just come here";
-  if (w.mode === "go") return "your twin does the moves you showed   [go] stop";
+  if (w.mode === "go") return w.own ? "your twin is showing the way   [go] stop" : "your twin does the moves you showed   [go] stop";
+  if (w.own) return "[go] your twin shows the way   [watch] show new moves";
   return (w.tape.length ? "[go] your twin does your moves   [watch] show new moves" : "[watch] show your twin");
 }
 

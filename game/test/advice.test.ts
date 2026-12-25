@@ -172,8 +172,20 @@ test("Mirror stair: doing what the help says takes you to the door", () => {
     : /right here: press .watch. twice/.test(s) ? CALL : /jump straight up/.test(s) ? [...hold(LEFT, back), 0, 0, 0, ...hold(RIGHT | JUMP, back - 2), ...hold(0, 40)] : /press .go/.test(s) ? [GO, ...hold(0, 20)] : /hold right until you land/.test(s) ? hold(RIGHT | JUMP, 60) : /right, through the door/.test(s) ? [RIGHT] : null; }, 6000); assert.ok(w.done, `${slow} ${jump} ${back}\n${seen(l)}`); }
 });
 
-test("Let me down: doing what the help says takes you to the door", () => {
-  for (const slow of [0, 20, 45]) { const l: string[] = [], keys = (s: string, w: World) => { note(l, s, w); return /go left, into|over the wall|further left|now left/.test(s) ? LEFT : /hold right|to the right/.test(s) ? RIGHT : 0; }, w = obey("Let me down", slow, (s, w) => [keys(s, w)], 6000, keys); assert.ok(w.done, `${slow}\n${seen(l)}`); }
+test("The copying game: doing what the help says opens every door, also half a second late", () => {
+  for (const slow of [0, 15, 30]) { const l: string[] = [], w = obey("The copying game", slow, (s, w) => { note(l, s, w);
+    return /^(what they know is not a long walk to the left. )?press .watch., hold left/.test(s) ? [WATCH, 0] : /hold left/.test(s) || /holding left/.test(s) ? [LEFT] : /now press .watch./.test(s) ? [WATCH, 0] : /go to the mirror/.test(s) ? [RIGHT] : /right here: press .watch. twice/.test(s) ? CALL : /press .go/.test(s) ? [GO] : /go left/.test(s) ? [LEFT] : null; });
+    assert.ok(w.done, `${slow}\n${seen(l)}`); }
+});
+
+test("Hold on tight: doing what the help says takes you over the amber glass", () => {
+  for (const slow of [0, 20, 45]) { const l: string[] = [], w = obey("Hold on tight", slow, (s, w) => { note(l, s, w);
+    return /press .watch., hold left/.test(s) ? [WATCH, 0] : /now hold left/.test(s) ? [LEFT] : /now press .watch./.test(s) ? [WATCH, 0] : /stand at the mirror/.test(s) ? Math.abs(w.man.x + 5 - 72) > 4 ? [w.man.x + 5 < 72 ? RIGHT : LEFT] : [0, 0, 0, 0, 0, 0, ...CALL] : /go to them/.test(s) ? [w.man.x < w.bud.x ? RIGHT : LEFT] : /jump up onto their head/.test(s) ? [...hold(JUMP, 24), ...hold(0, 30)] : /press .go/.test(s) ? [GO, 0] : /you are over/.test(s) ? [w.man.x > 20 * 16 + 4 ? LEFT : RIGHT] : null; });
+    assert.ok(w.done, `${slow}\n${seen(l)}`); }
+});
+
+test("Keep up: called back to anywhere on the ground, they still know the whole way", () => {
+  for (let x = 17; x < 90; x += 6) { const w = after("Keep up", "t5"); w.bud.x = x; w.step(GO); for (let i = 0; i < 1500 && w.mode === "go"; i++) { w.step(0); assert.equal(w.budDead, 0, `from ${x}`); } assert.ok(w.bud.y < 64, `from ${x}`); }
 });
 
 test("There and back: doing what the help says takes you to the door", () => {
