@@ -243,7 +243,7 @@ export class Scene {
       fb.blit(hero({ ...this.pose(b, i), sq: 0, move: "top", blink: at.k > 0, arm: "none" }), Math.round(at.x) - HX, Math.round(at.y) - HY - OY, { flip: b.face < 0 }); return;
     }
     if (this.out) {   // leaving together: orange comes to the door, then both go in, side by side
-      const o = this.out, far = Math.hypot(w.man.x - w.bud.x, w.man.y - w.bud.y) >= 28, come = far ? Math.min(1, o / 0.6) : Math.min(1, o / 0.35), k = come * come * (3 - 2 * come), fade = Math.max(0, 1 - Math.max(0, o - 0.68) * 3.4);
+      const o = this.out, far = Math.hypot(w.man.x - w.bud.x, w.man.y - w.bud.y) >= 28, come = far ? Math.min(1, o / 0.6) : Math.min(1, o / 0.35), k = come * come * (3 - 2 * come), fade = Math.max(0, 1 - Math.max(0, o - 0.8) * 5);
       const side = w.bud.x < w.man.x ? -9 : 9, inn = Math.min(1, Math.max(0, o - 0.68) * 5), door = this.doorX(w.man.x), px = (i ? w.bud.x + (w.man.x + side - w.bud.x) * k : w.man.x) * (1 - inn) + (door + (i ? side * 0.4 : 0)) * inn, py = i ? w.bud.y + (w.man.y - w.bud.y) * k - (far ? Math.sin(k * Math.PI) * 30 : 0) : w.man.y;
       if (i && far && come < 1) { fb.disc(Math.round(px) + 5, Math.round(py) + 6 - OY, 13, AMBER, 0.2); this.parts.push({ x: px + 5, y: py + 8, vx: 0, vy: 0.1, g: 0, life: 16, max: 16, c: AMBER, r: 2 }); }
       const move = i && come < 1 ? (far ? "up" as const : "walk" as const) : o > 0.68 ? "walk" as const : "stand" as const;

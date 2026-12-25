@@ -1,6 +1,7 @@
 // What stands behind a room. One rule: one thing to look at in each room, big and simple; everything else on the wall is quiet.
 import { Fb, mix, hash, type Col } from "./gfx.ts";
 import type { World } from "./sim.ts";
+import { building, HEIGHT } from "./building.ts";
 const T = 16, GOLD = 0xb8924c, GOLDSH = 0x6e5236;
 /** The evening outside: the same five colours as on the title. */
 export const DUSK = [0x2a1f52, 0x6a3a78, 0xc05f86, 0xf08f7c, 0xf8c890];
@@ -46,7 +47,7 @@ export function centrepiece(fb: Fb, w: World, L: { sky: [Col, Col]; far: Col; fa
       for (const q of [x + 8, x + ww - 9]) for (let j = y; j >= 0 && (w.grid[j >> 4]?.[q >> 4] ?? "#") !== "#"; j--) fb.rect(q, j, 1, 1, 0x9a6a50);
       fb.rect(x + 3, y + 3, ww, hh, sh); fb.rect(x, y, ww, hh, 0x5c3a30); const p = [0x7c4a70, 0xa85c74, 0xcc7c6c, 0xdca07c]; for (let j = 2; j < hh - 2; j++) fb.rect(x + 2, y + j, ww - 4, 1, p[Math.min(3, Math.floor(j / hh * 4.2))]);
       fb.disc(cx + ww * 0.2, y + hh - 18, 11, 0xecc890); for (let q = 2; q < ww - 2; q++) { const a = 9 + Math.round(Math.sin(q / 11) * 3); fb.rect(x + q, y + hh - 2 - a, 1, a, 0x5a3458); }
-      const tx = Math.round(cx + ww * 0.2) - 6; for (let j = 0; j < hh - 16; j++) fb.rect(tx + (j < 8 ? 5 - (j >> 1) : 1), y + 8 + j, j < 8 ? 2 + (j >> 1) * 2 : 10, 1, 0x40264a); fb.rect(tx + 5, y + 20, 2, 3, 0xecc890);
+      building(fb, Math.round(cx + ww * 0.2), y + hh - 6, (hh - 14) / HEIGHT, { c: 0x40264a, edge: 0x5a3458, lamp: 0.9, glow: 0xecc890 });
       for (const [q, col] of [[-20, 0x5a86a8], [-10, 0xd08048]] as const) { fb.rect(cx + q, y + hh - 19, 5, 5, col); fb.rect(cx + q - 1, y + hh - 15, 7, 6, mix(col, 0x20142c, 0.3)); }
       fb.rect(x, y, ww, 2, 0x8a5a44); beam(cx - 60, 6, 6, cx, y + hh, ww + 10);
     } else if (z === 2) {   // the back of a great clock, with the day behind its glass

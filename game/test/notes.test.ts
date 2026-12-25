@@ -64,7 +64,7 @@ test("words of the first rooms: a right lesson after a wrong one is called right
 });
 
 test("what they had not said yet at the door is said in the next room", () => {
-  const g = new Game(fresh(), host), r = room("Come in"), log = new Player(r).play(r.solution).log; g.enter(r); for (let i = 0; i < 330; i++) g.tick(0);
+  const g = new Game(fresh(), host), r = room("Come in"), log = new Player(r).play(r.solution).log; g.enter(r); g.zoneCard = 0; for (let i = 0; i < 100; i++) g.tick(0);
   for (const k of log) if (!g.out) g.tick(k); while (g.room === r) g.tick(0);
   assert.equal(g.room.id, "1-2"); assert.equal(g.lines.at(-1)?.[1], "come on. i'll show you."); assert.ok(g.talk); assert.ok(g.lines.length < 4);
   g.enter(room("Ferry")); assert.equal(g.talk, null);

@@ -1,5 +1,5 @@
 // The look of everything that isn't the room itself: plain dark boxes with a thin line inside, small words, one warm colour.
-import { Fb, bayer, sent, text, textC, textW, type Col } from "./gfx.ts";
+import { Fb, mix, sent, text, textC, textW, type Col } from "./gfx.ts";
 
 export const INK = 0x1a1220, PAPER = 0xfff0d8, DIM = 0x9a8898, WARM = 0xffc070, BOARD = 0x1a1220, TRIM = 0x6f4a46, M = 6;
 export const ease = (k: number) => { k = Math.max(0, Math.min(1, k)); return k * k * (3 - 2 * k); };
@@ -22,5 +22,7 @@ export function bubble(fb: Fb, s: string, who: 0 | 1, x: number, y: number, tx: 
 export const heading = (fb: Fb, s: string, cx: number, y: number, c: Col = WARM) => textC(fb, s, cx, y, c, 2);
 /** A small five-pointed star, 7 x 7. */
 export function star(fb: Fb, x: number, y: number, c: Col) { ["...#...", "..###..", "#######", ".#####.", "..###..", ".##.##.", ".#...#."].forEach((r, j) => [...r].forEach((v, i) => { if (v === "#") fb.set(x + i, y + j, c); })); }
-/** One picture turns into the next, dot by dot. k: 0 = still the old one. */
-export function dissolve(fb: Fb, old: Fb, k: number) { for (let y = 0, i = 0; y < fb.h; y++) for (let x = 0; x < fb.w; x++, i++) if (bayer(x, y) > k) fb.p[i] = old.p[i]; }
+/** From the old picture to the new one through the dark: k 0..0.5 the old one goes, 0.5..1 the new one comes. In steps, so the colours stay few. The first `keep` lines are left alone. */
+export function fade(fb: Fb, old: Fb, k: number, keep = 0) {
+  const from = k < 0.5 ? old.p : fb.p, a = Math.round(Math.min(1, k < 0.5 ? 1 - k * 2.2 : (k - 0.5) * 2) * 6) / 6; for (let i = keep * fb.w; i < fb.p.length; i++) fb.p[i] = a <= 0 ? 0x0a0810 : a >= 1 ? from[i] : mix(0x0a0810, from[i], a);
+}

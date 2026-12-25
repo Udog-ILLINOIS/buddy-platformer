@@ -43,7 +43,7 @@ export function drawLast(fb: Fb, t: number, frame: number, save: Save) {
   const s = save; paintBack(fb, 5, LOOKS[5], 3); fb.rect(0, 186, VW, 30, 0x171431); fb.rect(0, 186, VW, 1, 0xffe0d0);
   figure(fb, frame, 0, 168, 186, { move: "sit" }); figure(fb, frame, 1, 190, 186, { move: "sit", mem: 1 });
   const line = (at: number, str: string, y: number, c: number, k = 1) => { if (t > at) textC(fb, sent(str), VW / 2, y, mix(0x3a2c56, c, Math.min(1, (t - at) / 40)), k, INK); };
-  line(30, "twins", 14, 0xfff0d0, 4); line(70, "raised at an inn, one person on dad's stage, two sets of footsteps to grandma.", 42, PAPER); line(100, "you showed them the way. they remembered the rest", 54, 0xffc090);
+  line(30, "twins", 14, 0xfff0d0, 4); line(70, "the inn is open again. all four of them are home.", 42, PAPER); line(100, "the lamp is lit every night, and nobody has to do it alone", 54, 0xffc090);
   PHOTOS.forEach((p, i) => { const r = ROOMS.find(q => q.name === p.room)!, x = 13 + i * 52; if (t < 130 + i * 14) return; const has = s.photos.includes(r.name); thumb(fb, has ? p.room : "", x, 72, 2); if (!has) textC(fb, r.id, x + 24, 87, DIM); });   // who they are, in seven pictures: a gap says where it still hangs
   const mins = Math.floor(s.time / 3600), left = PHOTOS.filter(p => !s.photos.includes(p.room)).map(p => ROOMS.find(r => r.name === p.room)!.id);
   line(140, `${mins} minute${mins === 1 ? "" : "s"}   ${s.deaths} fall${s.deaths === 1 ? "" : "s"}   ${s.photos.length} of ${PHOTOS.length} photos${s.pats ? `   ${s.pats} pats` : ""}`, 114, PAPER);

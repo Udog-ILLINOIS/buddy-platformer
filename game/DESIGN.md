@@ -130,7 +130,7 @@ The author: close, not complete. Kept: the dark warm rooms, the bricks, the boxe
 - **Walls** get darker and quieter the deeper they go, so the room is what you look at. The sky on the fourth floor goes through a clear pale blue instead of grey.
 - **Light**: the colour of the place fades towards a light without the purple ring that a skipped step left there.
 - **Words**: the strip of moves is as long as the moves and sits under the line about them; bubbles stay off faces and have no pole; the font has quotation marks.
-- **Title**: hills, evening clouds, grass in the wind. The lamp on the tower burns once the story is finished.
+- **Title**: hills, evening clouds, grass in the wind. The lamp on the house burns once the story is finished.
 
 ## The look, by rules (2026-12-24, late)
 
@@ -144,3 +144,21 @@ What they agree on is value before colour, one light, few colours, calm next to 
 5. **One thing to look at in each room** (`src/backdrop.ts`), in its biggest empty place: the window at dusk, the painted tower, the great clock, the mirror that remembers two, the rising sun. Everything else on the wall is quiet. The dusk is the title's dusk.
 6. **Bricks only at the rim** of a wall; inside it is one dark shape.
 7. **Two voices of one alphabet.** Speech and help in small letters with capitals where sentences begin (`src/letters.ts`), signs, keys and titles in capitals.
+
+## One house, one way between pictures, an ending (2026-12-24, night)
+
+The author: the thing the screen does before each level is weird, the menu doesn't stand out, the tower makes no sense, the story isn't complete, the
+animation is sloppy.
+
+- **Between pictures there is one move: it goes dark, the next one comes up** (`FADE` 24 frames, you can walk after `HOLD` 12). Before: two rooms pushed
+  past each other with a line of keys travelling through the middle, a slab over half the new room between film bars, dots between screens. The line of
+  keys along the top is solid and never moves. Then one thing at a time: the room and its name, the words of the twins, the help.
+- **The tower is a house** (`src/building.ts`): the family keeps a lamp. Inn, theatre, clock, terrace, mirrors of the lamp, lamp. The six floors of the
+  game are the six you see from outside, drawn by the same code on the title, in the films, in the first photograph and on the stage.
+- **The page between floors** is that house cut open, with the twins walking up one. It stays as long as its text takes to read, or until a key.
+- **Menus** all live in the same box, on the title too. 4.5 to 1 at least, checked.
+- **Every question gets an answer**: the list is at the top of `src/story.ts`. New: where everybody is (out looking for blue), why nothing came (the letters
+  are in the bag), who they are (the ones who keep the lamp). The parents come home along the road that was empty in the night film, by the light. The
+  first film opens with a photograph and a promise on its back; the last one closes with a new photograph and the answer.
+- **Films**: bodies get a new pose in every picture (30 a second, it was 15). Long looks were cut, the broken stair is seen from far enough to know what it is.
+- `test/look.test.ts` checks contrast, the change of rooms and the house.

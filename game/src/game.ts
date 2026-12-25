@@ -17,8 +17,8 @@ import { FILMS } from "./cine/films.ts";
 import { LESSONS, Stage, lessonsOf } from "./lessons.ts";
 import { Watcher, report } from "./notes.ts";
 import { PHOTOS, print, thumb, PW, PH } from "./photos.ts";
-import { INK, PAPER, DIM, WARM, TRIM, M, board, bubble, dissolve, ease, panel, star } from "./ui.ts";
-import { drawTower } from "./tower.ts";
+import { INK, PAPER, DIM, WARM, TRIM, M, board, bubble, ease, fade, panel, star } from "./ui.ts";
+import { drawHouse, drawTower, pageTime } from "./tower.ts";
 import { drawAlbum, drawKeys, drawLast, drawRules } from "./pages.ts";
 
 export interface Host {
@@ -28,21 +28,23 @@ export interface Host {
 }
 interface Item { label: string; value?: () => string; act?: () => void; side?: (d: number) => void; off?: boolean }
 export const UP = 1 << 10, OK = 1 << 11, BACK = 1 << 12, RESTART = 1 << 13, PAUSE = 1 << 14, HINT = 1 << 15, UNDO = 1 << 16;   // menu keys, beside the world's own
-const S1 = 60, BARS = 18;   // BARS: the black strips of a film
+const S1 = 60;
+/** The one way from any picture to the next: it goes dark, and the next one comes up. FADE frames in all; you can move from HOLD on. */
+export const FADE = 24, HOLD = 12;
 type Screen = "title" | "play" | "pause" | "rooms" | "settings" | "controls" | "how" | "photos" | "end" | "cut" | "night" | "nightover" | "climb" | "climbover";
-const CARD = 520;   // a new floor and what it was to them
 
 export class Game {
   fb = new Fb(VW, VH, 0); scene = new Scene(); save: Save; host: Host;
   screen: Screen = "title"; from: Screen = "title"; t = 0; sel = 0; prev = 0;
   room: Room = ROOMS[0]; w: World; card = 0; zoneCard = 0;
-  slide: { old: Fb; t: number } | null = null;
+  slide: { old: Fb; t: number; keep: number } | null = null;
   roomTime = 0; waved = 0; endT = 0; ask = 0; stuck = 0; hint = 0;   // how many hints of this room are open
   night: Night | null = null; best = 0; overT = 0;   // best: your highest before this climb
   past: { w: World; lessons: number }[] = []; rewinding = 0;   // half a minute to go back through
   lessons = 0; out = 0; outLen = 1; toast = { t: 0, s: "", star: false }; shot = { t: 0, room: "" }; copied = 0;
   zone = 5;    // which music
-  private last = { screen: "title" as Screen, pic: new Fb(VW, VH, 0), t: -99, film: -99, sel: 0, selT: 0, seen: -99 };   // the screen before this one, when it changed, and when a picture was last drawn
+  private page = 1; private below = -1; private wasIn = -1;   // the floor they come from
+  private last = { screen: "title" as Screen, was: "title" as Screen, pic: new Fb(VW, VH, 0), t: -99, seen: -99 };   // the screen before this one, when it changed, and when a picture was last drawn
 
   constructor(save: Save, host: Host) {
     this.save = save; this.host = host; this.w = new World(ROOMS[0]); this.scene.enter(this.w);
@@ -54,9 +56,10 @@ export class Game {
   enter(room: Room, slide = false) {
     const old = slide ? this.snapshot() : null;
     this.room = room; this.w = new World(room); this.scene.enter(this.w);
-    this.slide = old ? { old, t: 0 } : null; this.camp = null; this.told = 0;
-    this.screen = "play"; this.roomTime = 0; this.waved = 0; this.stuck = 0; this.hint = 0; this.past = []; this.rewinding = 0; this.lessons = 0; this.out = 0; this.slip = 0; this.lost = 0; this.fell = 0; this.scrap = 0; this.halt = 0; this.here = 0; this.read = this.acted = 0; this.lines = this.night ? [] : TALK[room.name] ?? this.rest; this.rest = []; this.talk = this.lines.length && this.save.cleared[room.id] === undefined ? { n: 0, t: -40 } : null; this.shot = { t: 0, room: "" }; this.zone = room.zone; this.card = 150;
-    this.zoneCard = !this.night && room.id.endsWith("-1") && room.zone >= 0 ? CARD : 0;
+    this.camp = null; this.told = 0;
+    this.screen = "play"; this.roomTime = 0; this.waved = 0; this.stuck = 0; this.hint = 0; this.past = []; this.rewinding = 0; this.lessons = 0; this.out = 0; this.slip = 0; this.lost = 0; this.fell = 0; this.scrap = 0; this.halt = 0; this.here = 0; this.read = this.acted = 0; this.lines = this.night ? [] : TALK[room.name] ?? this.rest; this.rest = []; this.talk = this.lines.length && this.save.cleared[room.id] === undefined ? { n: 0, t: -70 } : null; this.shot = { t: 0, room: "" }; this.zone = room.zone; this.card = 150;
+    this.below = this.night || this.wasIn < 0 ? -1 : this.wasIn; this.wasIn = room.zone; this.zoneCard = !this.night && room.id.endsWith("-1") && room.zone >= 0 ? this.page = pageTime(ZONES[room.zone].tell) : 0; this.slide = old ? { old, t: 0, keep: this.night || this.zoneCard || !this.save.settings.prompts ? 0 : 12 } : null;   // keep: the line of keys along the top is the same in every room, so it never fades
+   
     if (!this.night) { this.said = null; this.watcher.enter(this.note(), !!this.save.cleared[room.id]); this.save.at = room.id; this.host.save(this.save); }
     this.class = this.night ? [] : lessonsOf(room.name).filter(l => !this.save.taught.includes(l.id)).map(l => new Stage(l, room.zone)); this.classT = 0; this.classN = this.class.length;
     this.syncKeys();
@@ -145,7 +148,7 @@ startClimb(seed = Math.floor(Math.random() * 1e9)) { this.night = null; this.cli
     const started = Object.keys(s.cleared).length > 0;
     switch (this.screen) {
       case "title": return [
-        { label: started ? (s.finished && s.at === "1-1" ? "climb again" : "continue") : "start", value: () => started ? s.finished && s.at === "1-1" ? "" : s.at : "", act: () => { this.night = null; const r = ROOMS.find(r => r.id === s.at) ?? ROOMS[0]; if (!started) this.play("intro", () => this.enter(r)); else this.enter(r); } },
+        { label: started ? (s.finished && s.at === "1-1" ? "climb again" : "continue") : "start", value: () => started ? s.finished && s.at === "1-1" ? "" : s.at : "", act: () => { this.night = null; this.wasIn = -1; const r = ROOMS.find(r => r.id === s.at) ?? ROOMS[0]; if (!started) this.play("intro", () => this.enter(r)); else this.enter(r); } },
         ...(started ? [{ label: "rooms", act: () => { go("rooms")(); this.sel = Math.max(0, ROOMS.findIndex(r => r.id === s.at)); } }] : []),
         ...(started ? [{ label: "photos", act: go("photos"), value: () => `${s.photos.length} of ${PHOTOS.length}` }] : []),
         { label: "how to play", act: () => { go("how")(); this.openBook(); } }, { label: "settings", act: go("settings") },
@@ -196,7 +199,7 @@ startClimb(seed = Math.floor(Math.random() * 1e9)) { this.night = null; this.cli
       if (press & LEFT) move(-1); if (press & RIGHT) move(1);
       const z = ROOMS[this.sel].zone, col = this.sel - ROOMS.findIndex(r => r.zone === z);
       for (const [bit, d] of [[UP, -1], [DOWN, 1]] as const) if (press & bit) { const row = ROOMS.filter(r => r.zone === z + d); const n = ROOMS.indexOf(row[Math.min(col, row.length - 1)]); if (n >= 0 && this.unlocked(n)) { this.sel = n; this.host.sfx("menu"); } }
-      if (press & OK) { this.host.sfx("pick"); this.night = null; this.enter(ROOMS[this.sel]); }
+      if (press & OK) { this.host.sfx("pick"); this.night = null; this.wasIn = -1; this.enter(ROOMS[this.sel]); }
       return;
     }
     if (this.screen === "how" && press & (LEFT | RIGHT)) { this.openBook((this.sel + (press & RIGHT ? 1 : LESSONS.length)) % (LESSONS.length + 1)); this.host.sfx("menu"); return; }
@@ -225,8 +228,12 @@ startClimb(seed = Math.floor(Math.random() * 1e9)) { this.night = null; this.cli
   }
   private playTick(keys: number, press: number) {
     // a key tapped while the next room slides in, or in the last moment at the door, counts as soon as you are there
-    if (this.slide && this.slide.t < 25 || this.out && this.out <= 20) this.early |= press & (WATCH | GO | HINT); else if (this.early && !this.out) { keys |= this.early; press |= this.early; this.early = 0; }
-    if (this.slide) { if (++this.slide.t >= 34) this.slide = null; else if (this.slide.t < 26) { this.scene.tick(); return; } }
+    if (this.slide && this.slide.t < HOLD && !this.zoneCard || this.out && this.out <= 20) this.early |= press & (WATCH | GO | HINT); else if (this.early && !this.out) { keys |= this.early; press |= this.early; this.early = 0; }
+    if (this.slide) { if (++this.slide.t >= FADE) this.slide = null; else if (this.slide.t <= HOLD) { if (!this.zoneCard) this.scene.tick(); return; } }
+    if (this.zoneCard) {   // the page between floors: it goes by itself, or as soon as you want to
+      if (press & PAUSE) { this.screen = "pause"; this.sel = 0; this.host.sfx("menu"); return; }
+      if (press && this.zoneCard < this.page - 30) this.zoneCard = 1; if (!--this.zoneCard) { const old = new Fb(VW, VH, 0); this.drawPage(old, 1); this.slide = { old, t: 0, keep: 0 }; this.w.man.prev = 127; } return;
+    }
     if (this.out) {   // through the door: he hops, you go in
       this.w.ev = []; this.scene.out = 1 - --this.out / this.outLen; this.scene.tick(); if (!this.out) this.leave(); return;
     }
@@ -246,7 +253,7 @@ startClimb(seed = Math.floor(Math.random() * 1e9)) { this.night = null; this.cli
     if (this.rewinding) { this.rewinding = 0; this.w.man.prev = keys & 127; }
     if (this.roomTime % 2 === 0) { this.past.push({ w: this.w.clone(), lessons: this.lessons }); if (this.past.length > 900) this.past.shift(); }
     const w = this.w, s = this.scene;
-    if (this.card) this.card--; if (this.zoneCard) this.zoneCard = keys && this.zoneCard < CARD - 130 && this.zoneCard > 30 ? 30 : this.zoneCard - 1;   // it makes way as soon as you play
+    if (this.card) this.card--;
     this.roomTime++; this.save.time++; this.stuck++;
     const deaths = w.deaths, showing = w.mode === "watch", held = w.budDead, going = w.mode === "go", knew = w.tape.length;
     w.step(keys & (this.room.roof ? 127 & ~(WATCH | GO) : 127));   // on the roof there is nothing left to show
@@ -285,7 +292,7 @@ startClimb(seed = Math.floor(Math.random() * 1e9)) { this.night = null; this.cli
   }
   /** Nobody goes through alone: your twin comes to you first, from wherever they are. */
   private depart() {
-    const w = this.w; this.outLen = this.out = this.room.follow || Math.hypot(w.man.x - w.bud.x, w.man.y - w.bud.y) < 28 ? 44 : 72; this.toast.t = 0; this.rest = this.talk && !this.night ? this.lines.slice(this.talk.n + (this.talk.t > 60 ? 1 : 0)) : []; this.talk = null; if (this.out > 44) this.host.sfx("here");
+    const w = this.w; this.outLen = this.out = this.room.follow || Math.hypot(w.man.x - w.bud.x, w.man.y - w.bud.y) < 28 ? 44 : 60; this.toast.t = 0; this.rest = this.talk && !this.night ? this.lines.slice(this.talk.n + (this.talk.t > 60 ? 1 : 0)) : []; this.talk = null; if (this.out > 44) this.host.sfx("here");
   }
   /** The lessons this room opens with: whatever is new in it, once, before you start. */
   class: Stage[] = []; private classT = 0; private classN = 0;
@@ -336,7 +343,7 @@ startClimb(seed = Math.floor(Math.random() * 1e9)) { this.night = null; this.cli
   // ---------------------------------------------------------------- drawing
   draw(): Fb {
     const fb = this.fb, l = this.last;
-    if (l.screen !== this.screen) { const live = this.t > l.seen && this.t - l.seen < 9; l.pic.copy(fb); if (l.screen === "cut" && live) l.film = this.t; l.screen = this.screen; l.t = l.selT = live ? this.t : -99; l.sel = this.sel; }   // whoever draws only now and then (tests, tools) gets whole pictures else if (l.sel !== this.sel) { l.sel = this.sel; l.selT = this.t; }
+    if (l.screen !== this.screen) { const live = this.t > l.seen && this.t - l.seen < 9; l.pic.copy(fb); l.was = l.screen; l.screen = this.screen; l.t = live ? this.t : -99; }   // whoever draws only now and then (tests, tools) gets whole pictures
     l.seen = this.t;
     switch (this.screen) {
       case "play": this.drawPlay(); break;
@@ -355,9 +362,8 @@ startClimb(seed = Math.floor(Math.random() * 1e9)) { this.night = null; this.cli
     if (this.screen === "controls") this.panel("controls");
     if (this.screen === "how") { const n = `<  ${this.sel + 1} of ${LESSONS.length + 1}  >`; if (this.book) this.book.draw(fb, this.scene.keys, "[jump] back", n); else drawRules(fb, this.scene.keys, n); }
     if (this.screen === "night") { this.panel("night climb"); const l = ["the tower is different every night, and a lamp only burns so long.", "tonight's tower is the same for everyone."]; l.forEach((q, i) => textC(fb, q, VW / 2, 190 + i * 11, PAPER, 1, INK)); }
-    const bars = this.screen === "play" ? Math.round(BARS * Math.max(1 - ease((this.t - l.film) / 44), this.zoneCard && !this.night ? ease(Math.min(this.zoneCard / 30, (CARD - this.zoneCard) / 20)) : 0)) : 0;   // a film ends by opening its bars onto the room; a new floor closes them for a moment
-    if (bars) { fb.rect(0, 0, VW, bars, 0x0a0810); fb.rect(0, VH - bars, VW, bars, 0x0a0810); }
-    const n = l.film === l.t ? 26 : 14; if (this.t - l.t < n && !this.slide) dissolve(fb, l.pic, (this.t - l.t + 1) / n);
+    const box = (x: Screen) => x === "pause" || x === "settings" || x === "controls";   // a box over the picture just opens; everything else goes through the dark
+    if (this.t - l.t < FADE && !this.slide && !(box(this.screen) || box(l.was))) fade(fb, l.pic, (this.t - l.t) / FADE);
     return fb;
   }
   /** The room at night, without the lamp and the words. */
@@ -374,12 +380,10 @@ startClimb(seed = Math.floor(Math.random() * 1e9)) { this.night = null; this.cli
   private drawPlay() {
     this.scene.chatty = !this.night && this.room.zone === 0 && !this.talk && !this.class.length;
     const f = this.night ? this.nightly() : this.beside(), fb = this.fb, sl = this.slide;
-    if (sl) {   // the camera climbs to the next room
-      const k = sl.t / 34, e = k * k * (3 - 2 * k), d = Math.round(e * VH);
-      for (let y = 0; y < VH; y++) { const src = y < d ? f.p.subarray((VH - d + y) * VW, (VH - d + y + 1) * VW) : sl.old.p.subarray((y - d) * VW, (y - d + 1) * VW); fb.p.set(src, y * VW); }
-      if (this.night) drawHud(fb, this.night, this.w, this.t, !!this.night.offer, 0);
-      return;
+    if (sl && sl.t < HOLD) {   // the old picture goes dark; the line of keys along the top stays where it is
+      fb.copy(sl.old); fade(fb, sl.old, sl.t / FADE, sl.keep); if (this.night) drawHud(fb, this.night, this.w, this.t, !!this.night.offer, 0); return;
     }
+    if (this.zoneCard) { this.drawPage(fb, (this.page - this.zoneCard) / 12); return; }
     if (this.rewinding && this.screen === "play") {   // an old film, run backwards
       fb.copy(f); for (let y = 0; y < VH; y++) { const tear = (y + this.t * 5) % 72 < 5 ? 3 : 0, line = y % 3 === 0; for (let x = 0; x < VW; x++) { const c = f.p[y * VW + Math.min(VW - 1, x + tear)], g = ((c >> 16) * 0.35 + ((c >> 8) & 255) * 0.5 + (c & 255) * 0.15) | 0; fb.p[y * VW + x] = mix(c, (Math.min(255, g * 1.08 + 12) << 16) | (g << 8) | Math.floor(g * 0.8), line ? 0.8 : 0.62); } }
       board(fb, VW / 2 - 52, 16, 104, 22); textC(fb, this.past.length ? "< < rewind" : "the start", VW / 2, 21, PAPER); fb.rect(VW / 2 - 44, 31, 88, 2, INK); fb.rect(VW / 2 - 44, 31, Math.round(88 * this.past.length / 900), 2, WARM); return;
@@ -393,10 +397,6 @@ startClimb(seed = Math.floor(Math.random() * 1e9)) { this.night = null; this.cli
       if (landing) drawLanding(fb, n, this.w, this.t, this.scene.keys);
       else if (this.hint) { const k = this.scene.keys, ls = wrap(keyed((this.room as Floor).hint), 270, k), h = ls.length * 13 + 6, y = this.w.man.y < 96 ? VH - 14 - h : 30, wd = Math.max(...ls.map(l => richW(l, k))) + 16, x = Math.round((VW - wd) / 2); fb.rect(x, y, wd, h, INK, 0.88); ls.forEach((l, i) => rich(fb, l, x + 8, y + 5 + i * 13, k)); }
       else if (n.n === 0 && this.roomTime < 900 && this.best < STRETCH && !this.toast.t) { const l = "three fireflies bring gifts, every fifth floor. [hint] helps, for a little light."; const wd = richW(l, this.scene.keys) + 12, x = Math.round((VW - wd) / 2); fb.rect(x, 26, wd, 15, INK, 0.85); rich(fb, l, x + 6, 30, this.scene.keys); }
-    } else if (this.zoneCard) {
-      const a = Math.min(1, this.zoneCard / 30, (CARD - this.zoneCard) / 20), z = ZONES[this.room.zone], ls = z.tell.map(s => wrap(s, 300, this.scene.keys)), h = 56 + ls.flat().length * 11 + 6, y0 = Math.round((VH - h) / 2);
-      fb.rect(0, y0, VW, h, INK, a * 0.95); textC(fb, z.name, VW / 2, y0 + 9, mix(INK, PAPER, a), 3); textC(fb, sent(z.sub), VW / 2, y0 + 31, mix(INK, 0xffb060, a));
-      let y = y0 + 48; ls.forEach((l, i) => { const k = Math.max(0, Math.min(a, (CARD - this.zoneCard - 30 - i * 70) / 30)); for (const s of l) { textC(fb, s, VW / 2, y, mix(INK, 0xd8ecff, k)); y += 11; } y += 4; });
     } else if (this.card > 20) { const a = Math.min(1, (this.card - 20) / 25); text(fb, `${this.room.id}  ${this.room.name}`, M, this.save.settings.prompts ? 18 : M, PAPER, 1, INK, a); }
     if (this.screen === "play") this.drawHelp();
     if (this.toast.t && !this.zoneCard) { const s = sent(this.toast.s), a = Math.min(1, this.toast.t / 20), ww = textW(s) + (this.toast.star ? 22 : 12), x = this.night ? Math.round((VW - ww) / 2) : VW - ww - (this.pic ? 34 : M), y = this.night ? 26 : 16 - Math.round((1 - ease(this.toast.t / 20)) * 4); board(fb, x, y, ww, 13, 0.94 * a); if (this.toast.star) star(fb, x + 5, y + 3, 0xffd860); text(fb, s, x + (this.toast.star ? 16 : 6), y + 4, mix(INK, this.toast.star ? 0xffe8a0 : PAPER, a)); }
@@ -410,7 +410,17 @@ startClimb(seed = Math.floor(Math.random() * 1e9)) { this.night = null; this.cli
       if (!has && this.roomTime < 60 * 8) { const at = this.pic, s = "A photo", x = Math.max(4, Math.min(VW - 4 - textW(s), at.x * 16 - this.cam + 8 - (textW(s) >> 1))), y = at.y * 16 + 18; board(fb, x - 5, y - 4, textW(s) + 10, 13, 0.9); text(fb, s, x, y, 0xfff0a0); }
     }
     if (this.save.settings.timer) { const f = (n: number) => `${Math.floor(n / 3600)}:${((n % 3600) / 60).toFixed(1).padStart(4, "0")}`; const s = `${f(this.roomTime)}   ${f(this.save.time)}`; board(fb, VW - M - textW(s) - 10, VH - 18, textW(s) + 10, 13, 0.9); text(fb, s, VW - M - 5 - textW(s), VH - 14, PAPER); }
-    if (this.class.length && !this.zoneCard && this.screen === "play") this.class[0].draw(fb, this.scene.keys, this.class.length > 1 ? "[jump] Next" : "[jump] Go on", this.classN > 1 ? `${this.classN - this.class.length + 1} of ${this.classN}` : "", this.classT / 16);
+    if (sl) fade(fb, sl.old, sl.t / FADE, sl.keep);
+    if (this.class.length && !this.zoneCard && !sl && this.screen === "play") this.class[0].draw(fb, this.scene.keys, this.class.length > 1 ? "[jump] Next" : "[jump] Go on", this.classN > 1 ? `${this.classN - this.class.length + 1} of ${this.classN}` : "", this.classT / 16);
+  }
+  /** The page between floors: which floor this is, what it was to them, and the house with the two of them going up. */
+  private drawPage(fb: Fb, k: number) {
+    const z = ZONES[this.room.zone], t = this.page - this.zoneCard, x = 20, on = (at: number) => Math.max(0, Math.min(1, (t - at) / 20)), page = 0x171228;
+    drawHouse(fb, t, this.room.zone, this.below); let y = 52;
+    text(fb, `Floor ${this.room.zone + 1}`, x, y, WARM); y += 13; for (const w of z.name.length > 9 ? z.name.split(" ") : [z.name]) { text(fb, w, x, y, PAPER, 3); y += 21; } text(fb, sent(z.sub), x, y + 1, 0xffb060); y += 20;
+    z.tell.forEach((s, i) => { const a = on(40 + i * 70); for (const l of wrap(s, 186, this.scene.keys)) { if (a) text(fb, l, x, y, mix(page, 0xd8ecff, a)); y += 11; } y += 5; });
+    if (t > 60) rich(fb, "[jump] Go on", x, 198, this.scene.keys, DIM);
+    if (k < 1) for (let i = 0; i < fb.p.length; i++) fb.p[i] = mix(0x0a0810, fb.p[i], Math.ceil(k * 6) / 6);
   }
   /** The words over the room: what the keys do now, what to do next, and any hint asked for. */
   /** Where this room's photo hangs. */
@@ -419,10 +429,10 @@ startClimb(seed = Math.floor(Math.random() * 1e9)) { this.night = null; this.cli
     const fb = this.fb, keys = this.scene.keys, w = this.w, hints = this.hints();
     if (this.save.settings.prompts && !this.night && !this.shot.t) {
       const c = sent(cue(w, !!this.room.roof));
-      if (!this.room.roof) { fb.rect(0, 0, VW, 12, INK, 0.8); rich(fb, c, 5, 3, keys); if (hints.length) { const h = "[undo] Rewind  [hint] Hint"; rich(fb, h, VW - 5 - richW(h, keys), 3, keys, DIM); } }
+      if (!this.room.roof) { fb.rect(0, 0, VW, 12, INK); rich(fb, c, 5, 3, keys); if (hints.length) { const h = "[undo] Rewind  [hint] Hint"; rich(fb, h, VW - 5 - richW(h, keys), 3, keys, DIM); } }
     }
     if (this.class.length || this.night || this.zoneCard || this.out || (this.shot.t && !this.hint)) return;
-    this.said = null;
+    this.said = null; if (this.roomTime < 100 && !this.hint && !this.fell && !this.lost && !this.slip) return;   // first the room and its name, then the words
     const coach = this.roomTime < 60 * 9 || w.slow || STAY.has(this.room.name) ? COACH[this.room.name]?.(w) : null, late = w.mode !== "go" && (this.stuck > 60 * 60 && this.stuck < 60 * 66 || w.loops > 5 && !this.note().hints && this.stuck % 1200 < 420);
     if (this.room.roof) { if (!this.waved && this.roomTime > 60 * 5) { const s = "[use] Wave back", x = Math.round(w.man.x - this.cam) + 5 - Math.round(richW(s, keys) / 2); rich(fb, s, x, Math.round(w.man.y) - 30 + Math.round(Math.sin(this.t / 20)), keys); } return; }   // they have waved a few times: here is your hand
     const body = this.said = this.hint ? hints[this.hint - 1] : this.fell && this.save.settings.prompts ? this.room.lead ? "they fell, and you carried them back. press [go] and try again. forgot the way? [restart] brings it back." : "the boards broke under them. they are rotten: they hold a walk, not a stop." : this.lost && this.save.settings.prompts ? "you fell. they learned it up to the edge." : this.halt && this.save.settings.prompts ? "you stopped them halfway. press [go] once more, and they start again from the first step." : this.scrap && this.save.settings.prompts ? "now they know only those few steps. to get the old moves back, hold [undo] until before you showed them." : this.slip && !coach && this.save.settings.prompts ? "slipped? hold [undo] to rewind." : coach ?? ((w.frame > 60 * 20 || this.here > 1 && w.frame > 600 || w.deaths > 2) && !w.tape.length && w.mode === "wait" && !CALLS.has(this.room.name) && this.room.needsBuddy !== false ? "your twin only does what you show them. press [watch], do the moves, press [watch]." : late && hints.length ? "stuck? press [hint] for a hint." : null);
@@ -470,15 +480,16 @@ startClimb(seed = Math.floor(Math.random() * 1e9)) { this.night = null; this.cli
     if (t > 90 && this.shot.t > 24) { const s = "[jump]"; rich(fb, s, Math.round(x + PW / 2 - richW(s, this.scene.keys) / 2), y + PH + 18 + h, this.scene.keys, DIM); }
   }
   private drawTitle() {
-    const fb = this.fb; drawTower(fb, this.t, this.save.finished); textC(fb, "twins", 116, 34, 0xfff0d0, 7, 0x12132c); if (this.screen !== "title") return;
-    const it = this.items(); this.sel = Math.min(this.sel, it.length - 1);
-    it.forEach((m, i) => { const y = 84 + i * 12, on = i === this.sel, c = m.off ? 0x74406c : on ? 0xffffff : 0x3a1f48; if (on) text(fb, ">", 56 + Math.round(Math.sin(this.t / 8)), y, 0xffffff, 1, 0x3a1f48); text(fb, sent(m.label), 66, y, c, 1, on ? 0x3a1f48 : -1); const v = m.value?.(); if (v) text(fb, v, 74 + textW(m.label), y, m.off ? 0x74406c : 0xc05a5a); });
-    const k = (a: string) => this.host.keyName(a); const foot = "[jump] Choose    [watch] [go] Work with your twin"; void k; rich(fb, foot, Math.round((VW - richW(foot, this.scene.keys)) / 2), 201, this.scene.keys, 0xb08aa0);
+    const fb = this.fb; drawTower(fb, this.t, this.save.finished); textC(fb, "twins", 116, 26, 0xfff0d0, 7, 0x12132c); if (this.screen !== "title") return;
+    this.list(38, 78, 156, 10); const foot = "[jump] Choose"; rich(fb, foot, 38, 201, this.scene.keys, 0xc8a8b4);
+  }
+  /** The one box every menu lives in: the same on the title, over the sunset, as in a room. */
+  private list(x: number, y: number, w: number, top: number) {
+    const fb = this.fb, it = this.items(); this.sel = Math.min(this.sel, it.length - 1); panel(fb, x, y, w, top + 8 + it.length * 12);
+    it.forEach((m, i) => { const yy = y + top + i * 12, on = i === this.sel, c = m.off ? 0x7a6470 : on ? 0xffffff : PAPER; if (on) { fb.rect(x + 6, yy - 3, w - 12, 12, 0x7a4038); fb.rect(x + 6, yy - 3, 2, 12, WARM); } text(fb, sent(m.label), x + 16, yy, c); const v = m.value?.(); if (v) text(fb, v, x + w - 16 - textW(v), yy, on ? 0xffd8a0 : 0xb8a4ac); });
   }
   private panel(title: string) {
-    const fb = this.fb, it = this.items(), h = 34 + it.length * 12, w = 176, x = (VW - w) / 2, y = Math.round((VH - h) / 2);
-    fb.rect(0, 0, VW, VH, INK, 0.55); panel(fb, x, y, w, h); textC(fb, title, VW / 2, y + 10, WARM, 2);
-    this.sel = Math.min(this.sel, it.length - 1);
-    it.forEach((m, i) => { const yy = y + 26 + i * 12, on = i === this.sel, c = m.off ? 0x5f4a58 : on ? 0xffffff : PAPER; if (on) fb.rect(x + 8, yy - 3, w - 16, 11, 0x5a3a40); text(fb, sent(m.label), x + 16, yy, c); const v = m.value?.(); if (v) text(fb, v, x + w - 16 - textW(v), yy, on ? WARM : DIM); });
+    const w = 176, h = 34 + this.items().length * 12, x = (VW - w) / 2, y = Math.round((VH - h) / 2);
+    this.fb.rect(0, 0, VW, VH, INK, 0.55); this.list(x, y, w, 26); textC(this.fb, title, VW / 2, y + 10, WARM, 2);
   }
 }

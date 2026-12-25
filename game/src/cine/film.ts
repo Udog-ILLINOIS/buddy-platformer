@@ -84,8 +84,8 @@ export class Film {
     this.locked = typeof s.cam !== "function"; this.drawn = -1; if (this.locked) this.ground(0);
   }
   private wind(c: Part, t: number): V { return !c.wind ? [0, 0, 0] : typeof c.wind === "function" ? c.wind(t) : c.wind; }
-  private pose(t: number, dt: number) { (this.shot.cast ?? []).forEach((c, i) => { const a = this.actors[i], p = a.spring(poseAt(c, t + 0.05), dt); a.wind = this.wind(c, t); if (dt === 0 || this.t % 4 === 0) { const q = poseAt(c, t); this.held[i] = { ...p, p: q.p, yaw: q.yaw, hip: q.hip, sq: q.sq, fL: q.fL, fR: q.fR, tL: q.tL, tR: q.tR }; } a.set(this.held[i], dt); }); }
-  private held: Pose3[] = [];   // what is on screen until the next fourth tick
+  private pose(t: number, dt: number) { (this.shot.cast ?? []).forEach((c, i) => { const a = this.actors[i], p = a.spring(poseAt(c, t + 0.05), dt); a.wind = this.wind(c, t); if (dt === 0 || this.t % 2 === 0) { const q = poseAt(c, t); this.held[i] = { ...p, p: q.p, yaw: q.yaw, hip: q.hip, sq: q.sq, fL: q.fL, fR: q.fR, tL: q.tL, tR: q.tR }; } a.set(this.held[i], dt); }); }
+  private held: Pose3[] = [];   // what is on screen until the next picture
   private ground(t: number) { const s = this.shot; if (s.flat) return; this.r.aim(typeof s.cam === "function" ? s.cam(t) : s.cam); const [c, z] = s.around ?? [[0, 1, 0] as V, 5]; this.r.begin(typeof s.look === "function" ? s.look(t) : s.look, c, z); s.set(this.r); if (this.locked) this.r.keep(); }
   /** One sixtieth of a second. */
   tick() {

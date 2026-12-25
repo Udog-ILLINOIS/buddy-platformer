@@ -26,7 +26,7 @@ test("start to ending, through the real menus", () => {
   for (const r of ROOMS.slice(0, -1)) {
     assert.equal(g.room.id, r.id);
     const log = new Player(r).play(r.solution).log;
-    for (let guard = 0; g.room === r && guard < log.length + 600 && !g.film; guard++) g.tick(log[g.w.frame] ?? 0);
+    for (let guard = 0; g.room === r && guard < log.length + 1800 && !g.film; guard++) g.tick(log[g.w.frame] ?? 0);
     skipFilm(g); assert.notEqual(g.room.id, r.id, `stuck in ${r.id}`); g.draw();
   }
   assert.ok(g.room.roof);
@@ -104,7 +104,7 @@ test("every room but the roof has hints, all of them fit and use real keys", () 
   for (const r of ROOMS) {
     if (r.roof) continue;
     const n = HINTS[r.name]?.length; assert.ok(n, r.name);
-    g.enter(r); for (let i = 1; i <= n; i++) { tap(g, HINT); if (!g.hint) { g.draw(); tap(g, HINT); } assert.equal(g.hint, i); g.draw(); }
+    g.enter(r); g.zoneCard = 0; for (let i = 1; i <= n; i++) { tap(g, HINT); if (!g.hint) { g.draw(); tap(g, HINT); } assert.equal(g.hint, i); g.draw(); }
     tap(g, HINT); assert.equal(g.hint, 0);
   }
 });
@@ -113,7 +113,7 @@ test("a broken save doesn't stop the game", () => { for (const s of [null, "", "
 
 test("a long lesson replaced by a few steps: it says so, and rewind brings it back", () => {
   const g = new Game(fresh(), host), hold = (k: number, n: number) => { for (let i = 0; i < n; i++) g.tick(k); };
-  g.enter(ROOMS.find(r => r.name === "Wait for me")!); hold(0, 300);
+  g.enter(ROOMS.find(r => r.name === "Wait for me")!); g.zoneCard = 0; hold(0, 300);
   tap(g, WATCH); hold(RIGHT, 80); tap(g, WATCH); const long = g.w.tape.length;
   assert.ok(long >= 50); assert.equal(g.scrap, 0);
   hold(0, 20); tap(g, WATCH); hold(LEFT, 15); tap(g, WATCH);
@@ -123,7 +123,7 @@ test("a long lesson replaced by a few steps: it says so, and rewind brings it ba
 
 test("a second [go] halfway: it says that you stopped them", () => {
   const g = new Game(fresh(), host), hold = (k: number, n: number) => { for (let i = 0; i < n; i++) g.tick(k); };
-  g.enter(ROOMS.find(r => r.name === "Wait for me")!); hold(0, 300);
+  g.enter(ROOMS.find(r => r.name === "Wait for me")!); g.zoneCard = 0; hold(0, 300);
   tap(g, WATCH); hold(RIGHT, 80); tap(g, WATCH); hold(0, 10);
   tap(g, GO); hold(0, 20); assert.equal(g.halt, 0); tap(g, GO); assert.ok(g.halt > 0); g.draw();
   tap(g, GO); assert.equal(g.halt, 0); hold(0, 200); assert.equal(g.w.mode, "wait"); assert.equal(g.halt, 0);

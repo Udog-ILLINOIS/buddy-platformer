@@ -1,5 +1,6 @@
 // The places in the films. Built once per shot from simple solids; surfaces are painted from their place in the world.
 import { mix, hash, bayer, type Col, type Fb } from "../gfx.ts";
+import { building, HEIGHT } from "../building.ts";
 import { R3, at, move, mul, turn, v, type V, type Mat, type Look3, type M } from "./r3.ts";
 
 const seam = (q: number, w: number) => Math.abs(q - Math.round(q)) < w;
@@ -47,12 +48,8 @@ export function lantern(r: R3, p: V, t: number) { const m = flat(0x5a4a58, 103),
 export function bag(r: R3, m: M) { const c = flat(0x9a6844, 104, { part: 1 }), d = flat(0x6a4234, 104, { part: 2 }), g = flat(0xe0b060, 104, { part: 3 }), b = (x: number, y: number, z: number, s: V, q: Mat) => r.box(mul(m, move([x, y, z])), s, q); b(0, 0, 0, [0.18, 0.14, 0.085], c); b(0, 0.09, 0, [0.19, 0.06, 0.095], d); for (const s of [-1, 1]) { b(0, 0.03, s * 0.1, [0.025, 0.03, 0.006], g); } for (const x of [-0.05, 0.05]) r.limb(at(m, [x, 0.15, 0]), at(m, [x * 0.5, 0.2, 0]), 0.012, 0.012, d, 5); r.limb(at(m, [-0.03, 0.2, 0]), at(m, [0.03, 0.2, 0]), 0.014, 0.014, d, 5); }
 
 // ---------------------------------------------------------------- painted far away
-/** The tower, painted: x of its middle, y of its foot, k its size (1 = 160 tall). `lamp` lights the top window. */
-export function tower(fb: Fb, x: number, foot: number, k: number, c: Col, lamp: number, win = 0, edge = -1) {
-  const H = Math.round(160 * k); for (let y = 0; y < H; y++) { const q = y / H, w = q < 0.13 ? q / 0.13 * 10 : 9 + (q > 0.15 && q < 0.19 ? 2.5 : 0) + q * 4.5, hw = Math.max(0.5, w * k); fb.rect(x - hw, foot - H + y, Math.round(hw * 2), 1, c); if (edge >= 0) fb.rect(x + hw - Math.max(1, Math.round(1.4 * k)), foot - H + y, Math.max(1, Math.round(1.4 * k)), 1, edge); }
-  const s = Math.max(1, Math.round(3 * k)), sh = Math.max(1, Math.round(5 * k)); if (lamp > 0) { const ly = foot - H + Math.round(0.175 * H); fb.disc(x + 0.5, ly + sh / 2, s * 4.2 + 2, 0xffd27a, 0.13 * lamp); fb.disc(x + 0.5, ly + sh / 2, s * 1.9, 0xffd27a, 0.24 * lamp); fb.rect(x - Math.floor(s / 2), ly, s, sh, mix(c, 0xffe9a0, lamp)); }
-  if (win) for (let i = 1; i < 6; i++) fb.rect(x + (i % 2 ? 3 : -4) * k, foot - H + Math.round((0.2 + i * 0.13) * H), s, sh, i <= win ? 0xf0b868 : mix(c, 0xffffff, 0.1));
-}
+/** The lamp house, painted: x of its middle, y of its foot, k its size (1 = 160 tall). lamp: the light on top; lit: the other floors. */
+export function tower(fb: Fb, x: number, foot: number, k: number, c: Col, lamp: number, lit: (floor: number) => number = () => 0, edge = -1) { building(fb, x, foot, k * 160 / HEIGHT, { c, edge: edge < 0 ? mix(c, 0xffffff, 0.08) : edge, side: 1, lamp, lit }); }
 export function hills(fb: Fb, y: number, c: Col, amp: number, seed: number, rim = -1) { for (let x = 0; x < fb.w; x++) { const h = Math.round(y - Math.sin(x / 61 + seed) * amp - Math.sin(x / 23 + seed * 2.3) * amp * 0.35 - hash(x >> 1, seed) * 1.6); fb.rect(x, h, 1, fb.h - h, c); if (rim >= 0) fb.set(x, h, rim); } }
 /** Rain: long loops of short strokes, nearer ones longer and faster. */
 export function rain(fb: Fb, t: number, n: number, a = 1, ok?: (x: number, y: number) => boolean) { for (let i = 0; i < n; i++) { const near = i % 3 === 0, sp = near ? 430 : 300, L = near ? 9 : 5, H = fb.h + 30, x0 = hash(i, 1) * (fb.w + 60), y = ((hash(i, 2) * H + t * sp) % H) - 15, lap = Math.floor((hash(i, 2) * H + t * sp) / H), x = ((x0 + hash(i, lap + 5) * 90 - y * 0.18) % (fb.w + 60) + fb.w + 60) % (fb.w + 60) - 20; for (let q = 0; q < L; q++) { const X = Math.round(x - q * -0.18), Y = Math.round(y - q); if (!ok || ok(X, Y)) fb.blend(X, Y, 0xb8c8f0, (near ? 0.42 : 0.24) * a); } } }
