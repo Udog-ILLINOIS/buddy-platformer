@@ -1,8 +1,8 @@
 // The story, without a word. Orange fell and knows nobody, so they do whatever blue does. Every floor gives them one of the family back.
 // At the top orange goes first, and blue copies them. Each part is a few seconds, and any key ends it.
-import { World, type Level } from "../sim.ts"; import { Scene, VW, VH } from "../scene.ts"; import { Fb, mix, hash, text, type Col } from "../gfx.ts"; import { INK, PAPER, ease } from "../ui.ts"; import { figure, drawTower } from "../tower.ts"; import { hat } from "./hats.ts"; import type { Pose } from "../hero.ts";
+import { World, type Level } from "../sim.ts"; import { Scene, VW, VH } from "../scene.ts"; import { Fb, mix, hash, text, textW, type Col } from "../gfx.ts"; import { INK, PAPER, ease } from "../ui.ts"; import { figure, drawTower } from "../tower.ts"; import { hat } from "./hats.ts"; import type { Pose } from "../hero.ts";
 export type Part = "fall" | "f1" | "f2" | "f3" | "f4" | "f5" | "end";
-export const LENGTH: Record<Part, number> = { fall: 790, f1: 460, f2: 460, f3: 460, f4: 460, f5: 460, end: 900 };
+export const LENGTH: Record<Part, number> = { fall: 790, f1: 460, f2: 460, f3: 460, f4: 460, f5: 460, end: 1000 };
 type Who = "blue" | "mum" | "dad" | "dog" | "me"; const FAMILY: Who[] = ["blue", "mum", "dad", "dog", "me"];
 const C: Record<Who, [Col, Col]> = { blue: [0x5aa2c8, 0xf4dcc4], mum: [0xb06ac0, 0xf4dcc4], dad: [0x5a9a60, 0xe8c8a8], dog: [0x9a6a40, 0xe8d0a8], me: [0xf28a3c, 0xf4dcc4] };
 /** A head, 10 x 9, as in a thought. known 0: only a grey shape. */
@@ -124,5 +124,5 @@ function end(fb: Fb, t: number, hats: number[]) {
   const o = (q: number): [number, number] => [q < 120 ? go(q, 10, 80, 40, 112) : q < 290 ? go(q, 220, 284, 112, 170) : go(q, 400, 450, 170, 216), hop(q, 300) + (q > 556 && q < 690 ? Math.abs(Math.sin((q - 556) / 11)) * 9 : 0)], b = (q: number): [number, number] => { const [x, y] = o(q - 60); return [q < 120 ? go(q, 10, 80, 12, 84) : x - 28 + go(q, 510, 524, 0, 12), q > 556 ? o(q + 6)[1] : y]; };
   twin(fb, 0, t, b, F, 0, hats, { glad: t > 480 }, t > 120 && t < 280 || t > 520 ? 1 : 0); twin(fb, 1, t, o, F, 1, hats, { glad: t > 300 }, t > 290 && t < 400 ? -1 : t >= 450 ? 1 : 0);
   if (t > 130 && t < 220) thought(fb, 118, F - 34, Math.min(1, (t - 130) / 10, (220 - t) / 8), () => 1);
-  if (t > 690) { const k = ease((t - 690) / 30); if (t < 700) fb.rect(0, 0, VW, VH, 0xffffff, 1 - (t - 690) / 10); else { fb.rect(0, 0, VW, VH, INK, 0.55 * k); picture(fb, VW / 2, Math.round(39 + (1 - k) * 40), () => 1, 3); } }
+  if (t > 690) { const k = ease((t - 690) / 30); if (t < 700) fb.rect(0, 0, VW, VH, 0xffffff, 1 - (t - 690) / 10); else { fb.rect(0, 0, VW, VH, INK, 0.55 * k); picture(fb, VW / 2, Math.round(39 + (1 - k) * 40), () => 1, 3); if (t > 790) text(fb, "The end", VW / 2 - textW("The end") / 2, 194, 0xfff0d0); } }
 }

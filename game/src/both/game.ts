@@ -100,12 +100,15 @@ export class Game {
     const i = it[Math.min(this.sel, it.length - 1)]; if (press & (LEFT | RIGHT)) { i?.turn?.(press & RIGHT ? 1 : -1); if (i?.turn) blip(); }
     if (press & OK) { this.host.sfx("press", 0, 0, 0.5); i?.go?.(); if (this.screen === "pause" || this.screen === "title") this.sel = Math.min(this.sel, this.items().length - 1); }
   }
+  /** Keys still held from the room before don't count until they are let go: nobody should run off an edge they have not seen. */
+  private stale = [0, 0];
   private play(k: number, press: number, k2: number) {
+    if (!this.outT) { this.stale[0] &= k; k &= ~this.stale[0]; if (k2 >= 0) { this.stale[1] &= k2; k2 &= ~this.stale[1]; } }
     if (press & PAUSE) { this.screen = "pause"; this.sel = 0; return; }
     const w = this.world, sc = this.scene;
     if (this.outT) {   // into the doors; the next room comes by itself
       this.outT++; sc.out = Math.min(1, this.outT / OUT); sc.tick(); this.hear();
-      if (this.outT > OUT + 6) { const n = this.next(), p = this.told(this.level), on = () => { sc.out = 0; if (n) this.enter(n); else { this.screen = "title"; this.sel = 0; } }; if (p) this.tell(p, on); else on(); } return;
+      if (this.outT > OUT + 6) { const n = this.next(), p = this.told(this.level), on = () => { sc.out = 0; this.stale = [LEFT | RIGHT, LEFT | RIGHT]; if (n) this.enter(n); else { this.screen = "title"; this.sel = 0; } }; if (p) this.tell(p, on); else on(); } return;
     }
     if (press & AGAIN) { this.restart(); return; }
     if (press & SHOW) { this.show(); return; }
@@ -138,7 +141,7 @@ export class Game {
       case "settings": if (this.from === "pause") this.drawPlay(); else { drawTower(fb, this.t); fb.rect(0, 0, VW, VH, INK, 0.45); } break;
     }
     if (this.screen === "pause" || this.screen === "settings") this.list(this.screen === "pause" ? this.level.name : "Settings", Math.round(VW / 2 - 80), 160);
-    if (this.hatT && this.screen === "play") { const h = HATS[this.newHat], s = `New hat: ${h.name}`, x = VW / 2 - textW(s) / 2 + 8, y = Math.round(196 + Math.max(0, 10 - this.hatT) * 3 + Math.max(0, this.hatT - 190) * 3); board(fb, x - 24, y - 5, textW(s) + 34, 18); hat(fb, this.newHat, x - 17, y + 6, false); text(fb, s, x, y, WARM); }
+    if (this.hatT && this.screen === "play") { const h = HATS[this.newHat], s = `New hat: ${h.name}`, x = VW / 2 - textW(s) / 2 + 8, y = Math.round(4 - Math.max(0, 10 - this.hatT) * 3 - Math.max(0, this.hatT - 190) * 3); board(fb, x - 24, y - 5, textW(s) + 34, 18); hat(fb, this.newHat, x - 17, y + 6, false); text(fb, s, x, y, WARM); }
     if (this.swap) { if (this.swap > SWAP / 2) { fade(this.fb, this.old, (SWAP - this.swap) / SWAP); } else fade(fb, this.old, 1 - this.swap / SWAP); }
     return fb;
   }

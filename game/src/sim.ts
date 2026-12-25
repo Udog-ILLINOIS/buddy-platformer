@@ -84,6 +84,7 @@ export class World {
   got = false;                // the memory in this room
   done = false;
   frame = 0;
+  stirred = false;            // duo: a key was pressed. Until then, or for 1.5 s, the rotten boards hold, so you can look first
   slow = false;   // 15 seconds in and nothing shown yet: the help has started, and goes on until the door
   before = 0;   // time spent in this room before it was restarted: who restarts still wants the help
   trail: number[] = [];       // follow mode: your recent keys
@@ -130,7 +131,7 @@ export class World {
     w.before = this.before; w.slow = this.slow; w.pos = this.pos; w.flip = this.flip; w.loops = this.loops; w.own = this.own; w.firm = this.firm; w.homeX = this.homeX; w.homeY = this.homeY; w.startX = this.startX; w.startY = this.startY;
     w.plats = this.plats.length ? this.plats.map(p => ({ ...p })) : this.plats;
     w.sig = { a: this.sig.a, b: this.sig.b, d: this.sig.d };
-    w.crumble = new Map(this.crumble); w.seen = new Set(this.seen);
+    w.crumble = new Map(this.crumble); w.seen = new Set(this.seen); w.stirred = this.stirred;
     w.got = this.got; w.done = this.done; w.frame = this.frame; w.trail = this.trail.length ? this.trail.slice() : [];
     w.dead = this.dead; w.budDead = this.budDead; w.stray = this.stray; w.deaths = this.deaths;
     w.failed = this.failed; w.home = this.home; w.ev = []; w.buttons = this.buttons; w.lamps = this.lamps; w.lit = this.lit;
@@ -308,7 +309,7 @@ export class World {
       let firm = false;
       for (const x of [b.x + 1, b.x + b.w - 1]) {
         const c = Math.floor(x / T), i = r * this.cols + c, ch = this.cell(c, r);
-        if (ch === "c" && !this.crumble.has(i)) { this.crumble.set(i, PH.crumble); this.emit("crack", c * T + 8, r * T); }
+        if (ch === "c" && !this.crumble.has(i) && (this.stirred || !this.level.duo)) { this.crumble.set(i, PH.crumble); this.emit("crack", c * T + 8, r * T); }
         if (ch === "j" && b.id === 1) { let q = c; while (this.cell(q - 1, r) === ch) q--; for (; this.cell(q, r) === ch; q++) this.crumble.set(r * this.cols + q, PH.trail); }
         if ((ch === "i" || ch === "j") && !this.seen.has(i)) {   // a foot on it shows all of it: you should know where to jump from
           let q = c; while (this.cell(q - 1, r) === ch) q--;
@@ -388,6 +389,7 @@ export class World {
   step(input: number, second = -1) {   // second: with two players, the keys of the other one
     this.ev = [];
     if (this.done || this.failed >= 0) return;
+    if (input || second > 0 || this.frame >= 90) this.stirred = true;
     this.frame++; if (this.frame + this.before > 900 && !this.tape.length) this.slow = true;
     const man = this.man, bud = this.bud;
 
@@ -412,7 +414,8 @@ export class World {
     }
 
     for (const b of [bud, man]) if (b.ground && b.on === -1 && !(b.id ? this.budDead : this.dead)) {   // the belts carry whoever stands on them
-      const ch = this.under(b); if (ch === ">" || ch === "<") { const v = b.vx; this.moveX(b, ch === ">" ? PH.belt : -PH.belt); b.vx = v; }
+      let ch = this.under(b); if (this.level.duo && !ch.trim().replace(".", "")) { const r = Math.floor((b.y + b.h + 1) / T); ch = [b.x, b.x + b.w - 1].map(x => this.cell(Math.floor(x / T), r)).find(q => q === ">" || q === "<") ?? ch; }   // one foot is enough
+      if (ch === ">" || ch === "<") { const v = b.vx; this.moveX(b, ch === ">" ? PH.belt : -PH.belt); b.vx = v; }
     }
 
     if (this.dead) {

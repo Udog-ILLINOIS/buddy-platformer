@@ -10,7 +10,7 @@ export const ROOMS: Level[] = [
   // each has to land on their own side; the amber stub is there for orange to lean on
   L("f2-03", "Sorting", [F, F, F, E, "#.......o..............#", "#.......o..P.Q.........#", "#.......########.......#", "#.......########.......#", "#...........#..........#", "#..........##.........##", "#..........E#.........E#", "#uuuuuuuuuuuooooooooooo#", E, E]),
   // two apart is right: one jump, each from firm floor over the other's colour
-  L("f2-04", "Stripes", [F, E, E, E, E, E, E, E, E, E, E, "#.Q...P...............E#", "#####ooo##uuu##ooo######", "#####...##...##...######"]),
+  L("f2-04", "Stripes", [F, E, E, E, E, E, E, E, E, E, E, "#.QP..................E#", "#####ooo##uuu##ooo######", "#####...##...##...######"]),
   // two rooms that overlap: only walking. All the way right, then back
   L("f2-05", "Two rooms", [F, F, F, F, F, F, F, F, "#....o.....u........o..#", "#....o.....u........o..#", "#....o.....u........o..#", "#..E.oPQ...uE.......o..#", F, F]),
   // every ledge is half: a step to one side drops one of them and holds the other
