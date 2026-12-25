@@ -1,6 +1,12 @@
 // Ways written down by hand: calmer than the shortest the solver finds, or too long for it. Read by tools/duo/ways.ts and the tests.
 /** Through the room. */
 export const ROUTES: Record<string, string> = {
+  "f1-02": "R30 RJ35 R20 RJ25 R20 RJ25 R40",
+  "f1-04": "R110 .10 LJ30 L90",
+  "f1-05": "R105 .10 J19 .2 RJ30 R90",
+  "f1-07": "R55 L108 R40 J19 .2 RJ30 R40 RJ20 R20 RJ20 R20",
+  "f2-01": "R20 RJ25 R15 RJ25 R200",
+  "f2-06": "R40 .5 RJ30 R50 L130 RJ25 R12 RJ25 R12 RJ25 R60 J19 .2 RJ30 R90",
   "f3-03": "R175 L20 LJ25 L58 LJ30 L80 R14 .10",
   "f3-04": "R150 L100 R200 RJ25 R70 RJ25 R60 L40",
   "f4-01": "R140 L250",
@@ -28,6 +34,8 @@ export const ROUTES: Record<string, string> = {
 };
 /** With the star. */
 export const STARS: Record<string, string> = {
+  "f1-07": "R55 L108 R40 J20 .2 LJ30 L20 R100 RJ20 R20 RJ20 R20",
+  "f2-06": "R40 .5 RJ30 R50 L130 RJ25 R12 RJ25 R12 RJ25 R60 J19 .2 J24 L40 R50 J19 .2 RJ30 R90",
   "f3-04": "R95 L15 L30 R200 L100 R200 RJ25 R70 RJ25 R60 L40",
   "f4-01": "R60 .60 J30 R60 L250",
   "f4-04": "R230 L200 R100 L14 LJ25 L80 R170 L20",

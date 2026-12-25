@@ -1,10 +1,25 @@
 // Floor 2: colours. Amber (o =) is only there for orange, blue glass (u) only for blue.
 import type { Level } from "../sim.ts";
-const L = (id: string, name: string, map: string[]): Level => ({ id, name, zone: 1, duo: "same", map });
+const L = (id: string, name: string, map: string[], o: Partial<Level> = {}): Level => ({ id, name, zone: 1, duo: "same", map, ...o });
 const F = "########################", E = "#......................#";
+const step = (x: number, w: number, y = 12, h = 3) => ({ x, y: y - h / 16, w, dx: 0, dy: 0, period: 60 });
 export const ROOMS: Level[] = [
-  // teach: a floor for one is air for the other
-  L("f2-01", "Mind the floor", [F, E, E, E, E, E, "#.P.Q.................E#", "#######oooooooooooooooo#", E, E, E, E, "#.....................E#", F]),
+  L("f2-01", "Fall for it", [
+    "########################",
+    "#......................#",
+    "#......................#",
+    "#......................#",
+    "#......................#",
+    "#......................#",
+    "#PQ....................#",
+    "####uu###oo###oo###uu###",
+    "####..###..###..###..###",
+    "####..###..###.E###.E###",
+    "####^^###^^#############",
+    "########################",
+    "########################",
+    "########################",
+  ]),
   // teach: a wall for one is an open way for the other; it holds blue until orange is at the hole, then one jump does both
   L("f2-02", "Not my wall", [F, E, E, E, E, E, E, E, E, E, "#..........u...........#", "#..P.Q.....u..........E#", "###############uu#######", "###############..#######"]),
   // each has to land on their own side; the amber stub is there for orange to lean on
@@ -13,8 +28,22 @@ export const ROOMS: Level[] = [
   L("f2-04", "Stripes", [F, E, E, E, E, E, E, E, E, E, E, "#.QP..................E#", "#####ooo##uuu##ooo######", "#####...##...##...######"]),
   // two rooms that overlap: only walking. All the way right, then back
   L("f2-05", "Two rooms", [F, F, F, F, F, F, F, F, "#....o.....u........o..#", "#....o.....u........o..#", "#....o.....u........o..#", "#..E.oPQ...uE.......o..#", F, F]),
-  // every ledge is half: a step to one side drops one of them and holds the other
-  L("f2-06", "Half a shelf", [F, "#######..........#######", "#######....P.Q...#######", "#######uuuuuooooo#######", "#######..........#######", "#######..........#######", "#######ooooouuuuu#######", "#######..........#######", "#######..........#######", "#######uuuuuooooo#######", "#######..........#######", "#######..........#######", "#######E.........#######", F]),
+  L("f2-06", "Leg up", [
+    "########################",
+    "#...........oo.........#",
+    "#...........oo.........#",
+    "#...........oo.........#",
+    "#...........oo.........#",
+    "#...........oo.......E.#",
+    "#...........o*.#########",
+    "#...........oo.#########",
+    "#....oouuu.....#########",
+    "#......uP..###.#########",
+    "#.oo...uu..###E#########",
+    "#........Q.#############",
+    "########################",
+    "########################",
+  ], { plats: [step(14, 1, 11)] }),
   // every second step is yours: jump two high, in step
   L("f2-07", "Every other step", [F, E, E, E, E, "#.....................E#", "#.................oo####", "#...............uuu.####", "#............ooo....####", "#..........uuu......####", "#.......ooo.........####", "#PQ...uuu...........####", F, F]),
   // orange hops over the stone, blue walks through the tub
