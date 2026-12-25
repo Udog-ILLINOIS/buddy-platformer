@@ -84,7 +84,7 @@ export class World {
   got = false;                // the memory in this room
   done = false;
   frame = 0;
-  stirred = false;            // duo: a key was pressed. Until then, or for 1.5 s, the rotten boards hold, so you can look first
+  stirred = false;            // duo: a key was pressed. Until then, or for 1.5 s, the rotten boards hold and the belts stand still, so you can look first
   slow = false;   // 15 seconds in and nothing shown yet: the help has started, and goes on until the door
   before = 0;   // time spent in this room before it was restarted: who restarts still wants the help
   trail: number[] = [];       // follow mode: your recent keys
@@ -414,7 +414,7 @@ export class World {
       if (!this.hits(b, b.x, ny)) b.y = ny;
     }
 
-    for (const b of [bud, man]) if (b.ground && b.on === -1 && !(b.id ? this.budDead : this.dead)) {   // the belts carry whoever stands on them
+    for (const b of [bud, man]) if ((this.stirred || !this.level.duo) && b.ground && b.on === -1 && !(b.id ? this.budDead : this.dead)) {   // the belts carry whoever stands on them
       let ch = this.under(b); if (this.level.duo && !ch.trim().replace(".", "")) { const r = Math.floor((b.y + b.h + 1) / T); ch = [b.x, b.x + b.w - 1].map(x => this.cell(Math.floor(x / T), r)).find(q => q === ">" || q === "<") ?? ch; }   // one foot is enough
       if (ch === ">" || ch === "<") { const v = b.vx; this.moveX(b, ch === ">" ? PH.belt : -PH.belt); b.vx = v; }
     }

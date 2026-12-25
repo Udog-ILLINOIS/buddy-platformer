@@ -20,6 +20,8 @@ export const ROOMS: Level[] = [
     "#^^^^^^^^^>>>>>>>>######",
     "########################",
   ]),
+  // Boards hold for half a second: close up at the wall first. The low ceiling stops anyone jumping across.
+  L("f5-03", "Stick together", [W, W, W, W, W, W, "####.....#####...#######", "####Q...P.......E#######", "#########cccc###########", ...Array(5).fill("#########....###########")]),
   // Blue parks on the button (the shut gate holds blue there) and orange's belt carries orange through. Let go and wait: with right held orange runs on into the spikes. Then one jump: orange over the spikes, blue through the gate orange has opened.
   L("f5-02", "Room service", [
     "########################",
@@ -37,8 +39,6 @@ export const ROOMS: Level[] = [
     "########################",
     "########################",
   ]),
-  // Boards hold for half a second: close up at the wall first. The low ceiling stops anyone jumping across.
-  L("f5-03", "Stick together", [W, W, W, W, W, W, "####.....#####...#######", "####Q...P.......E#######", "#########cccc###########", ...Array(5).fill("#########....###########")]),
   // Too far apart to share the boards: one jump has to serve blue's gap and the hole blue left for orange.
   L("f5-04", "Mind the gap", [W, W, W, W, O, O, O, "#Q......P.............E#", "##########cc#####..#####", "##########..#####..#####", "##########..#####..#####", "##########..#####..#####", "##########..#####..#####", "##########..#####..#####"]),
   // Blue breaks the floor, lands on orange, and one jump swaps them: each colour wall stops one lane. Then the same with the parts reversed. Star: blue goes back over the blue step before the last run.
