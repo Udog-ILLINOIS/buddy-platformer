@@ -175,8 +175,9 @@ export class Game {
     if (this.won && this.outT > 10 && i) { const d = this.save.done[l.id], miss = HAS_STAR(l) && !d.star ? "Photo star: still here" : d.t > par(l.id) ? `Clock star: ${(par(l.id) / 60).toFixed(1)} s` : ""; text(fb, miss, VW - 8 - textW(miss), 17, WARM, 1, INK); }
     if (this.begun && !this.first) { const s = (this.clock / 60).toFixed(1); text(fb, s, VW - 42 - textW(s), 6, this.clock <= par(l.id) ? PAPER : DIM, 1, INK); }
     if (this.first && i === 0) {   // the title and the keys, on the wall of the first room
-      textC(fb, "TWINS", VW / 2, 34, WARM, 4, INK); textC(fb, this.begun ? "Bring both to a door" : this.host.touch ? "These move both of you" : "Arrow keys move both of you", VW / 2, 66, PAPER, 1, INK);
-    } else if (this.first && i === 1 && !this.begun) textC(fb, this.host.touch ? "And both jump" : "Space jumps", VW / 2, 26, PAPER, 1, INK);
+      const far = Math.min(this.world.man.x, this.world.bud.x) > 12 * 16; textC(fb, "TWINS", VW / 2, 34, WARM, 4, INK);
+      textC(fb, far ? "Bring both to a door" : this.host.touch ? this.begun ? "And both jump" : "These move both of you" : this.begun ? "Space jumps" : "Arrow keys move both of you, Space jumps", VW / 2, 66, PAPER, 1, INK);
+    }
     else if (WORDS[l.id] && !this.save.done[l.id] && !this.demo && !this.outT && this.tries < 8) textC(fb, WORDS[l.id], VW / 2, 196, PAPER, 1, INK);
     else if (!this.demo && !this.outT && this.tries > 7 && !this.showing && !this.begun) textC(fb, this.host.touch ? "Stuck? The menu can show you" : "Stuck? H shows you how", VW / 2, 196, PAPER, 1, INK);
   }
