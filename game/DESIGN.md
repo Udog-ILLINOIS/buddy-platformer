@@ -131,3 +131,16 @@ The author: close, not complete. Kept: the dark warm rooms, the bricks, the boxe
 - **Light**: the colour of the place fades towards a light without the purple ring that a skipped step left there.
 - **Words**: the strip of moves is as long as the moves and sits under the line about them; bubbles stay off faces and have no pole; the font has quotation marks.
 - **Title**: hills, evening clouds, grass in the wind. The lamp on the tower burns once the story is finished.
+
+## The look, by rules (2026-12-24, late)
+
+The author: the style still isn't final; learn from the best and look for skills. Read: the art notes of Dead Cells, Sable and Valve, "How to reduce visual confusion", Slynyrd's Pixelblog, and two public pixel-art skills (as reading, not installed).
+What they agree on is value before colour, one light, few colours, calm next to detail. Measured, we broke all four. The rules now, checked by `test/look.test.ts`:
+
+1. **Value first.** Solid is nearly ink, the wall behind it is a middle tone, floors and twins are bright. Gap between solid and back: was 0.05 on most floors, now 0.17 or more (Oklab lightness, median of a floor).
+2. **One box of colours per floor** (`src/palette.ts`, about 100, some 80 on screen; it was 230 to 840). Everything is mixed freely and then each pixel takes the nearest colour of the box. Shadows go cold, lights go towards the lamp.
+3. **Dither only where two bands meet**, as on the title. No speckle: 13 to 50% of all pixels matched no neighbour, now 1.5% indoors, 5 to 8% under the sky.
+4. **Light has a source.** A window, a spotlight, a clock face or the mirror throws one beam per screen, and walls stop it. The glow around the twins is small.
+5. **One thing to look at in each room** (`src/backdrop.ts`), in its biggest empty place: the window at dusk, the painted tower, the great clock, the mirror that remembers two, the rising sun. Everything else on the wall is quiet. The dusk is the title's dusk.
+6. **Bricks only at the rim** of a wall; inside it is one dark shape.
+7. **Two voices of one alphabet.** Speech and help in small letters with capitals where sentences begin (`src/letters.ts`), signs, keys and titles in capitals.

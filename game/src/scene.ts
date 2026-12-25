@@ -1,7 +1,9 @@
 // Draws a World. Reads the simulation, never changes it.
-import { Fb, mix, hash, bayer, text, textC, textW, type Col } from "./gfx.ts";
+import { Fb, mix, hash, bayer, sent, text, textC, textW, type Col } from "./gfx.ts";
 import { hero, HX, HY, type Pose } from "./hero.ts";
 import { furnish } from "./decor.ts";
+import { centrepiece, type Beam } from "./backdrop.ts";
+import { palette, snap } from "./palette.ts";
 import { bubble as speak, cut } from "./ui.ts";
 import { CARRY, World, T, LEFT, RIGHT, JUMP, USE, PH, type Body, type Ev } from "./sim.ts";
 
@@ -13,12 +15,12 @@ interface Look {
   dark: number; tint: Col; lamp: Col; mote: Col; kind: "dust" | "ember" | "leaf" | "spark" | "star";
 }
 export const LOOKS: Look[] = [
-  { sky: [0x33222f, 0x54363a], wall: 0x3a2530, wallHi: 0x4b303a, wallSh: 0x2a1a25, lip: 0xb87a4a, lipHi: 0xe3a866, wood: 0xc08850, far: 0x5f3e40, far2: 0x6f4a46, dark: 0.3, tint: 0xffe2c0, lamp: 0xffc070, mote: 0xffd9a0, kind: "dust" },
-  { sky: [0x2b1526, 0x4a1f30], wall: 0x33192b, wallHi: 0x45233a, wallSh: 0x231020, lip: 0xc05a58, lipHi: 0xf08a72, wood: 0xc98a58, far: 0x5c2436, far2: 0x74303c, dark: 0.3, tint: 0xffd8d0, lamp: 0xffb080, mote: 0xffc0a0, kind: "dust" },
-  { sky: [0x12292e, 0x1f4644], wall: 0x17303a, wallHi: 0x21424b, wallSh: 0x0f222b, lip: 0x4fa08a, lipHi: 0x8fdcb0, wood: 0xa88c5e, far: 0x24504e, far2: 0x2e625a, dark: 0.28, tint: 0xd0ffe8, lamp: 0xa0ffd0, mote: 0xffd080, kind: "ember" },
-  { sky: [0x4f8fc0, 0xf4cfa4], mid: 0xb4dce0, wall: 0x4a3f5c, wallHi: 0x5d506e, wallSh: 0x382f49, lip: 0x7bbf6a, lipHi: 0xc4ea88, wood: 0xb07848, far: 0x7fa8bc, far2: 0xa8bfc0, dark: 0, tint: 0xffffff, lamp: 0xfff0c0, mote: 0xffffff, kind: "leaf" },
-  { sky: [0x1d1838, 0x3c2f63], wall: 0x2a2350, wallHi: 0x3a3168, wallSh: 0x1c173a, lip: 0x9a86e0, lipHi: 0xd8ccff, wood: 0xb4835c, far: 0x40356e, far2: 0x54488a, dark: 0.28, tint: 0xe0d8ff, lamp: 0xc8b8ff, mote: 0xd8ccff, kind: "spark" },
-  { sky: [0x0d1030, 0xd87a70], wall: 0x231f42, wallHi: 0x332c58, wallSh: 0x171431, lip: 0xc8a0b8, lipHi: 0xffe0d0, wood: 0xa27258, far: 0x3a2c56, far2: 0x563a62, dark: 0.12, tint: 0xffe8e8, lamp: 0xffd0a0, mote: 0xffffff, kind: "star" },
+  { sky: [0x6a4238, 0x80503a], wall: 0x24161f, wallHi: 0x35212a, wallSh: 0x190f18, lip: 0xb87a4a, lipHi: 0xe3a866, wood: 0xc08850, far: 0x966040, far2: 0xa86e48, dark: 0.3, tint: 0xffe2c0, lamp: 0xffc070, mote: 0xffd9a0, kind: "dust" },
+  { sky: [0x6e2638, 0x84323c], wall: 0x210f1e, wallHi: 0x331a2c, wallSh: 0x170a16, lip: 0xc05a58, lipHi: 0xf08a72, wood: 0xc98a58, far: 0x9c3c44, far2: 0xb04c48, dark: 0.3, tint: 0xffd8d0, lamp: 0xffb080, mote: 0xffc0a0, kind: "dust" },
+  { sky: [0x22504e, 0x2e6258], wall: 0x0e1e26, wallHi: 0x183038, wallSh: 0x09151c, lip: 0x4fa08a, lipHi: 0x8fdcb0, wood: 0xa88c5e, far: 0x34705f, far2: 0x40806a, dark: 0.28, tint: 0xd0ffe8, lamp: 0xa0ffd0, mote: 0xffd080, kind: "ember" },
+  { sky: [0x4f8fc0, 0xf4cfa4], mid: 0xb4dce0, wall: 0x40364f, wallHi: 0x544864, wallSh: 0x31293f, lip: 0x7bbf6a, lipHi: 0xc4ea88, wood: 0xb07848, far: 0x7fa8bc, far2: 0xa8bfc0, dark: 0, tint: 0xffffff, lamp: 0xfff0c0, mote: 0xffffff, kind: "leaf" },
+  { sky: [0x3e3672, 0x4c4284], wall: 0x18132f, wallHi: 0x272046, wallSh: 0x100c22, lip: 0x9a86e0, lipHi: 0xd8ccff, wood: 0xb4835c, far: 0x564a92, far2: 0x685aa6, dark: 0.28, tint: 0xe0d8ff, lamp: 0xc8b8ff, mote: 0xd8ccff, kind: "spark" },
+  { sky: [0x0d1030, 0xd87a70], wall: 0x1c1834, wallHi: 0x2c264a, wallSh: 0x121026, lip: 0xc8a0b8, lipHi: 0xffe0d0, wood: 0xa27258, far: 0x3a2c56, far2: 0x563a62, dark: 0.12, tint: 0xffe8e8, lamp: 0xffd0a0, mote: 0xffffff, kind: "star" },
 ];
 export const AMBER = 0xffa040, BLUE = 0x6ab8ff;
 export const SIG: Record<string, Col> = { a: 0xf0605a, b: 0x58d0a0, d: 0xf0c84a };
@@ -57,9 +59,12 @@ export class Scene {
     this.world = w; this.look = LOOKS[w.level.zone]; this.parts = []; this.ghosts = []; this.path = []; this.shown = [];
     this.pathT = 0; this.gate = { a: 0, b: 0, d: 0 }; this.bubble.t = this.quip.t = 0; this.glad = 0; this.still = 0; this.out = 0;
     this.fresh();
-    const W = Math.max(VW, w.cols * T); if (W !== this.W) { this.W = W; this.back = new Fb(W, VH + 8); this.fb = new Fb(W, VH, 0); this.lm = new Float32Array((W / 4) * (VH / 4 + 1)); }
+    const W = Math.max(VW, w.cols * T); if (W !== this.W) { this.W = W; this.back = new Fb(W, VH + 8); this.fb = new Fb(W, VH, 0); this.lm = new Float32Array((W / 4) * (VH / 4 + 1)); this.cast = new Uint8Array(W * VH); }
     this.far = null; if (W > VW) { this.far = new Fb(Math.round(VW + (W - VW) * 0.45), VH + 8); this.back.p.fill(-1); }   // what is far away moves less
-    paintRoom(this.back, w, this.look, this.far); this.cam = this.aim();
+    this.cast.fill(0); const solid = (x: number, y: number) => w.cell(x >> 4, y >> 4) === "#";
+    paintRoom(this.back, w, this.look, this.far, (x0, y0, w0, x1, y1, w1) => {   // a beam falls until it meets something solid
+      const stop = new Uint8Array(W); for (let y = Math.round(y0); y < Math.min(y1, VH + OY); y++) { const k = (y - y0) / (y1 - y0), a = Math.round(x0 + (x1 - x0) * k), b = Math.round(a + w0 + (w1 - w0) * k); for (let x = Math.max(0, a); x < Math.min(W, b); x++) { if (solid(x, y)) stop[x] = 1; if (!stop[x] && y >= OY) this.cast[(y - OY) * W + x] = 1; } }
+    }); this.cam = this.aim();
   }
   /** Where the picture wants to be: on you, and while your twin is off doing something, far enough over to see them too if both fit. */
   private aim(): number { const m = this.world.man, b = this.world.bud, d = b.x - m.x, both = this.world.mode === "go" ? Math.max(-120, Math.min(120, d / 2)) * (Math.abs(d) < VW - 60 ? 1 : 0.6) : 0; return Math.max(0, Math.min(this.W - VW, m.x + 5 + m.face * (this.world.mode === "go" ? 0 : 24) + both - VW / 2)); }
@@ -115,7 +120,7 @@ export class Scene {
         vol = Math.min(1, n / 10); break;
       }
       case "watch": this.quip = { t: 70, s: "watch me!" }; sq(1, 0.12); this.ring(e.x, e.y + 7, 24, 9, 12, AMBER); say("!"); break;   // a ring that closes on you: eyes here
-      case "learned": this.quip.t = 0; this.glad = 40; sq(1, 0.09); say("ok"); break;
+      case "learned": this.quip.t = 0; this.glad = 40; sq(1, 0.09); say("OK"); break;
       case "here": this.quip = { t: 60, s: "come here!" }; this.glad = 24; break;
       case "shrug": case "no": say("?"); break;
       case "go": this.quip = { t: 50, s: "your turn!" }; this.bubble.t = 0; sq(1, -0.12); this.ring(e.x, e.y + 7, 6, 22, 14, AMBER); this.puff(e.x, w.bud.y + 14, 4); break;   // and one that opens: off they go
@@ -387,8 +392,9 @@ export class Scene {
       fb.disc(x, y + b, 11, 0xfff0a0, 0.13); fb.rect(x - 7, y - 6 + b, 14, 12, INK); fb.rect(x - 6, y - 5 + b, 12, 10, 0xfff4d8); fb.rect(x - 5, y - 4 + b, 10, 7, 0x8ab0c8); fb.rect(x - 5, y + b, 10, 3, 0x7a9a70); fb.rect(x - 3, y - 1 + b, 2, 4, BLUE); fb.rect(x + 1, y - 1 + b, 2, 4, AMBER); }));
     for (const s of w.level.signs ?? []) this.sign(s.x * T, s.y * T - OY, s.text);
     this.overhead();
-    if (this.chatty && this.quip.t && !this.out && !w.dead) { const s = this.quip.s, ww = textW(s) + 12, x = Math.round(w.man.x) + 5, y = Math.max(18, Math.round(w.man.y) - 34); speak(fb, s, 0, Math.max(cam + this.edge[0], Math.min(cam + this.edge[1] - ww, x - (ww >> 1))), y, x); }
+    if (this.chatty && this.quip.t && !this.out && !w.dead) { const s = sent(this.quip.s), ww = textW(s) + 12, x = Math.round(w.man.x) + 5, y = Math.max(18, Math.round(w.man.y) - 34); speak(fb, s, 0, Math.max(cam + this.edge[0], Math.min(cam + this.edge[1] - ww, x - (ww >> 1))), y, x); }
     if (this.W > VW && !w.budDead && !this.out) { const bx = w.bud.x + 5 - cam; if (bx < -4 || bx > VW + 4) { const l = bx < 0, x = cam + (l ? 5 : VW - 6), y = Math.max(30, Math.min(VH - 14, Math.round(w.bud.y) + 3)); for (let q = 0; q < 6; q++) fb.rect(l ? x + q : x - q, y - q, 1, q * 2 + 1, q === 5 ? INK : AMBER); fb.rect(l ? x + 7 : x - 14, y - 3, 8, 7, INK); fb.rect(l ? x + 8 : x - 13, y - 2, 6, 5, AMBER); fb.rect(l ? x + 9 : x - 12, y, 4, 2, 0xf4dcc4); } }   // out of sight: this way
+    snap(fb, palette(w.level.zone, L), cam, VW);
     if (this.flash) fb.rect(cam, 0, VW, VH, 0xfff4d0, this.flash / 40);
     if (W === VW) { this.view.copy(fb); return this.view; }
     for (let y = 0; y < VH; y++) this.view.p.set(fb.p.subarray(y * W + cam, y * W + cam + VW), y * VW);
@@ -410,7 +416,7 @@ export class Scene {
     }
   }
 
-  private lm = new Float32Array((VW / 4) * (VH / 4 + 1));
+  private lm = new Float32Array((VW / 4) * (VH / 4 + 1)); private cast = new Uint8Array(VW * VH);
   private light() {
     const L = this.look, w = this.world, W = this.W, cam = Math.round(this.cam), lw = W / 4, lh = VH / 4, lm = this.lm; if (L.dark <= 0) return;
     lm.fill(1 - L.dark);
@@ -420,7 +426,7 @@ export class Scene {
         const d = Math.hypot(i - x, j - y) / r; if (d < 1) lm[j * lw + i] += k * (1 - d) ** 1.5;
       }
     };
-    const P = this.place(w.man, 0), Q = this.place(w.bud, 1); add(P.x + 5, P.y + 6, 78, 0.55); add(Q.x + 5, Q.y + 6, 60, 0.45);   // carried home, their light goes with them
+    const P = this.place(w.man, 0), Q = this.place(w.bud, 1); for (const q of [P, Q]) { add(q.x + 5, q.y + 6, 60, 0.2); add(q.x + 5, q.y + 6, 24, 0.5); }   // carried home, their light goes with them
     for (let r = 0; r < w.rows; r++) for (let c = 0; c < w.cols; c++) {
       const ch = w.grid[r][c];
       if (ch === "E") add(c * T + 8, r * T + 4, 90, 0.65 + 0.04 * Math.sin(this.t / 11)); else if (ch === "a" || ch === "b" || ch === "d") add(c * T + 8, r * T + 12, 34, 0.4);
@@ -428,8 +434,9 @@ export class Scene {
     }
     const tr = (L.tint >> 16) / 255, tg = ((L.tint >> 8) & 255) / 255, tb = (L.tint & 255) / 255, p = this.fb.p;
     for (let y = 0; y < VH; y++) for (let x = cam; x < cam + VW; x++) {
-      // bands of light with a dithered edge, so it still looks drawn
-      const v = lm[(y >> 2) * lw + (x >> 2)], q = Math.min(1.12, (Math.floor(v * 9 + bayer(x, y) * 0.9)) / 9);
+// a few flat steps of light, dithered only where two of them meet
+      const fx = Math.max(0, x / 4 - 0.5), fy = Math.max(0, y / 4 - 0.5), ix = fx | 0, iy = fy | 0, ax = fx - ix, ay = fy - iy, a = iy * lw + ix, r1 = ix + 1 < lw ? 1 : 0, d1 = iy + 1 < lh ? lw : 0;
+      const v = (lm[a] * (1 - ax) + lm[a + r1] * ax) * (1 - ay) + (lm[a + d1] * (1 - ax) + lm[a + d1 + r1] * ax) * ay + this.cast[y * W + x] * 0.17, q = Math.min(1.16, Math.floor(v * 7 + 0.5 + (bayer(x, y) - 0.5) * 0.24) / 7);
       const c = p[y * W + x], over = Math.max(0, q - 1), n = 1 - Math.max(0, Math.min(1, (q - 0.7) / 0.4)) * 0.45, hr = 1 - (1 - tr) * n, hg = 1 - (1 - tg) * n, hb = 1 - (1 - tb) * n;   // the colour of the place fades towards the light, without a step
      
       p[y * W + x] = (Math.min(255, (c >> 16) * q * hr + over * 90) << 16) | (Math.min(255, ((c >> 8) & 255) * q * hg + over * 70) << 8) | Math.min(255, (c & 255) * q * hb + over * 40);
@@ -481,6 +488,7 @@ export function rich(fb: Fb, s: string, x: number, y: number, keys: HudKeys, c: 
   }
 }
 export function wrap(s: string, width: number, keys: HudKeys): string[] {
+  s = sent(s);
   const out: string[] = []; let line = "";
   for (const word of s.split(" ")) { const next = line ? `${line} ${word}` : word; if (line && richW(next, keys) > width) { out.push(line); line = word; } else line = next; }
   return [...out, line];
@@ -506,38 +514,35 @@ function drawExit(fb: Fb, x: number, y: number, t: number, L: Look) {
 
 // ---------------------------------------------------------------- the still part of a room, painted once
 export function paintBack(fb: Fb, zone: number, L: Look, seed: number) {
+  const inside = zone !== 3 && zone !== 5, flat = mix(L.sky[0], L.sky[1], 0.6);   // a wall indoors has one colour, and the light does the rest; a sky has bands, dithered only where they meet, as on the title
   for (let y = 0; y < fb.h; y++) for (let x = 0; x < fb.w; x++) {
-    const k = Math.max(0, Math.min(1, Math.floor((y / fb.h) * 7 + bayer(x, y) * 0.8) / 7)); fb.p[y * fb.w + x] = L.mid === undefined ? mix(L.sky[0], L.sky[1], k) : k < 0.6 ? mix(L.sky[0], L.mid, k / 0.6) : mix(L.mid, L.sky[1], (k - 0.6) / 0.4);
+    const k = Math.max(0, Math.min(1, Math.floor((y / fb.h) * 6.4 + (bayer(x, y) - 0.5) * 0.34) / 6)); fb.p[y * fb.w + x] = inside ? flat : L.mid === undefined ? mix(L.sky[0], L.sky[1], k) : k < 0.6 ? mix(L.sky[0], L.mid, k / 0.6) : mix(L.mid, L.sky[1], (k - 0.6) / 0.4);
   }
-  const R = (n: number) => hash(seed, n, zone), W = fb.w, H = fb.h, S = (n: number) => Math.round(n * W / VW);
-  if (zone === 0) {   // the inn: striped wallpaper, tall windows, picture frames
-    for (let x = 0; x < W; x += 12) fb.rect(x, 0, 5, H, L.far, 0.35);
-    fb.rect(0, H - 60, W, 44, L.far, 0.7); fb.rect(0, H - 61, W, 2, L.far2); for (let x = 6; x < W; x += 34) fb.frame(x, H - 54, 26, 30, mix(L.far2, INK, 0.2));
-    for (let i = 0; i < S(3); i++) {
-      const x = 50 + i * 120 + Math.floor(R(i) * 30), y = 44 + Math.floor(R(i + 9) * 24);
-      if (R(i + 4) < 0.6) { fb.rect(x, y, 34, 54, 0x2a1a25); for (let j = 0; j < 50; j++) fb.rect(x + 2, y + 2 + j, 30, 1, mix(0x5a4a80, 0xf0a070, Math.floor(j / 7) / 7)); fb.rect(x + 16, y, 2, 54, 0x2a1a25); fb.rect(x, y + 24, 34, 2, 0x2a1a25); fb.rect(x - 3, y + 54, 40, 3, L.far2); }
-      else { fb.rect(x, y + 10, 30, 22, L.lip); fb.rect(x + 2, y + 12, 26, 18, 0x4a5a60); fb.disc(x + 14, y + 24, 6, 0x708070); fb.rect(x + 2, y + 26, 26, 4, 0x3a4a48); }
+  const R = (n: number) => hash(seed, n, zone), W = fb.w, H = fb.h, S = (n: number) => Math.round(n * W / VW), lo = mix(flat, L.far, zone === 0 ? 0.32 : 0.45), dk = mix(flat, INK, 0.22);
+  if (zone === 0) {   // the inn: broad striped paper over a wooden panelling
+    for (let x = 0; x < W; x += 24) fb.rect(x, 0, 10, H, lo);
+    fb.rect(0, H - 60, W, 60, dk); fb.rect(0, H - 62, W, 2, L.far2); fb.rect(0, H - 60, W, 1, INK, 0.3); for (let x = 6; x < W; x += 36) { fb.frame(x, H - 53, 28, 30, mix(dk, INK, 0.3)); fb.rect(x + 1, H - 24, 26, 1, lo); }
+  } else if (zone === 1) {   // backstage: the great curtain in deep folds, its hem of gold above
+    for (let x = 0; x < W; x++) { const f = Math.sin(x / 7.5 + R(1) * 6) + Math.sin(x / 19) * 0.5; if (f > 0.75) fb.rect(x, 0, 1, H, lo); else if (f < -0.8) fb.rect(x, 0, 1, H, dk); }
+    for (let x = 0; x < W; x++) { const h = 12 + Math.round(Math.abs(Math.sin(x / 24)) * 9); fb.rect(x, 0, 1, h, L.far); fb.rect(x, h, 1, 2, 0xb88048); }
+  } else if (zone === 2) {   // clockwork: a few great wheels, half in the dark
+    for (let i = 0; i < S(3); i++) gear(fb, 50 + i * 134 + R(i) * 30, (i % 2 ? 40 : 170) + R(i + 5) * 20, 34 + R(i + 8) * 22, lo, 1, R(i + 3));
+    for (let i = 0; i < S(3); i++) { const x = 70 + i * 128 + Math.floor(R(i + 20) * 20); fb.rect(x, 0, 5, H, dk); fb.rect(x, 0, 1, H, lo); }
+  } else if (zone === 3) {   // the open air: hills far off and pale, then the town, nearer and warmer
+    fb.disc(300, 60, 25, 0xdfe8d8); fb.disc(300, 60, 20, 0xfff0c8);
+    for (let i = 0; i < S(4); i++) cloud(fb, 40 + i * 104 + R(i) * 40, 38 + R(i + 30) * 70, 0.9 + R(i + 40) * 0.7, mix(0xffffff, L.sky[0], 0.18), seed + i);
+    for (let x = 0; x < W; x++) { const h = 62 + Math.round(Math.sin(x / 41 + R(2) * 6) * 9 + Math.sin(x / 17) * 3); fb.rect(x, H - h, 1, h, 0xb4cfcc); }
+    for (const [p, wall, roof] of [[0, 0x9dbcc4, 0xa89aa8], [1, 0x7a9fb4, 0xb0706a]] as const) for (let x = -10 + p * 9, i = p * 50; x < W; i++) {
+      const wd = 18 + Math.floor(R(i) * 14), h = (p ? 18 : 34) + Math.floor(R(i + 60) * 22), y = H - h; fb.rect(x, y, wd, h, wall); if (p) fb.rect(x, y, 3, h, mix(wall, 0xffffff, 0.18));
+      const n = wd >> 1; for (let q = 0; q < n * 0.7; q++) fb.rect(x + Math.round(q / 0.7), y - q, wd - 2 * Math.round(q / 0.7), 1, roof); if (p && R(i + 7) < 0.5) fb.rect(x + wd - 7, y - n, 4, n - 2, mix(roof, INK, 0.2)); if (p && R(i + 90) < 0.7) { fb.rect(x + 6, y + 7, 4, 5, 0xffe8a8); } x += wd + (p ? Math.floor(R(i + 20) * 26) : -2);
     }
-  } else if (zone === 1) {   // backstage: heavy curtains, ropes, painted flats
-    for (let x = 0; x < W; x++) { const f = Math.sin(x / 9 + R(1) * 6) * 0.5 + Math.sin(x / 23) * 0.5; const edge = x < 96 ? 1 - x / 110 : x > W - 96 ? 1 - (W - x) / 110 : 0.12; fb.rect(x, 0, 1, H, f > 0.2 ? L.far2 : L.far, 0.25 + 0.6 * edge); }
-    for (let i = 0; i < S(5); i++) { const x = 100 + i * 45 + Math.floor(R(i) * 20), l = 40 + R(i + 3) * 80; fb.rect(x, 0, 1, l, 0x8a6050); fb.rect(x - 2, l, 5, 7, 0x6a4038); }
-    for (let x = 0; x < W; x++) { const h = 10 + Math.abs(Math.sin(x / 24)) * 9; fb.rect(x, 0, 1, h, L.far2); fb.rect(x, h, 1, 2, 0xd8a050, 0.7); }
-  } else if (zone === 2) {   // clockwork: gears within gears
-    for (let i = 0; i < S(6); i++) gear(fb, 30 + i * 66 + R(i) * 24, 40 + R(i + 5) * 130, 18 + R(i + 8) * 26, i % 2 ? L.far : L.far2, 0.75, 0);
-    for (let i = 0; i < S(4); i++) { const x = 40 + i * 95 + Math.floor(R(i + 20) * 20); fb.rect(x, 0, 2, H, L.far2, 0.5); }
-  } else if (zone === 3) {   // the open air: clouds, far roofs, birdsong
-    fb.disc(300, 60, 20, 0xfff0c8); fb.disc(300, 60, 26, 0xfff0c8, 0.25);
-    for (let i = 0; i < S(6); i++) cloud(fb, 20 + i * 66 + R(i) * 20, 34 + R(i + 30) * 80, 0.6 + R(i + 40) * 0.6, mix(0xffffff, L.sky[0], 0.3), seed + i);
-    for (let i = 0; i < S(16); i++) { const x = i * 26 - 6, h = 26 + R(i + 60) * 40, c = i % 2 ? L.far : L.far2; fb.rect(x, H - h, 24, h, c); for (let q = 0; q < 12; q++) fb.rect(x + q, H - h - q, 24 - q * 2, 1, mix(c, 0x9a5a50, 0.5)); if (R(i + 90) < 0.6) fb.rect(x + 9, H - h + 8, 4, 5, 0xffe8a8); }
-  } else if (zone === 4) {   // the hall of mirrors: facets
-    for (let i = 0; i < S(9); i++) { const x = 12 + i * 42, y = 20 + R(i) * 30, h = 90 + R(i + 9) * 60; for (let j = 0; j < h; j++) { const ww = 13 * Math.sqrt(Math.max(0, 1 - ((j - h / 2) / (h / 2)) ** 4)); fb.rect(x + 13 - ww, y + j, ww * 2, 1, L.far2); if (ww > 3) fb.rect(x + 15 - ww, y + j, ww * 2 - 4, 1, mix(mix(L.far, 0x9a90e0, 0.1), L.sky[0], j / h * 0.45)); }
-      const at = (j: number) => 13 * Math.sqrt(Math.max(0, 1 - ((j - h / 2) / (h / 2)) ** 4)); for (let j = 1; j < h; j++) { const a = at(j); fb.rect(x + 13 - a, y + j, 1, 1, 0x8a7448); fb.rect(x + 12 + a, y + j, 1, 1, 0x6a5638); }   // a thin old frame
-      fb.rect(x + 9, y - 2, 8, 2, 0x8a7448); fb.rect(x + 11, y - 4, 4, 2, 0x8a7448); fb.rect(x + 9, y + h, 8, 2, 0x6a5638);
-      for (const [o, ww] of [[0.2, 2], [0.29, 1]]) for (let q = 0; q < 15; q++) { const j = Math.round(h * o) + 14 - q; if (Math.abs(q - 7) + 3 < at(j)) fb.rect(x + 6 + q, y + j, ww, 1, 0xb0a8f0, 0.28); }   // light on the glass
-      if (R(i + 60) < 0.4) { const s = i % 2 ? 0x6ab8ff : 0xffa040, X = x + 8, Y = y + Math.round(h * 0.62); fb.disc(X + 5, Y + 4, 5, s, 0.13); fb.rect(X + 1, Y + 8, 8, 8, s, 0.11); } }   // somebody was just here
+  } else if (zone === 4) {   // the hall of mirrors: tall blind frames in a row, for the one that is awake
+    for (let i = 0; i < S(6); i++) { const x = 14 + i * 64, top = 26 + (i % 2) * 14, h = 118; for (let j = 0; j < h; j++) { const a = Math.round(j < 16 ? Math.sqrt(256 - (16 - j) ** 2) : 16), b = Math.max(0, j < 16 ? Math.round(Math.sqrt(Math.max(0, 196 - (16 - j) ** 2))) : 14); fb.rect(x + 16 - a, top + j, a * 2, 1, mix(flat, L.far, 0.7)); if (j < h - 2) fb.rect(x + 16 - b, top + j, b * 2, 1, lo); } }
+    fb.rect(0, H - 40, W, 40, dk); fb.rect(0, H - 41, W, 1, L.far);
   } else {   // above the clouds: stars, and morning coming
-    for (let i = 0; i < S(90); i++) fb.blend(Math.floor(R(i) * W), Math.floor(R(i + 100) * H * 0.6), 0xffffff, 0.3 + R(i + 200) * 0.7);
-    for (let i = 0; i < S(12); i++) for (let q = 0; q < 7; q++) fb.disc(i * 36 + q * 7 - 20, H - 26 + Math.sin(i * 3 + q) * 6, 9 + R(i * 7 + q) * 7, mix(L.far2, 0xffb8a0, 0.35), 0.6);
+    for (let i = 0; i < S(46); i++) { const x = Math.floor(R(i) * W), y = Math.floor(R(i + 100) * H * 0.5); fb.set(x, y, R(i + 200) < 0.4 ? 0xffe8e0 : 0x9a86b0); if (R(i + 200) < 0.08) { fb.set(x - 1, y, 0x9a86b0); fb.set(x + 1, y, 0x9a86b0); fb.set(x, y - 1, 0x9a86b0); fb.set(x, y + 1, 0x9a86b0); } }
+    fb.disc(W * 0.62, H - 44, 34, 0xeca080); fb.disc(W * 0.62, H - 44, 26, 0xffd8a8);
+    for (const [q, base, c] of [[0, 46, 0xb0607a], [1, 34, 0x8a4c74], [2, 22, 0x64386a]] as const) for (let x = 0; x < W; x++) { let h = 0; for (let i = Math.floor(x / 34) - 1; i <= x / 34 + 1; i++) { const X = i * 34 + 17 + R(i + q * 40 + 300) * 14, rr = 15 + R(i + q * 40 + 340) * 9, d = rr * rr - (x - X) ** 2; if (d > 0) h = Math.max(h, Math.sqrt(d)); } h = Math.round(base + h * 0.7 - 6); fb.rect(x, H - h, 1, h, c); fb.rect(x, H - h, 1, 1, mix(c, 0xffc8a8, 0.35)); }
   }
 }
 function gear(fb: Fb, cx: number, cy: number, r: number, c: Col, a: number, rot: number) {
@@ -551,31 +556,32 @@ function cloud(fb: Fb, x: number, y: number, k: number, c: Col, seed: number, cl
   const bumps = [0, 1, 2, 3, 4].map(q => [x + (q - 2) * 9 * k, y - (2 - Math.abs(q - 2)) * 3 * k - hash(seed, q) * 3, (5 + hash(seed, q + 9) * 4) * k]);
   for (let j = Math.floor(y - 18 * k); j <= y + 3; j++) for (let i = Math.floor(x - 32 * k); i <= x + 32 * k; i++) {
     if (clip && clip(i, j)) continue;
-    if (bumps.some(b => (i - b[0]) ** 2 + (j - b[1]) ** 2 < b[2] * b[2])) fb.blend(i, j, j > y ? mix(c, 0x7090b0, 0.35) : c, 0.8);
+    if (bumps.some(b => (i - b[0]) ** 2 + (j - b[1]) ** 2 < b[2] * b[2])) fb.set(i, j, j > y - 1 ? mix(c, 0x7090b0, 0.28) : c);
   }
 }
 function drawAir(fb: Fb, w: World, t: number) {
   const zone = w.level.zone, wall = (x: number, y: number) => w.cell(x >> 4, (y + OY) >> 4) === "#";
-  if (zone === 2) { gear(fb, 192, 108, 40, LOOKS[2].far2, 0.35, t / 160); gear(fb, 246, 82, 19, LOOKS[2].far2, 0.35, -t / 76); }
-  else if (zone === 0 || zone === 1) { // slanting light
-    const s = Math.sin(t / 200) * 6;
-    for (let k = 0; k < Math.round(2 * fb.w / VW); k++) for (let y = 0; y < VH; y++) { const x0 = Math.round(90 + k * 150 + s + y * 0.45); for (let x = x0; x < x0 + 26; x++) if (bayer(x, y) < 0.3 * (1 - y / VH) && !wall(x, y)) fb.blend(x, y, LOOKS[zone].lamp, 0.13); }
-  } else if (zone === 3) for (let i = 0; i < 2; i++) cloud(fb, ((t * (0.1 + i * 0.06) + i * 190) % (fb.w + 80)) - 40, 46 + i * 34, 0.8, 0xffffff, i, wall);
+  if (zone === 2) { /* the wheels behind the glass stand still: what moves is what matters */ }
+  else if (zone === 3) for (let i = 0; i < 2; i++) cloud(fb, ((t * (0.1 + i * 0.06) + i * 190) % (fb.w + 80)) - 40, 46 + i * 34, 0.8, 0xffffff, i, wall);
   else if (zone === 5) for (let i = 0; i < Math.round(14 * fb.w / VW); i++) { const x = Math.floor(hash(i, 5) * fb.w), y = Math.floor(hash(i, 6) * 120); if ((t + i * 37) % 160 < 30 && !wall(x, y)) fb.blend(x, y, 0xffffff, 0.8); }
 }
-function paintRoom(fb: Fb, w: World, L: Look, far: Fb | null) {
+function paintRoom(fb: Fb, w: World, L: Look, far: Fb | null, beam: Beam) {
   const lv = w.level; let seed = 0; for (const c of lv.id) seed = seed * 31 + c.charCodeAt(0);
   paintBack(far ?? fb, lv.zone, L, seed);
   const wall = (c: number, r: number) => c < 0 || c >= w.cols || r < 0 ? true : r >= w.rows ? "#_<>".includes(w.cell(c, w.rows - 1)) : "#_<>".includes(w.grid[r][c]);
-  // everything solid throws a soft shadow on the back wall
-  for (let r = 0; r < w.rows; r++) for (let c = 0; c < w.cols; c++) if (w.grid[r][c] === "#" || w.grid[r][c] === "-") if (far) fb.rect(c * T + 5, r * T + 6, T, w.grid[r][c] === "-" ? 5 : T, -2); else fb.rect(c * T + 5, r * T + 6, T, w.grid[r][c] === "-" ? 5 : T, INK, w.level.zone === 3 ? 0.12 : 0.28);
+  centrepiece(fb, w, L, seed, beam);
+  // everything solid throws a shadow on the back wall. The sky has no back wall
+  if (lv.zone !== 3 && lv.zone !== 5) for (let r = 0; r < w.rows; r++) for (let c = 0; c < w.cols; c++) if ("#-".includes(w.grid[r][c]))
+    for (let y = r * T + 6; y < r * T + 6 + (w.grid[r][c] === "-" ? 5 : T); y++) for (let x = c * T + 5; x < Math.min(fb.w, c * T + 5 + T); x++) { const q = fb.get(x, y); if (y < fb.h) fb.set(x, y, q < 0 ? -2 : mix(q, INK, 0.28)); }
   furnish(fb, w, L.mid === undefined ? L.sky : [L.mid, L.sky[1]], seed);
   for (let r = 0; r < w.rows; r++) for (let c = 0; c < w.cols; c++) {
     const x = c * T, y = r * T;
     if (w.grid[r][c] === "#") {
       fb.rect(x, y, T, T, L.wall);
-      // bricks, a few brighter and darker
-      for (let j = 0; j < 2; j++) { const off = (r * 2 + j) % 2 ? 8 : 0; fb.rect(x, y + j * 8 + 7, T, 1, L.wallSh); fb.rect(x + off, y + j * 8, 1, 7, L.wallSh); const h = hash(c, r * 2 + j, seed); if (h < 0.22) fb.rect(x + off + (off ? 1 : 1), y + j * 8, 7, 7, L.wallHi); }
+      // bricks show only at the rim of a wall: inside it is one quiet dark shape
+      let near = 9; for (let j = -2; j <= 2; j++) for (let i = -2; i <= 2; i++) if (!wall(c + i, r + j)) near = Math.min(near, Math.max(Math.abs(i), Math.abs(j)));
+      if (near > 1) fb.rect(x, y, T, T, lv.zone === 3 ? mix(L.wall, L.wallSh, 0.6) : L.wallSh);
+      else for (let j = 0; j < 2; j++) { const off = (r * 2 + j) % 2 ? 8 : 0; fb.rect(x, y + j * 8 + 7, T, 1, L.wallSh); fb.rect(x + off, y + j * 8, 1, 7, L.wallSh); if (hash(c, r * 2 + j, seed) < 0.16) fb.rect(x + off + 1, y + j * 8, 7, 7, mix(L.wall, L.wallHi, 0.6)); }
       const up = wall(c, r - 1), dn = wall(c, r + 1), lf = wall(c - 1, r), rt = wall(c + 1, r);
       if (!lf) { fb.rect(x, y, 1, T, INK); fb.rect(x + 1, y, 1, T, L.wallHi); }
       if (!rt) { fb.rect(x + 15, y, 1, T, INK); fb.rect(x + 14, y, 1, T, L.wallSh); }
@@ -597,11 +603,5 @@ function paintRoom(fb: Fb, w: World, L: Look, far: Fb | null) {
       fb.rect(x, y, T, 6, INK); fb.rect(x, y, T, 1, mix(L.wood, 0xffffff, 0.4)); fb.rect(x, y + 1, T, 3, L.wood); fb.rect(x, y + 4, T, 1, mix(L.wood, INK, 0.4)); fb.rect(x + 7, y + 1, 1, 3, mix(L.wood, INK, 0.45));
       if (w.cell(c - 1, r) !== "-") { fb.rect(x, y, 1, 6, INK); fb.rect(x + 3, y + 2, 1, 1, INK); } if (w.cell(c + 1, r) !== "-") { fb.rect(x + 15, y, 1, 6, INK); fb.rect(x + 12, y + 2, 1, 1, INK); }
     }
-  }
-  // the deeper inside a wall, the darker and quieter: the room is what you look at
-  const deep = mix(L.wallSh, INK, 0.55);
-  for (let r = 0; r < w.rows; r++) for (let c = 0; c < w.cols; c++) {
-    if (w.grid[r][c] !== "#") continue; const open: [number, number][] = []; for (let j = r - 4; j <= r + 4; j++) for (let i = c - 4; i <= c + 4; i++) if (!wall(i, j)) open.push([i * T, j * T]);
-    for (let y = r * T; y < r * T + T; y++) for (let x = c * T; x < c * T + T; x++) { let d = 60; for (const [ox, oy] of open) { const dx = Math.max(ox - x, 0, x - ox - 15), dy = Math.max(oy - y, 0, y - oy - 15), e = Math.sqrt(dx * dx + dy * dy); if (e < d) d = e; } const k = Math.floor(Math.min(1, Math.max(0, d - 12) / 44) * 5 + bayer(x, y) * 0.9) / 5; if (k > 0) fb.blend(x, y, deep, Math.min(0.85, k * 0.85)); }
   }
 }

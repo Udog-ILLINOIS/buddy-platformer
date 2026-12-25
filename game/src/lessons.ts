@@ -2,7 +2,7 @@
 // Every one is a real little room, played by real key presses through the real world, so it can never show something that isn't so
 // (test/lessons.test.ts plays them all). Blue is the one who speaks: "watch me".
 import { World, parseMoves, LEFT, RIGHT, JUMP, DOWN, USE, WATCH, GO, type Level } from "./sim.ts";
-import { Fb } from "./gfx.ts";
+import { sent, Fb } from "./gfx.ts";
 import { Scene, VW, VH, rich, richW, wrap, type HudKeys } from "./scene.ts";
 import { INK, DIM, WARM, PAPER, board, ease, heading } from "./ui.ts";
 
@@ -136,6 +136,6 @@ export class Stage {
     fb.frame(sx - 1, sy - 1, W + 2, H + 2, INK);
     let kx = sx + 4; for (const k of ["move", "jump", "down", "watch", "go", "undo", "use"]) if (this.lit[k] > 0) { rich(fb, `[${k}]`, kx, sy + H - 12, keys); kx += richW(`[${k}]`, keys) + 3; }   // the keys that blue is pressing
     wrap(this.l.steps[this.step][0], W - 4, keys).forEach((s, i) => rich(fb, s, sx + 2, sy + H + 7 + i * 13, keys, PAPER));
-    rich(fb, foot, x + bw - 10 - richW(foot, keys), y + bh - 13, keys, DIM); if (count) rich(fb, count, sx + 2, y + bh - 13, keys, WARM);
+    foot = sent(foot); rich(fb, foot, x + bw - 10 - richW(foot, keys), y + bh - 13, keys, DIM); if (count) rich(fb, count, sx + 2, y + bh - 13, keys, WARM);
   }
 }

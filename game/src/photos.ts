@@ -1,6 +1,6 @@
 // The memories: photographs of the twins' family, found in order up the tower. The words are orange's, written
 // on the back to blue while blue was away, and left on the stairs when no answer came.
-import { Fb, mix } from "./gfx.ts";
+import { text, Fb, mix } from "./gfx.ts";
 import { hero, HX, HY, type Pose } from "./hero.ts";
 import { LOOKS, paintBack } from "./scene.ts";
 
@@ -32,7 +32,9 @@ export function photo(room: string): Fb | null {
 /** A tiny print, a quarter of the size (or half, k = 2): empty when you haven't found it. */
 export function thumb(to: Fb, room: string, x: number, y: number, k: 1 | 2 = 1) {
   const d = 4 / k, w = Math.floor(PW / d), h = Math.floor(PH / d), f = room ? photo(room) : null;
-  to.rect(x - 1, y - 1, w + 2, h + 2, 0x1a1220); if (!f) { to.frame(x, y, w, h, 0xa89050); return; }
+  to.rect(x - 1, y - 1, w + 2, h + 2, 0x1a1220); if (!f) {   // four paper corners and nothing between them yet
+    to.rect(x, y, w, h, 0x33283a); for (const [i, j, a, b] of [[0, 0, 1, 1], [w - 1, 0, -1, 1], [0, h - 1, 1, -1], [w - 1, h - 1, -1, -1]]) for (let q = 0; q < 4; q++) for (let v = 0; v < 4 - q; v++) to.set(x + i + a * q, y + j + b * v, 0xa89050);
+    if (k === 1) text(to, "?", x + (w >> 1) - 1, y + (h >> 1) - 2, 0xa89050); return; }
   to.rect(x - 1, y - 1, w + 2, h + 2, 0xf4ead8); for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) to.set(x + i, y + j, f.get(Math.floor(i * d + d / 2), Math.floor(j * d + d / 2)));
 }
 export function print(to: Fb, room: string, x: number, y: number) { const f = photo(room); if (!f) return; to.rect(x - 3, y + 3, PW + 10, PH + 14, 0x000000, 0.35); to.rect(x - 5, y - 5, PW + 10, PH + 14, 0xf4ead8); to.blit(f, x, y); }

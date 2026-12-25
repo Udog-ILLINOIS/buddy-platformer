@@ -12,7 +12,7 @@ export interface Pose {
   flow?: number; rise?: number; flap?: number;   // the scarf and the tip of the hood: how far they trail behind (-2 to 3) and up (-1 to 3), and the wave in them (0-3). Left out: the old still scarf
 }
 const INK = 0x2c1a28;
-const PAL: Record<string, Col>[] = [0, 1].map(who => {
+export const PAL: Record<string, Col>[] = [0, 1].map(who => {
   const hood = who ? 0xf28a3c : 0x5aa2c8, coat = who ? 0xc4601f : 0x2e4478, dark = who ? 0x6a2f14 : 0x18213f;
   return {
     hood, hoodHi: mix(hood, 0xffffff, 0.4), hoodSh: mix(hood, dark, 0.35),

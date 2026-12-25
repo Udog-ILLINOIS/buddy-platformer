@@ -1,3 +1,5 @@
+import { LETTERS, sent } from "./letters.ts";
+export { sent };
 // A tiny software canvas: 32-bit pixels in an array. No browser needed, so tests can take screenshots.
 export type Col = number;   // 0xRRGGBB
 
@@ -75,13 +77,17 @@ const G: Record<string, string> = {
   "<": "..# .#. #.. .#. ..#", ">": "#.. .#. ..# .#. #..", "^": ".#. #.# ... ... ...", "=": "... ### ... ### ...", "&": ".#.. #.#. .#.. #.## .##.", "*": "... #.# .#. #.# ...",
 };
 const GLYPH = new Map(Object.entries(G).map(([k, v]) => [k, v.split(" ")]));
-export const textW = (s: string, k = 1) => [...s.toUpperCase()].reduce((w, c) => w + ((GLYPH.get(c)?.[0].length ?? 2) + 1) * k, -k);
+/** Speech is written small; keys, numbers and anything bigger than life in capitals. */
+const spoken = (s: string, k: number) => k === 1 && /[a-z]/.test(s);
+const glyph = (c: string, small: boolean) => { if (small && LETTERS[c]) return LETTERS[c]; const r = GLYPH.get(c.toUpperCase()); return r && { at: 0, r }; };
+export const textW = (s: string, k = 1) => { const m = spoken(s, k); return [...s].reduce((w, c) => w + ((glyph(c, m)?.r[0].length ?? 2) + 1) * k, -k); };
 export function text(fb: Fb, s: string, x: number, y: number, c: Col, k = 1, shadow = -1, a = 1): number {
   if (shadow >= 0) { text(fb, s, x, y + k, shadow, k, -1, a); }
-  for (const ch of s.toUpperCase()) {
-    const g = GLYPH.get(ch);
-    if (g) g.forEach((row, j) => [...row].forEach((v, i) => { if (v === "#") fb.rect(x + i * k, y + j * k, k, k, c, a); }));
-    x += ((g?.[0].length ?? 2) + 1) * k;
+  const m = spoken(s, k);
+  for (const ch of s) {
+    const g = glyph(ch, m);
+    if (g) g.r.forEach((row, j) => [...row].forEach((v, i) => { if (v === "#") fb.rect(x + i * k, y + (j + g.at) * k, k, k, c, a); }));
+    x += ((g?.r[0].length ?? 2) + 1) * k;
   }
   return x;
 }

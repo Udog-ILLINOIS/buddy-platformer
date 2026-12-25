@@ -1,6 +1,6 @@
 // The projector: shots with a camera, a set, players who move from pose to pose, words and sounds.
 // Bodies move on fours (15 poses a second, like the drawn figures in the rooms); faces, rain and light on twos.
-import { Fb, mix, bayer, textC, textW, type Col } from "../gfx.ts";
+import { sent, Fb, mix, bayer, textC, textW, type Col } from "../gfx.ts";
 import { bubble } from "../ui.ts";
 import { R3, v, type V, type Cam, type Look3 } from "./r3.ts";
 import { notesFor } from "./score.ts";
@@ -110,7 +110,7 @@ export class Film {
   veil(k: number) { const p = this.fb.p; for (let y = 0; y < FH; y++) for (let x = 0; x < FW; x++) if (bayer(x, y) < k * 1.05) p[y * FW + x] = 0x0a0810; }
   private bubble(q: Say) {
     const a = this.actors[(this.shot.cast ?? []).findIndex(c => c.who === q.who)], h = a ? this.r.project(v.add(a.head.o, [0, 0.62, 0])) : [FW / 2, 60, 1], fb = this.fb;
-    const w = textW(q.s) + 12, x = Math.max(8, Math.min(FW - 8 - w, Math.round(q.x ?? h[0] - w / 2))), y = Math.max(BAR + 5, Math.round(q.y ?? h[1] - 16)); bubble(fb, q.s, q.who, x, y, Math.round(h[0]));
+    const w = textW(sent(q.s)) + 12, x = Math.max(8, Math.min(FW - 8 - w, Math.round(q.x ?? h[0] - w / 2))), y = Math.max(BAR + 5, Math.round(q.y ?? h[1] - 16)); bubble(fb, q.s, q.who, x, y, Math.round(h[0]));
   }
 }
 /** Painted sky: a few flat bands with a dithered edge, stars, a moon. */
