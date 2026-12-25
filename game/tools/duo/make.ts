@@ -1,5 +1,5 @@
 // Makes rooms by dice, throws nearly all of them away, keeps what the solver and the filters like.   node tools/duo/make.ts <seconds> <seed> <out.json>
-import { writeFileSync } from "node:fs"; import type { Level } from "../../src/sim.ts"; import { JUMP } from "../../src/sim.ts"; import { solve, naive, forgiving } from "./solve.ts";
+import { writeFileSync } from "node:fs"; import type { Level } from "../../src/sim.ts"; import { JUMP } from "../../src/sim.ts"; import { slot } from "./slot.ts"; import { solve, naive, forgiving } from "./solve.ts";
 const [secs, seed, out] = [+process.argv[2], +process.argv[3], process.argv[4]]; let s = seed * 7919 + 13; const rnd = () => { s = (Math.imul(s, 1664525) + 1013904223) >>> 0; return ((s ^ (s >>> 15)) >>> 0) / 4294967296; };
 const I = (a: number, b: number) => a + Math.floor(rnd() * (b - a + 1)), one = <T>(a: T[]) => a[I(0, a.length - 1)], yes = (p: number) => rnd() < p;
 /** Two lanes, one over the other; each gets a floor with gaps, steps and things on it. */
@@ -26,6 +26,7 @@ function dice(): { map: string[]; kinds: string[] } {
   if (g[top][goal[0]] !== "#") g[top][goal[0]] = "#"; g[top - 1][goal[0]] = "E"; g[low - 1][goal[1]] = "E"; const who = yes(.5); g[top - 1][from[0]] = who ? "Q" : "P"; g[low - 1][from[1]] = who ? "P" : "Q"; if (!who) for (const r of g) for (let c = 0; c < 24; c++) r[c] = r[c] === "o" ? "u" : r[c] === "u" ? "o" : r[c];
   const m = g.map(r => r.join("")); return { map: flip ? m.map(r => [...r].reverse().map(c => c === ">" ? "<" : c === "<" ? ">" : c).join("")) : m, kinds: [...kinds] };
 }
+await slot();
 const kept: { map: string[]; kinds: string[]; t: number; kind: number; seen: number; jumps: number; score: number }[] = [], T0 = Date.now(), why: Record<string, number> = {}; const no = (k: string) => { why[k] = (why[k] ?? 0) + 1; };
 while (Date.now() - T0 < secs * 1000) { const d = dice(), l: Level = { id: "x", name: "x", zone: 0, duo: "same", map: d.map }; if (d.kinds.length < 2) { no("dull"); continue; }
   const r = solve(l, { max: 60000, hold: 8 }); if (!r.ok) { no("no way"); continue; } if (r.keys.length < 170 || r.keys.length > 1000) { no("length"); continue; } if (r.seen < 1200) { no("easy"); continue; }

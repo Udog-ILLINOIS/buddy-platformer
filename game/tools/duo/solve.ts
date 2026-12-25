@@ -15,19 +15,19 @@ function far(l: Level, goal = "E"): Float64Array {
 /** Weighted best first (cost so far + w * how far the worse and the better of the two still are). weight 0 = breadth first: exact, slow. */
 export function solve(l: Level, o: { hold?: number; max?: number; depth?: number; weight?: number; star?: boolean } = {}): Solved {
   const hold = o.hold ?? 7, max = o.max ?? 250000, depth = o.depth ?? 260, W = o.weight ?? 1.6;
-  interface N { w: World; up: N | null; a: number; d: number }
+  interface N { w: World; up: N | null; a: number; d: number; c: number }   // c: what it cost: a step each, and three for every change of keys, so ways look like a person playing
   const D = far(l), DS = o.star ? far(l, "*") : D, C = l.map[0].length, R = l.map.length;
   const at = (b: Body, D: Float64Array) => D[Math.min(R - 1, Math.max(0, Math.floor((b.y + 7) / 16))) * C + Math.min(C - 1, Math.max(0, Math.floor((b.x + 5) / 16)))];
   const h = (w: World) => { if (o.star && !w.got) return Math.round(W * 1.3 * (Math.min(at(w.man, DS), at(w.bud, DS)) + 25)); const a = at(w.man, D), b = at(w.bud, D); return Math.round(W * (Math.max(a, b) + .5 * Math.min(a, b)) * 1.3); };
-  const w0 = new World(l), seen = new Set([key(w0)]), B: N[][] = []; const put = (n: N) => { const f = n.d + h(n.w); (B[f] ??= []).push(n); };
-  put({ w: w0, up: null, a: 0, d: 0 });
+  const w0 = new World(l), seen = new Set([key(w0)]), B: N[][] = []; const put = (n: N) => { const f = n.c + h(n.w); (B[f] ??= []).push(n); };
+  put({ w: w0, up: null, a: 0, d: 0, c: 0 });
   for (let f = 0; f < B.length && seen.size < max; f++) for (let n = B[f]?.pop(); n && seen.size < max; f = Math.max(-1, Math.min(f, lo)), n = B[f]?.pop()) {
     var lo = f; if (n.d >= depth) continue;
     for (const a of ACTS) {
       const w = n.w.clone(); for (let i = 0; i < hold && !w.done && w.failed < 0; i++) w.step(a);
       if (w.failed >= 0 || (o.star && w.done && !w.got)) continue;
       if (w.done) { const ks = [a]; for (let m: N | null = n; m?.up; m = m.up) ks.unshift(m.a); return { ok: true, keys: ks.flatMap(k => Array(hold).fill(k)), seen: seen.size, steps: ks.length }; }
-      const k = key(w); if (seen.has(k)) continue; seen.add(k); const m = { w, up: n, a, d: n.d + 1 }; lo = Math.min(lo, m.d + h(w)); put(m);
+      const k = key(w); if (seen.has(k)) continue; seen.add(k); const m = { w, up: n, a, d: n.d + 1, c: n.c + 1 + (a !== n.a ? 3 : 0) }; lo = Math.min(lo, m.c + h(w)); put(m);
     }
   }
   return { ok: false, keys: [], seen: seen.size, steps: seen.size >= max ? -1 : 0 };   // steps 0: every state was looked at, there is no way
@@ -40,14 +40,13 @@ export function naive(l: Level, who: 0 | 1): boolean {
   const w = new World(l); for (const k of s) { w.step(k); if (w.failed >= 0) return false; } for (let i = 0; i < 90 && !w.done; i++) { w.step(0); if (w.failed >= 0) return false; } return w.done;
 }
 function one(l: Level): number[] | null {
-  interface N { w: World; up: N | null; a: number }
-  const w0 = new World(l); w0.bud.ghost = true; w0.bud.x = -900; const park = (w: World) => { w.bud.x = -900; w.bud.y = 0; w.bud.vy = 0; };
-  let front: N[] = [{ w: w0, up: null, a: 0 }]; const seen = new Set<string>([bk(w0.man)]);
-  for (let d = 0; d < 220 && front.length && seen.size < 25000; d++) { const next: N[] = [];
-    for (const n of front) for (const a of ACTS) { const w = n.w.clone(); let hit = false; for (let i = 0; i < 7 && w.failed < 0 && !hit; i++) { w.step(a); park(w); hit = (w.home & 1) === 1; }
+  interface N { w: World; up: N | null; a: number; d: number }
+  const D = far(l), C = l.map[0].length, R = l.map.length, h = (w: World) => Math.round(1.5 * D[Math.min(R - 1, Math.max(0, Math.floor((w.man.y + 7) / 16))) * C + Math.min(C - 1, Math.max(0, Math.floor((w.man.x + 5) / 16)))]);
+  const w0 = new World(l); w0.bud.ghost = true; w0.bud.x = -900; const park = (w: World) => { w.bud.x = -900; w.bud.y = 0; w.bud.vy = 0; }, seen = new Set<string>([bk(w0.man)]), B: N[][] = [[{ w: w0, up: null, a: 0, d: 0 }]];
+  for (let f = 0; f < B.length && seen.size < 40000;) { const n = B[f]?.pop(); if (!n) { f++; continue; } if (n.d > 200) continue;
+    for (const a of ACTS) { const w = n.w.clone(); let hit = false; for (let i = 0; i < 7 && w.failed < 0 && !hit; i++) { w.step(a); park(w); hit = (w.home & 1) === 1; }
       if (w.failed >= 0) continue; if (hit) { const ks = [a]; for (let m: N | null = n; m?.up; m = m.up) ks.unshift(m.a); return ks.flatMap(k => Array(7).fill(k)); }
-      const k = bk(w.man) + [...w.crumble.keys()].join(); if (seen.has(k)) continue; seen.add(k); next.push({ w, up: n, a }); }
-    front = next; }
+      const k = bk(w.man) + [...w.crumble.keys()].join(); if (seen.has(k)) continue; seen.add(k); const g = n.d + 1 + h(w); (B[g] ??= []).push({ w, up: n, a, d: n.d + 1 }); f = Math.min(f, g); } }
   return null;
 }
 /** How often the solution still works when every change of key comes up to n frames early or late: 1 = easy on the hands. */

@@ -1,0 +1,3 @@
+// All rooms of a floor on one sheet, as they start: node tools/duo/sheet.ts src/both/f1.ts out.png
+import { resolve } from "node:path"; import { World, type Level } from "../../src/sim.ts"; import { Scene } from "../../src/scene.ts"; import { Fb, text } from "../../src/gfx.ts"; import { png } from "../png.ts";
+const all: Level[] = (await import(resolve(process.argv[2]))).ROOMS, o = new Fb(388 * 3, 220 * Math.ceil(all.length / 3)); all.forEach((l, i) => { const sc = new Scene(), w = new World(l); sc.enter(w); sc.tick(); const f = sc.draw(); text(f, `${l.id} ${l.name}`, 8, 6, 0xfff0d8, 1, 0); o.blit(f, (i % 3) * 388, Math.floor(i / 3) * 220); }); png(o, process.argv[3], 1);

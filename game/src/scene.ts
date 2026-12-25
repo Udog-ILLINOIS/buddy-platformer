@@ -316,6 +316,11 @@ export class Scene {
         const col = ch === "u" ? BLUE : AMBER, h = ch === "=" ? 5 : T;
         const near = ch === "u" ? w.man : w.bud, d = Math.hypot(near.x + 5 - x - 8, near.y + 7 - (y + OY) - 8), g = Math.max(0, 1 - d / 60);
         const sh = 0.24 + 0.05 * Math.sin(t / 30 + c + r) + g * 0.25;
+        if (w.mode === "duo") {   // here the colour is the rule: strong enough on any wall, and a pattern of its own for who can't tell the colours apart
+          fb.rect(x, y, T, h, INK, 0.35); fb.rect(x, y, T, h, col, 0.42 + g * 0.2); const lit = mix(col, 0xffffff, 0.45), up = w.cell(c, r - 1) !== ch, dn = w.cell(c, r + 1) !== ch, le = w.cell(c - 1, r) !== ch, ri = w.cell(c + 1, r) !== ch;
+          for (let q = 0; q < h; q++) for (let p = 0; p < T; p++) if (ch === "u" ? (p % 8 === 3 || p % 8 === 4) && (q % 8 === 3 || q % 8 === 4) : (p + q) % 8 < 2) fb.blend(x + p, y + q, lit, 0.5);   // blue: dots; amber: stripes
+          if (up) fb.rect(x, y, T, 2, lit); if (dn) fb.rect(x, y + h - 1, T, 1, col); if (le) fb.rect(x, y, 1, h, lit, 0.9); if (ri) fb.rect(x + T - 1, y, 1, h, lit, 0.9); continue;
+        }
         fb.rect(x, y, T, h, col, sh);
         if (w.cell(c, r - 1) !== ch) { fb.rect(x, y, T, 1, mix(col, 0xffffff, 0.35), 0.85); fb.rect(x, y + 1, T, 1, col, 0.4); }
         if (ch !== "=" && w.cell(c - 1, r) !== ch) fb.rect(x, y, 1, T, col, 0.6);
