@@ -20,8 +20,23 @@ export const ROOMS: Level[] = [
     "#^^^^^^^^^>>>>>>>>######",
     "########################",
   ]),
-  // Boards hold for half a second: close up at the wall first. The low ceiling stops anyone jumping across.
-  L("f5-03", "Stick together", [W, W, W, W, W, W, "####.....#####...#######", "####Q...P.......E#######", "#########cccc###########", ...Array(5).fill("#########....###########")]),
+  // Blue's button lies on rotten boards: the bridge lasts as long as they do. Running at once, blue is there too early and orange falls in; go left first, so blue has the longer way.
+  L("f5-03", "Hold it", [
+    "########################",
+    "########################",
+    "########################",
+    "########################",
+    "#Q....................E#",
+    "###########111##########",
+    "###########^^^##########",
+    "########################",
+    "#.....P...aa############",
+    "##########cc############",
+    "##########............E#",
+    "########################",
+    "########################",
+    "########################",
+  ]),
   // Blue parks on the button (the shut gate holds blue there) and orange's belt carries orange through. Let go and wait: with right held orange runs on into the spikes. Then one jump: orange over the spikes, blue through the gate orange has opened.
   L("f5-02", "Room service", [
     "########################",
@@ -39,8 +54,23 @@ export const ROOMS: Level[] = [
     "########################",
     "########################",
   ]),
-  // Too far apart to share the boards: one jump has to serve blue's gap and the hole blue left for orange.
-  L("f5-04", "Mind the gap", [W, W, W, W, O, O, O, "#Q......P.............E#", "##########cc#####..#####", "##########..#####..#####", "##########..#####..#####", "##########..#####..#####", "##########..#####..#####", "##########..#####..#####"]),
+  // Star added: a full hop onto the near side before the boards.
+  L("f5-04", "Mind the gap", [
+    "########################",
+    "########################",
+    "########################",
+    "########################",
+    "#............*.........#",
+    "#......................#",
+    "#......................#",
+    "#Q......P.............E#",
+    "##########cc#####..#####",
+    "##########..#####..#####",
+    "##########..#####..#####",
+    "##########..#####..#####",
+    "##########..#####..#####",
+    "##########..#####..#####",
+  ]),
   // Blue breaks the floor, lands on orange, and one jump swaps them: each colour wall stops one lane. Then the same with the parts reversed. Star: blue goes back over the blue step before the last run.
   L("f5-05", "Trading places", [
     "########################",
@@ -77,8 +107,23 @@ export const ROOMS: Level[] = [
     "#######___________######",
     "########################",
   ], { plats: [{ x: 7, y: 7.8125, w: 2, dx: 0, dy: -3.8125, period: 110, sig: "a"}], linger: 18}),
-  // Now falling is the way, but only for the one who can stand on amber.
-  L("f5-08", "Trapdoor", [W, W, "#...............o.######", "#...............o.######", "#.Q.#P..........o.E#####", "########ccccc###########", ...Array(5).fill("#..............#########"), "#.............E#########", "#oooooooooooooo#########", "#..............#########"]),
+  // Blue holds the button, orange's belt carries orange into the open gate and the amber stone stops it there: a gate never shuts on anybody, so blue walks through behind. Blue's button then drops orange through the floor. Star: orange runs left downstairs; blue waits at the gate.
+  L("f5-08", "Foot in the door", [
+    "########################",
+    "########################",
+    "########################",
+    "#............A.........#",
+    "#............A.........#",
+    "#a.P.......Q.Ao..bb...E#",
+    "#####>>>>>>>>B##########",
+    "#############.##########",
+    "#......................#",
+    "#......................#",
+    "#..*..................E#",
+    "########################",
+    "########################",
+    "########################",
+  ]),
   // Orange bangs its head on the lid until blue breaks it. Under the solid edge nobody gets out: a tap left, then right. The lid stays gone (gap). Star: fly out to the left first.
   L("f5-09", "Jack in the box", [
     "########################",
